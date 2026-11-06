@@ -8,7 +8,7 @@ if(CD_PHYSICS_BASELINE_ROOT)
         "${cd_physics_source_root}/plugins/common/ThemedPhysicsTests.cpp")
     set(baseline_models plugins/beat-machine/Model.cpp plugins/marble-clock/Model.cpp
         plugins/physics-toys/Model.cpp)
-    foreach(theme vampire-alice redline-desk songyun-desk)
+    foreach(theme redline-desk)
         foreach(model Beat Marble Toys)
             list(APPEND baseline_models "plugins/${theme}/${model}Model.cpp")
         endforeach()

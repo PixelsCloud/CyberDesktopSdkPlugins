@@ -1,5 +1,3 @@
-#include "plugins/deep-whale/Skin.h"
-// Controller binding reused from plugins/vampire-alice/controllers/air/Instance.cpp.
 #include <Windows.h>
 #include <sdk/cpp/Services.h>
 
@@ -8,6 +6,7 @@
 #include <cstring>
 #include <memory>
 
+#include "plugins/deep-whale/Skin.h"
 #include "plugins/deep-whale/controllers/air/AirQuality.h"
 
 namespace deep_air {

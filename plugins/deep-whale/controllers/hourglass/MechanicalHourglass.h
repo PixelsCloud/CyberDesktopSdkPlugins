@@ -1,4 +1,3 @@
-// Controller binding reused from plugins/vampire-alice/controllers/hourglass/MechanicalHourglass.h.
 #pragma once
 
 #include <array>

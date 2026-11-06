@@ -1,4 +1,3 @@
-// Controller binding reused from plugins/vampire-alice/controllers/sign/Instance.cpp.
 #include <algorithm>
 #include <cmath>
 

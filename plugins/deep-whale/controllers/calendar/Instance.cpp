@@ -1,5 +1,3 @@
-#include "plugins/deep-whale/Skin.h"
-// Controller binding reused from plugins/vampire-alice/controllers/calendar/Instance.cpp.
 #include <sdk/WindowsFonts.h>
 
 #include <algorithm>
@@ -7,6 +5,7 @@
 #include <cstring>
 #include <stdexcept>
 
+#include "plugins/deep-whale/Skin.h"
 #include "plugins/deep-whale/controllers/calendar/Calendar.h"
 
 namespace deep_calendar {

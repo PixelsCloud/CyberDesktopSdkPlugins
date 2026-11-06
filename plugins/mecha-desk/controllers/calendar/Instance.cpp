@@ -1,4 +1,3 @@
-// Controller binding reused from plugins/vampire-alice/controllers/calendar/Instance.cpp.
 #include <sdk/WindowsFonts.h>
 
 #include <algorithm>

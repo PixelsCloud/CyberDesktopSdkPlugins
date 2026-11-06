@@ -4,9 +4,11 @@
 #include <chrono>
 #include <condition_variable>
 #include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <mutex>
 #include <set>
+#include <string_view>
 #include <thread>
 
 namespace {
@@ -218,9 +220,67 @@ void indexedImages(cybercanvas::Canvas& canvas, const std::filesystem::path& dir
 }
 }  // namespace
 
-int main() {
+int main(int argc, char* argv[]) {
     using namespace cybercanvas;
     try {
+        if (argc == 3 && std::string_view(argv[1]) == "--audit-regions") {
+            std::ifstream input(argv[2]);
+            check(bool(input), "open fixed plugin image workload");
+            ImageStore store;
+            uint64_t cases = 0, pixels = 0;
+            std::string path;
+            ImageRegion region;
+            uint32_t edge = 0;
+            const auto start = std::chrono::steady_clock::now();
+            while (input >> std::quoted(path) >> region.x >> region.y >> region.width >> region.height >> edge) {
+                auto request = store.request(std::filesystem::path(path), 0, edge, region);
+                const auto image = wait(request);
+                if (image.state != ImageState::Ready) {
+                    throw std::runtime_error(path + ": " + image.error);
+                }
+                check(std::max(image.image->width(), image.image->height()) <= edge,
+                      "plugin image remains within its requested DPI limit");
+                pixels += uint64_t(image.image->width()) * image.image->height();
+                ++cases;
+            }
+            check(input.eof() && cases > 0, "every plugin image workload entry was decoded");
+            const auto stats = store.stats();
+            const auto elapsed = std::chrono::steady_clock::now() - start;
+            std::cout << "{\"cases\":" << cases << ",\"pixels\":" << pixels << ",\"failures\":" << stats.failures
+                      << ",\"decode_ms\":" << stats.decodeNanoseconds / 1000000.
+                      << ",\"wall_ms\":" << std::chrono::duration<double, std::milli>(elapsed).count() << "}\n";
+            return 0;
+        }
+        if (argc == 3 && std::string_view(argv[1]) == "--reduced-fixture") {
+            const auto directory = std::filesystem::path(argv[2]);
+            ImageStore reduced;
+            const auto path = directory / "reduced.png";
+            auto whole = reduced.request(path, 0, 4096);
+            const auto full = wait(whole);
+            check(full.state == ImageState::Ready && full.image->width() == 32 && full.image->height() == 16,
+                  "reduced artwork keeps its physical pixel allocation");
+            auto right = reduced.request(path, 0, 4096, {64, 0, 64, 64});
+            const auto cropped = wait(right);
+            check(cropped.state == ImageState::Ready && cropped.image->width() == 16 && cropped.image->height() == 16 &&
+                      cropped.image->pixels()[2] == 255 && cropped.image->pixels()[3] == 255,
+                  "authored atlas coordinates resolve to reduced pixels with correct color and alpha");
+            auto fractional = reduced.request(path, 0, 4096, {65, 1, 61, 61});
+            const auto partial = wait(fractional);
+            check(partial.state == ImageState::Ready && partial.image->width() == 16 && partial.image->height() == 16,
+                  "fractional reduced bounds round outward without losing edge pixels");
+            auto invalid = reduced.request(path, 0, 4096, {100, 0, 64, 64});
+            check(wait(invalid).state == ImageState::Failed, "out-of-authored-bounds requests fail safely");
+            auto malformed = reduced.request(directory / "malformed.png", 0, 4096, {0, 0, 16, 16});
+            check(wait(malformed).state == ImageState::Failed, "invalid source canvas metadata fails safely");
+            auto shifted = reduced.request(directory / "shifted.png", 0, 4096, {132, 200, 32, 32});
+            const auto shiftedImage = wait(shifted);
+            check(shiftedImage.state == ImageState::Ready && shiftedImage.image->width() == 16 &&
+                      shiftedImage.image->height() == 16 && shiftedImage.image->pixels()[2] == 255,
+                  "trimmed artwork preserves the original atlas origin");
+            auto reused = reduced.request(path, 0, 4096, {64, 0, 64, 64});
+            check(wait(reused).image == cropped.image, "reduced regions retain shared cache identity");
+            return 0;
+        }
         Canvas canvas;
         const auto directory =
             std::filesystem::temp_directory_path() / (L"cybercanvas-images-" + std::to_wstring(GetCurrentProcessId()));

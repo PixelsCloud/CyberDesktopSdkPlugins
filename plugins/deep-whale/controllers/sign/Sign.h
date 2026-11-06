@@ -1,4 +1,3 @@
-// Controller binding reused from plugins/vampire-alice/controllers/sign/Sign.h.
 #pragma once
 
 #include "plugins/deep-whale/Skin.h"

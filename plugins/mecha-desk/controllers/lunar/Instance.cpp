@@ -1,4 +1,3 @@
-// Controller binding reused from plugins/vampire-alice/controllers/lunar/Instance.cpp.
 #include <Windows.h>
 #include <sdk/Environment.h>
 #include <sdk/Update.h>

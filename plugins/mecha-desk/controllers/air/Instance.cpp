@@ -1,4 +1,3 @@
-// Controller binding reused from plugins/vampire-alice/controllers/air/Instance.cpp.
 #include <Windows.h>
 #include <sdk/cpp/Services.h>
 

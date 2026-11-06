@@ -1,5 +1,3 @@
-#include "plugins/deep-whale/Skin.h"
-// Controller binding reused from plugins/vampire-alice/controllers/weather/Instance.cpp.
 #include <CyberCanvas/InstrumentMotion.h>
 #include <Windows.h>
 #include <sdk/Update.h>
@@ -10,6 +8,7 @@
 #include <cstring>
 #include <memory>
 
+#include "plugins/deep-whale/Skin.h"
 #include "plugins/deep-whale/controllers/weather/Weather.h"
 
 namespace deep_weather {

@@ -28,11 +28,9 @@ set(CD_PUBLIC_PLUGIN_FAMILIES
     productivity-suite
     redline-desk
     sign-suite
-    songyun-desk
     steampunk-desk
     streetlink-desk
     system-info-suite
-    vampire-alice
     weather-suite
     widget-suite
 )
@@ -135,21 +133,6 @@ set(CD_PLUGIN_DEPENDENCIES_redline-desk
     system-info-suite
     weather-suite
     widget-suite)
-set(CD_PLUGIN_DEPENDENCIES_songyun-desk
-    air-quality-suite
-    beat-machine
-    lunar-suite
-    marble-clock
-    mechanical-calendar
-    mechanical-hourglass
-    mechanical-pixels
-    mechanical-sign
-    physics-toys
-    precision-clocks
-    productivity-suite
-    system-info-suite
-    weather-suite
-    widget-suite)
 set(CD_PLUGIN_DEPENDENCIES_steampunk-desk
     marble-clock
     mechanical-pixels
@@ -158,18 +141,3 @@ set(CD_PLUGIN_DEPENDENCIES_streetlink-desk
     beat-machine
     mecha-desk
     mechanical-pixels)
-set(CD_PLUGIN_DEPENDENCIES_vampire-alice
-    air-quality-suite
-    beat-machine
-    lunar-suite
-    marble-clock
-    mechanical-calendar
-    mechanical-hourglass
-    mechanical-pixels
-    mechanical-sign
-    physics-toys
-    precision-clocks
-    productivity-suite
-    system-info-suite
-    weather-suite
-    widget-suite)

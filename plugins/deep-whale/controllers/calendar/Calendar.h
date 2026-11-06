@@ -1,4 +1,3 @@
-// Controller binding reused from plugins/vampire-alice/controllers/calendar/Calendar.h.
 #pragma once
 
 #include <memory>

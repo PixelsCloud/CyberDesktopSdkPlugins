@@ -1,4 +1,3 @@
-// Controller binding reused from plugins/vampire-alice/controllers/weather/Instance.cpp.
 #include <CyberCanvas/InstrumentMotion.h>
 #include <Windows.h>
 #include <sdk/Update.h>

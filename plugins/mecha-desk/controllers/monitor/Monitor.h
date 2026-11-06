@@ -1,4 +1,3 @@
-// Controller binding reused from plugins/vampire-alice/controllers/monitor/Monitor.h.
 #pragma once
 
 #include <functional>

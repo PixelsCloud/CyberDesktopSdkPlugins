@@ -1,4 +1,3 @@
-// Controller binding reused from plugins/vampire-alice/controllers/widget/Widget.h.
 #pragma once
 
 #include <functional>

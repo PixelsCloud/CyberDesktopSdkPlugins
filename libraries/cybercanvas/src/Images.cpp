@@ -4,18 +4,93 @@
 #include <CyberCanvas/Native.h>
 
 #include <algorithm>
+#include <array>
 #include <atomic>
+#include <charconv>
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
 #include <deque>
 #include <map>
 #include <mutex>
+#include <string_view>
 #include <thread>
 #include <tuple>
 
 namespace cybercanvas {
 namespace {
+
+bool metadataCanvas(const PROPVARIANT& value, uint32_t& width, uint32_t& height, uint32_t& originX, uint32_t& originY) {
+    if (value.vt != VT_LPSTR || !value.pszVal) {
+        return false;
+    }
+    const std::string_view text(value.pszVal);
+    if (text.size() > 64) {
+        return false;
+    }
+    std::array<uint32_t, 4> fields{};
+    const auto* cursor = text.data();
+    const auto* end = cursor + text.size();
+    size_t count = 0;
+    while (cursor < end && count < fields.size()) {
+        const auto parsed = std::from_chars(cursor, end, fields[count++]);
+        if (parsed.ec != std::errc{}) {
+            return false;
+        }
+        cursor = parsed.ptr;
+        if (cursor != end) {
+            if (*cursor++ != ' ' || cursor == end) {
+                return false;
+            }
+        }
+    }
+    if (cursor != end || (count != 2 && count != 4)) {
+        return false;
+    }
+    width = fields[0];
+    height = fields[1];
+    originX = fields[2];
+    originY = fields[3];
+    return true;
+}
+
+// Reduced plugin artwork retains its authored coordinates in PNG metadata.
+// Resolve coordinates on the decoder worker, once per cache miss. Renderers,
+// physics and hit testing continue to use their existing design-space units.
+ImageRegion reducedImageRegion(IWICBitmapFrameDecode& frame, ImageRegion region, uint32_t width, uint32_t height) {
+    ComPtr<IWICMetadataQueryReader> reader;
+    if (FAILED(frame.GetMetadataQueryReader(&reader))) {
+        return region;
+    }
+    PROPVARIANT value;
+    PropVariantInit(&value);
+    const auto result = reader->GetMetadataByName(L"/tEXt/{str=CyberDesktopSourceCanvas}", &value);
+    if (FAILED(result)) {
+        PropVariantClear(&value);
+        return region;
+    }
+    uint32_t authoredWidth = 0, authoredHeight = 0;
+    uint32_t originX = 0, originY = 0;
+    const bool valid = metadataCanvas(value, authoredWidth, authoredHeight, originX, originY);
+    PropVariantClear(&value);
+    if (!valid || authoredWidth < width || authoredHeight < height || authoredWidth > 100000 ||
+        authoredHeight > 100000) {
+        throw std::invalid_argument("Invalid reduced image source canvas");
+    }
+    if (originX > 100000 || originY > 100000 || region.x < originX || region.y < originY ||
+        uint64_t(region.x) + region.width > uint64_t(originX) + authoredWidth ||
+        uint64_t(region.y) + region.height > uint64_t(originY) + authoredHeight) {
+        throw std::invalid_argument("Image region exceeds authored source bounds");
+    }
+    region.x -= originX;
+    region.y -= originY;
+    const auto left = uint32_t(uint64_t(region.x) * width / authoredWidth);
+    const auto top = uint32_t(uint64_t(region.y) * height / authoredHeight);
+    const auto right = uint32_t((uint64_t(region.x + region.width) * width + authoredWidth - 1) / authoredWidth);
+    const auto bottom = uint32_t((uint64_t(region.y + region.height) * height + authoredHeight - 1) / authoredHeight);
+    return {left, top, right - left, bottom - top};
+}
+
 struct Budget {
     std::atomic<uint64_t> bytes = 0, peak = 0;
 };
@@ -293,7 +368,9 @@ struct ImageStore::Impl {
             }
         }
         ComPtr<IWICBitmapClipper> clipper;
-        const auto region = record.region;
+        const auto region = record.region.width && !record.oriented
+                                ? reducedImageRegion(*frame.Get(), record.region, width, height)
+                                : record.region;
         if (region.width) {
             if (uint64_t(region.x) + region.width > width || uint64_t(region.y) + region.height > height) {
                 throw std::invalid_argument("Image region exceeds source bounds");

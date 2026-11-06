@@ -1,4 +1,3 @@
-// Controller binding reused from plugins/vampire-alice/controllers/air/AirQuality.h.
 #pragma once
 
 #include <memory>

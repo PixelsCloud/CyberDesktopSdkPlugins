@@ -1,4 +1,3 @@
-// Controller binding reused from plugins/vampire-alice/controllers/matrix/Pixels.h.
 #pragma once
 
 #include <CyberCanvas/Sprites.h>

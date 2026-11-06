@@ -1,4 +1,3 @@
-// Controller binding reused from plugins/vampire-alice/controllers/lunar/Lunar.h.
 #pragma once
 
 #include "plugins/lunar-suite/Lunar.h"

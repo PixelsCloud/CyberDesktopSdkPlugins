@@ -1,9 +1,8 @@
-#include "plugins/deep-whale/Skin.h"
-// Controller binding reused from plugins/vampire-alice/controllers/hourglass/Instance.cpp.
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
+#include "plugins/deep-whale/Skin.h"
 #include "plugins/deep-whale/controllers/hourglass/MechanicalHourglass.h"
 
 namespace deep_hourglass {

@@ -1,4 +1,3 @@
-// Controller binding reused from plugins/vampire-alice/controllers/precision/Instance.cpp.
 #include <CyberCanvas/PanelLayout.h>
 
 #include <algorithm>

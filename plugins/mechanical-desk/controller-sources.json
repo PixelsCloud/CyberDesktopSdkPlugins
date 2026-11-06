@@ -5,19 +5,9 @@
     "sourceSha256": "582379658e2dddfde054c7e75b69bfa0f0abc6f94cbd7ac6b5850547f984342e"
   },
   {
-    "path": "controllers/productivity/Productivity.h",
-    "source": "plugins/songyun-desk/controllers/productivity/Productivity.h",
-    "sourceSha256": "233f578c6878a42d6f341a58ddb461d77541371e51464224b1a36a632e8887db"
-  },
-  {
     "path": "controllers/widget/Instance.cpp",
     "source": "plugins/widget-suite/Instance.cpp",
     "sourceSha256": "2a31e85a105f31eb6d1b5edb4bf065ec3d5fe5ba827229933f5010d4c3e29bcb"
-  },
-  {
-    "path": "controllers/widget/Widget.h",
-    "source": "plugins/songyun-desk/controllers/widget/Widget.h",
-    "sourceSha256": "8c6fa9f9c02375a8aa9c7227e34863ebe7df4f3428dbb7fbd9869e4cbfc24826"
   },
   {
     "path": "controllers/ambience/Atmosphere.h",
@@ -58,20 +48,5 @@
     "path": "BrickInstance.cpp",
     "source": "plugins/pixel-desk/BrickInstance.cpp",
     "sourceSha256": "131594743496cfbb5ecbb95346d3d08e37aeb4f808fc715842b2f343c086c3c9"
-  },
-  {
-    "path": "controllers/toys/Toys.h",
-    "source": "plugins/songyun-desk/controllers/toys/Toys.h",
-    "sourceSha256": "b514eb8b889a66ce2e7aa2e814202b12e129d276ed1c352cd6e4caef8cea564c"
-  },
-  {
-    "path": "controllers/toys/Instance.cpp",
-    "source": "plugins/songyun-desk/controllers/toys/Instance.cpp",
-    "sourceSha256": "a1b64033facb4293541c3d86d637cfdae44f0b744f950ae14e873cd9aa45b760"
-  },
-  {
-    "path": "ToysModel.cpp",
-    "source": "plugins/songyun-desk/ToysModel.cpp",
-    "sourceSha256": "6a707016809153e4d81dfed3200e97430e58ebffbc953c4728d792f923bf0352"
   }
 ]

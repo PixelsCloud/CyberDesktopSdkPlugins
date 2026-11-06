@@ -352,6 +352,8 @@ canvas.render(output, {}, [&](auto& draw, auto area) {
 
 0.10 的 `<CyberCanvas/Images.h>` 提供独立静态 target `CyberCanvas::Resources`。`ImageStore` 使用一个后台工作线程和 Windows WIC 读取、缩放、解码本地图片；UI 线程请求只做路径词法规范化与有界队列操作。工作线程只发布不可变的预乘 BGRA8 像素，不访问 Canvas、Scene 或宿主，不传递 COM 对象、不调用 UI 回调。`ImageHandle::snapshot()` 返回 Empty/Loading/Ready/Failed/Cancelled，调用方在自己的事件循环中处理变化。
 
+插件位图缩小时可在 PNG 的首个 `tEXt` 块写入 `CyberDesktopSourceCanvas`：`设计宽 设计高`，裁去图集无关区域时为 `设计宽 设计高 原点X 原点Y`。这表示当前像素覆盖的原始设计区域；`ImageRegion` 仍传原始设计坐标，后台解码器验证范围并将其映射到实际像素，边界向外取整。没有该字段的图片保持普通像素坐标语义；整图请求始终只返回实际像素，不恢复成大画布。此映射不改变物理、交互、布局单位，不增加 UI 线程文件访问或常驻轮询。`tools/resize-plugin-images.py` 根据逐用途清单执行等比裁切和缩图；Pixels 使用最近邻及整数倍降采样，可换皮肤须同步更新固定画布契约。运行时解码及 GPU 上传预算仍按实际像素计算。
+
 ```cpp
 #include <CyberCanvas/Images.h>
 

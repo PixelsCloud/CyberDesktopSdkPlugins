@@ -1,5 +1,3 @@
-#include "plugins/deep-whale/Skin.h"
-// Controller binding reused from plugins/vampire-alice/controllers/lunar/Instance.cpp.
 #include <Windows.h>
 #include <sdk/Environment.h>
 #include <sdk/Update.h>
@@ -10,6 +8,7 @@
 #include <memory>
 #include <tuple>
 
+#include "plugins/deep-whale/Skin.h"
 #include "plugins/deep-whale/controllers/lunar/Lunar.h"
 
 namespace deep_lunar {

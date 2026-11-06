@@ -12,12 +12,6 @@
 #include "plugins/redline-desk/controllers/beat/Machine.h"
 #include "plugins/redline-desk/controllers/marble/Clock.h"
 #include "plugins/redline-desk/controllers/toys/Toys.h"
-#include "plugins/songyun-desk/controllers/beat/Machine.h"
-#include "plugins/songyun-desk/controllers/marble/Clock.h"
-#include "plugins/songyun-desk/controllers/toys/Toys.h"
-#include "plugins/vampire-alice/controllers/beat/Machine.h"
-#include "plugins/vampire-alice/controllers/marble/Clock.h"
-#include "plugins/vampire-alice/controllers/toys/Toys.h"
 
 namespace {
 using Json = nlohmann::json;
@@ -166,33 +160,15 @@ int main(int argc, char** argv) try {
         std::cout << "toys::Model " << compact << " sample end " << samples.size() << '\n';
         toy<toys::Model>({}, compact, false, toys::Kind::Chime);
         std::cout << "toys::Model " << compact << " sample end " << samples.size() << '\n';
-        beat<alice_beat::Model>(root / "plugins/vampire-alice/assets/beat-machine-6x2", compact, false);
-        std::cout << "alice_beat::Model " << compact << " sample end " << samples.size() << '\n';
-        marble<alice_marble::Model>(root / "plugins/vampire-alice/assets/marble-clock-6x2", compact, false);
-        std::cout << "alice_marble::Model " << compact << " sample end " << samples.size() << '\n';
         beat<redline_beat::Model>(root / "plugins/redline-desk/assets/beat-machine-6x2", compact, false);
         std::cout << "redline_beat::Model " << compact << " sample end " << samples.size() << '\n';
         marble<redline_marble::Model>(root / "plugins/redline-desk/assets/marble-clock-6x2", compact, false);
         std::cout << "redline_marble::Model " << compact << " sample end " << samples.size() << '\n';
-        beat<songyun_beat::Model>(root / "plugins/songyun-desk/assets/beat-machine-6x2", compact, true);
-        std::cout << "songyun_beat::Model " << compact << " sample end " << samples.size() << '\n';
-        marble<songyun_marble::Model>(root / "plugins/songyun-desk/assets/marble-clock-6x2", compact, true);
-        std::cout << "songyun_marble::Model " << compact << " sample end " << samples.size() << '\n';
-        toy<alice_toys::Model>(root / "plugins/vampire-alice/assets/wind-chime-2x2", compact, false, toys::Kind::Chime);
-        std::cout << "alice_toys::Model " << compact << " sample end " << samples.size() << '\n';
-        toy<alice_toys::Model>(root / "plugins/vampire-alice/assets/spring-clock-4x1", compact, false,
-                               toys::Kind::Clock);
-        std::cout << "alice_toys::Model " << compact << " sample end " << samples.size() << '\n';
         toy<redline_toys::Model>(root / "plugins/redline-desk/assets/wind-chime-2x2", compact, true, toys::Kind::Chime);
         std::cout << "redline_toys::Model " << compact << " sample end " << samples.size() << '\n';
         toy<redline_toys::Model>(root / "plugins/redline-desk/assets/spring-clock-4x1", compact, true,
                                  toys::Kind::Clock);
         std::cout << "redline_toys::Model " << compact << " sample end " << samples.size() << '\n';
-        toy<songyun_toys::Model>(root / "plugins/songyun-desk/assets/wind-chime-2x2", compact, true, toys::Kind::Chime);
-        std::cout << "songyun_toys::Model " << compact << " sample end " << samples.size() << '\n';
-        toy<songyun_toys::Model>(root / "plugins/songyun-desk/assets/spring-clock-4x1", compact, true,
-                                 toys::Kind::Clock);
-        std::cout << "songyun_toys::Model " << compact << " sample end " << samples.size() << '\n';
         toy<mechanicaldesk_toys::Model>(root / "plugins/mechanical-desk/assets/chime-2x3", compact, true,
                                         toys::Kind::Chime);
         std::cout << "mechanicaldesk_toys::Model " << compact << " sample end " << samples.size() << '\n';
