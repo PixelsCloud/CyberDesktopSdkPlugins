@@ -77,6 +77,8 @@ public:
     const std::string& folder() const;
     bool textured() const;
     bool terminal() const;
+    bool feature(std::string_view name) const;
+    uint32_t palette(std::string_view name, uint32_t fallback) const;
     uint32_t foreground(uint32_t color) const;
 
 private:

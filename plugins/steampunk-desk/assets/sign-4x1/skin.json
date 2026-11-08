@@ -1,0 +1,57 @@
+{
+  "id": "com.cyberdesktop.steamdesk.sign.4x1",
+  "folder": "sign-4x1",
+  "sourceId": "com.cyberdesktop.sign.mechanical.6x2",
+  "family": "sign",
+  "kind": 0,
+  "columns": 4,
+  "rows": 1,
+  "scene": [
+    352,
+    110
+  ],
+  "regions": {
+    "world": [
+      40.800000000000004,
+      35.53,
+      270.40000000000003,
+      34.22
+    ]
+  },
+  "palette": "steam",
+  "nativePixelBudget": true,
+  "nativeDial": false,
+  "buttonStyle": "brass",
+  "layers": [
+    {
+      "name": "body",
+      "file": "body.png",
+      "source": [
+        0,
+        0,
+        676,
+        118
+      ],
+      "destination": [
+        7.0,
+        25.5,
+        338,
+        59
+      ]
+    }
+  ],
+  "defaults": {
+    "text": "CyberDesktop"
+  },
+  "parts": {},
+  "colors": {
+    "ink": 4108697087,
+    "accent": 3601556223,
+    "paper": 3940136959,
+    "screen": 387257087,
+    "progress": 3601556223
+  },
+  "styles": {},
+  "trimFlaps": true,
+  "preserveCase": true
+}

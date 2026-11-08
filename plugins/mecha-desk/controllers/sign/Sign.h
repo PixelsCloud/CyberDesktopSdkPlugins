@@ -13,6 +13,7 @@ public:
     explicit Renderer(const CdCreateContext& context);
     bool poll();
     bool pending() const;
+    bool preserveCase() const;
     void pause(bool paused);
     cdsdk::ImageSlotStats assets() const;
     void draw(cybercanvas::Canvas& canvas, const Model& model, bool background, double scale,

@@ -1,0 +1,170 @@
+{
+  "id": "com.cyberdesktop.steamdesk.windchime.2x2",
+  "folder": "windchime-2x2",
+  "sourceId": "com.cyberdesktop.physics.windchime.mechanical.2x2",
+  "family": "chime",
+  "kind": 0,
+  "columns": 2,
+  "rows": 2,
+  "scene": [
+    176,
+    220
+  ],
+  "regions": {
+    "world": [
+      0,
+      0,
+      176,
+      220
+    ]
+  },
+  "palette": "steam",
+  "nativePixelBudget": true,
+  "nativeDial": false,
+  "buttonStyle": "brass",
+  "layers": [
+    {
+      "name": "body",
+      "file": "body.png",
+      "source": [
+        0,
+        0,
+        264,
+        412
+      ],
+      "destination": [
+        22.0,
+        7.0,
+        132,
+        206
+      ]
+    }
+  ],
+  "defaults": {},
+  "parts": {
+    "charm0": {
+      "file": "charm0.png",
+      "source": [
+        0,
+        0,
+        66,
+        100
+      ]
+    },
+    "charm1": {
+      "file": "charm1.png",
+      "source": [
+        0,
+        0,
+        74,
+        84
+      ]
+    },
+    "charm2": {
+      "file": "charm2.png",
+      "source": [
+        0,
+        0,
+        68,
+        94
+      ]
+    },
+    "charm3": {
+      "file": "charm3.png",
+      "source": [
+        0,
+        0,
+        30,
+        94
+      ]
+    },
+    "charm4": {
+      "file": "charm4.png",
+      "source": [
+        0,
+        0,
+        28,
+        102
+      ]
+    },
+    "charm5": {
+      "file": "charm5.png",
+      "source": [
+        0,
+        0,
+        32,
+        104
+      ]
+    }
+  },
+  "colors": {
+    "ink": 4108697087,
+    "accent": 3601556223,
+    "paper": 3940136959,
+    "screen": 387257087,
+    "progress": 3601556223,
+    "chain": 3601556223
+  },
+  "styles": {},
+  "boundedMotion": true,
+  "toyGeometry": {
+    "size": [
+      176,
+      220
+    ],
+    "anchors": [
+      [
+        54.0,
+        60.56
+      ],
+      [
+        88.0,
+        60.56
+      ],
+      [
+        122.75,
+        60.56
+      ]
+    ],
+    "bodies": [
+      [
+        54.0,
+        110.25,
+        33.0,
+        50.5
+      ],
+      [
+        88.0,
+        95.5,
+        37.0,
+        42.0
+      ],
+      [
+        122.75,
+        106.5,
+        34.5,
+        47.0
+      ]
+    ],
+    "tails": [
+      [
+        55.5,
+        178.0,
+        15.0,
+        47.0
+      ],
+      [
+        87.75,
+        163.0,
+        14.5,
+        51.0
+      ],
+      [
+        120.0,
+        179.0,
+        16.0,
+        52.0
+      ]
+    ]
+  }
+}

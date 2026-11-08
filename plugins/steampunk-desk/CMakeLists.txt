@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.21)
 include("${CMAKE_CURRENT_SOURCE_DIR}/../common/PackageContext.cmake")
+cd_plugin_json_license(CD_STEAM_JSON_LICENSE)
 
-# Only implemented families enter the build. The catalog also records the
-# remaining approved designs; active.json explicitly selects runtime packages.
+# The complete approved catalog is implemented; active.json selects runtime packages.
 add_library(cd_steam_desk_core STATIC Model.cpp Renderer.cpp ClockInstance.cpp)
 target_link_libraries(cd_steam_desk_core PUBLIC cd_mechanical_pixels_core)
 add_library(cd_steam_desk_spring_core STATIC SpringClock.cpp)
@@ -41,11 +41,27 @@ foreach(index RANGE 0 ${last})
     set(entry MarblePlugin.cpp)
     set(core cd_steam_desk_marble_core)
   else()
-    message(FATAL_ERROR "Steamworks renderer not implemented: ${family}")
+    set(entry ArtworkPlugin.cpp)
+    set(core cd_plugin_runtime_loader)
+    if(family STREQUAL "beat")
+      set(core cd_beat_machine_core cd_plugin_runtime_loader)
+    endif()
   endif()
   add_library(${target} MODULE ${entry})
   target_link_libraries(${target} PRIVATE ${core})
   target_compile_definitions(${target} PRIVATE CD_PLUGIN_BUILD CD_STEAM_DESK_ID="${id}")
+  if(entry STREQUAL "ArtworkPlugin.cpp")
+    foreach(key runtimeFamily sourceId runtimeKind rows columns)
+      string(JSON ${key} GET "${catalog}" ${index} ${key})
+    endforeach()
+    target_compile_definitions(${target} PRIVATE CD_STEAM_FAMILY="${runtimeFamily}"
+      CD_STEAM_SOURCE="${sourceId}" CD_STEAM_KIND=${runtimeKind} CD_STEAM_ROWS=${rows} CD_STEAM_COLUMNS=${columns})
+    if(family STREQUAL "beat")
+      target_compile_definitions(${target} PRIVATE CD_STEAM_BEAT)
+    else()
+      add_dependencies(${target} cd_mecha_runtime)
+    endif()
+  endif()
   target_compile_options(${target} PRIVATE /utf-8 /W4)
   target_link_options(${target} PRIVATE /INCREMENTAL:NO)
   set_target_properties(${target} PROPERTIES PREFIX "" OUTPUT_NAME plugin
@@ -59,12 +75,20 @@ foreach(index RANGE 0 ${last})
   set(extra)
   if(family STREQUAL "marble")
     list(APPEND materials precision-gear.png clock-window.png)
+  elseif(family STREQUAL "spring")
+    list(APPEND materials plate.png)
+  elseif(entry STREQUAL "ArtworkPlugin.cpp")
+    file(GLOB_RECURSE artwork_files CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}/assets/${art}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/assets/${art}/*.png" "${CMAKE_CURRENT_SOURCE_DIR}/assets/${art}/*.json")
+    set(materials ${artwork_files})
   endif()
   set(art_dependencies)
   foreach(material IN LISTS materials)
     list(APPEND art_dependencies "${CMAKE_CURRENT_SOURCE_DIR}/assets/${art}/${material}")
+    get_filename_component(material_directory "${material}" DIRECTORY)
+    list(APPEND extra COMMAND ${CMAKE_COMMAND} -E make_directory "${input}/assets/${material_directory}")
     list(APPEND extra COMMAND ${CMAKE_COMMAND} -E copy_if_different
-      "${CMAKE_CURRENT_SOURCE_DIR}/assets/${art}/${material}" "${input}/assets")
+      "${CMAKE_CURRENT_SOURCE_DIR}/assets/${art}/${material}" "${input}/assets/${material}")
   endforeach()
   if(family STREQUAL "spring" OR family STREQUAL "marble")
     list(APPEND extra COMMAND ${CMAKE_COMMAND} -E copy_if_different
@@ -73,6 +97,24 @@ foreach(index RANGE 0 ${last})
   if(family STREQUAL "spring")
     list(APPEND extra COMMAND ${CMAKE_COMMAND} -E copy_if_different
       "${CD_PLUGIN_FASTNOISELITE_LICENSE}" "${input}/licenses/FastNoiseLite-MIT.txt")
+  endif()
+  if(family STREQUAL "weather")
+    list(APPEND extra COMMAND ${CMAKE_COMMAND} -E copy_directory
+      "${CD_PLUGIN_SOURCE_ROOT}/plugins/weather-suite/licenses" "${input}/licenses")
+  endif()
+  if(entry STREQUAL "ArtworkPlugin.cpp")
+    list(APPEND extra COMMAND ${CMAKE_COMMAND} -E copy_if_different
+      "${CD_PLUGIN_BOX2D_LICENSE}" "${input}/licenses/Box2D-MIT.txt"
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+      "${CD_PLUGIN_FASTNOISELITE_LICENSE}" "${input}/licenses/FastNoiseLite-MIT.txt"
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+      "${CD_PLUGIN_SOURCE_ROOT}/libraries/cyberglass/resources/lucide/LICENSE.txt" "${input}/licenses/Lucide-ISC-MIT.txt"
+      COMMAND ${CMAKE_COMMAND} -E copy_directory
+      "${CD_PLUGIN_SOURCE_ROOT}/plugins/lunar-suite/licenses" "${input}/licenses")
+    if(NOT family STREQUAL "weather")
+      list(APPEND extra COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CD_STEAM_JSON_LICENSE}" "${input}/licenses/nlohmann-json-MIT.txt")
+    endif()
   endif()
   cd_asset_target(${target}_package ALL
     COMMAND ${CMAKE_COMMAND} -E make_directory "${input}/assets" "${input}/licenses"

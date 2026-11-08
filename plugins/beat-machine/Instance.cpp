@@ -5,7 +5,6 @@
 #include <string_view>
 
 #include "plugins/beat-machine/Machine.h"
-#include "plugins/mechanical-instruments/PhysicsMaterials.h"
 
 namespace beatmachine {
 std::array<uint64_t, 4> Instance::physicsCounters() const {
@@ -26,6 +25,7 @@ Instance::Instance(const CdCreateContext& context)
                     "assets",
                 model_.compact()) {
     safe_.width = model_.compact() ? 400 : 600;
+    renderer_.bind(context);
     canvas_.bindGpu(context);
     environment_.bind(context);
     interaction_.bind(context);
@@ -106,10 +106,7 @@ void Instance::schedule() {
 }
 
 void Instance::arrange() {
-    auto bounds = mechanicalart::physicsmaterials::sceneBounds(safe_.width, safe_.height);
-    bounds.x += safe_.x;
-    bounds.y += safe_.y;
-    const auto viewport = cybercanvas::sceneViewport(bounds, {model_.width(), kHeight});
+    const auto viewport = renderer_.viewport(safe_, {model_.width(), kHeight});
     scale_ = viewport.scale;
     origin_ = viewport.origin;
 }

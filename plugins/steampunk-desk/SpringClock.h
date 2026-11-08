@@ -46,6 +46,7 @@ public:
     void draw(cybercanvas::Canvas& canvas, const toys::Model& model, const cdsdk::Settings& settings, double scale,
               double dpi);
     uint64_t cacheBuilds() const;
+    cdsdk::ImageSlotStats imageStats() const;
 
 private:
     struct Impl;

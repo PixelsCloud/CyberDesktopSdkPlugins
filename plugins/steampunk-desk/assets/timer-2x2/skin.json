@@ -1,0 +1,117 @@
+{
+  "id": "com.cyberdesktop.steamdesk.timer.2x2",
+  "folder": "timer-2x2",
+  "sourceId": "com.cyberdesktop.timer.mechanical.2x2",
+  "family": "productivity",
+  "kind": 0,
+  "columns": 2,
+  "rows": 2,
+  "scene": [
+    176,
+    220
+  ],
+  "regions": {
+    "gauge": [
+      28.060000000000002,
+      65.99000000000001,
+      113.39999999999999,
+      104.32000000000001
+    ],
+    "phase": [
+      62.080000000000005,
+      77.4,
+      51.84,
+      11.410000000000002
+    ],
+    "title": [
+      49.120000000000005,
+      101.85000000000001,
+      76.14,
+      26.080000000000002
+    ],
+    "round": [
+      63.699999999999996,
+      132.82,
+      46.98,
+      10.595
+    ],
+    "nextPhase": [
+      45.879999999999995,
+      149.12,
+      81.0,
+      8.15
+    ],
+    "toggle": [
+      36.16,
+      163.79,
+      16.2,
+      16.3
+    ],
+    "reset": [
+      120.39999999999999,
+      163.79,
+      16.2,
+      16.3
+    ]
+  },
+  "palette": "steam",
+  "nativePixelBudget": true,
+  "nativeDial": false,
+  "buttonStyle": "brass",
+  "layers": [
+    {
+      "name": "body",
+      "file": "body.png",
+      "source": [
+        0,
+        0,
+        324,
+        326
+      ],
+      "destination": [
+        7.0,
+        28.5,
+        162,
+        163
+      ]
+    }
+  ],
+  "defaults": {
+    "font_family": "Georgia"
+  },
+  "parts": {},
+  "colors": {
+    "ink": 4108697087,
+    "accent": 3601556223,
+    "paper": 3940136959,
+    "screen": 387257087,
+    "progress": 3601556223
+  },
+  "styles": {
+    "phase": {
+      "size": 8.557500000000001,
+      "color": 4108697087
+    },
+    "title": {
+      "size": 19.560000000000002,
+      "color": 4108697087
+    },
+    "round": {
+      "size": 7.946250000000001,
+      "color": 4108697087
+    },
+    "nextPhase": {
+      "size": 7,
+      "color": 4108697087
+    },
+    "toggle": {
+      "size": 12.225000000000001,
+      "color": 4108697087
+    },
+    "reset": {
+      "size": 12.225000000000001,
+      "color": 4108697087
+    }
+  },
+  "gaugeStyle": "readout"
+}

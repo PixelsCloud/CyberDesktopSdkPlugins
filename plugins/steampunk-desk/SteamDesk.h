@@ -35,9 +35,6 @@ const Spec& specification(std::string_view id);
 cdsdk::Settings defaults(MatrixKind kind);
 
 inline constexpr cybercanvas::Size kCaseSize{2150, 460};
-inline constexpr cybercanvas::Size kCaseSource{2172, 724};
-
-cybercanvas::Rect caseRegistration(MatrixKind kind);
 
 struct Geometry {
     cybercanvas::Rect artwork, aperture;

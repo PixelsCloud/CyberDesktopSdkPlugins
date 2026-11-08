@@ -6,6 +6,12 @@
 
 namespace mechanicalhourglass {
 const Spec& specification(std::string_view id) {
+    // The shared artwork host also supports the approved single-cell vessel.
+    // Its independent themed package does not add a legacy mechanical package.
+    static constexpr Spec single{"com.cyberdesktop.hourglass.mechanical.1x1", "1x1", 1};
+    if (id == single.id) {
+        return single;
+    }
     for (const auto& spec : kCatalog) {
         if (id == spec.id) {
             return spec;

@@ -37,6 +37,9 @@ foreach(size IN ITEMS 1x2 1x4 2x4)
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/licenses" "$<TARGET_FILE_DIR:${target}>/licenses"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CD_AIR_SDK_LICENSE}" "$<TARGET_FILE_DIR:${target}>/licenses/CyberDesktopSDK-MIT.txt"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/packages/${size}/preview.png" "$<TARGET_FILE_DIR:${target}>/preview.png"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/packages/${size}/preview-light.png" "$<TARGET_FILE_DIR:${target}>/preview-light.png"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/packages/${size}/preview-dark.png" "$<TARGET_FILE_DIR:${target}>/preview-dark.png"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/packages/${size}/preview-color.png" "$<TARGET_FILE_DIR:${target}>/preview-color.png"
     COMMAND $<TARGET_FILE:cd_air_sdk_tool> descriptor "${CMAKE_CURRENT_SOURCE_DIR}/packages/${size}/plugin.textproto" "$<TARGET_FILE_DIR:${target}>/descriptor.pb"
     COMMAND $<TARGET_FILE:cd_air_sdk_tool> pack "$<TARGET_FILE_DIR:${target}>" "${CMAKE_BINARY_DIR}/air-quality-packages/${id}.cdpkg"
     DEPENDS ${target} cd_air_sdk_tool "${CMAKE_CURRENT_SOURCE_DIR}/packages/${size}/plugin.textproto" VERBATIM)

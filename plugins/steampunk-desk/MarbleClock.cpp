@@ -1,5 +1,7 @@
 #include "plugins/steampunk-desk/MarbleClock.h"
 
+#include <sdk/Diagnostics.h>
+
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -38,7 +40,7 @@ MarbleView marbleView(CdRect safe, const marbleclock::Model& model) {
     // The skin surrounds the existing simulation rather than shrinking its
     // return channel under a thick bottom bezel. All physics uses one transform.
     const double width = model.shape().width + 32, height = 416;
-    const double margin = std::min(safe.width, safe.height) * .025;
+    const double margin = std::max(6.75, std::min(safe.width, safe.height) * .025);
     const double scale = std::min((safe.width - margin * 2) / width, (safe.height - margin * 2) / height);
     return {{safe.x + (safe.width - width * scale) / 2 + 16 * scale,
              safe.y + (safe.height - height * scale) / 2 + 12 * scale},
@@ -86,32 +88,13 @@ void digit(Canvas& canvas, wchar_t value, Rect area, uint32_t color) {
     pixelDigits(canvas, std::string(1, char(value)), area, color);
 }
 
-void spriteCase(Canvas& canvas, const cybercanvas::ImageData& image, const MarbleSpec& spec, Rect bounds) {
-    const double scale = bounds.width / spec.visible.width, natural = spec.visible.height * scale;
-    // Extend only straight sidewalls. Corner brackets and screws keep a uniform
-    // scale, and no decoration is added to the marble's working or return path.
-    const std::array<double, 4> from{0, natural * .22, natural * .27, natural};
-    const double extra = bounds.height - natural;
-    const std::array<double, 4> to{0, from[1], from[2] + extra, bounds.height};
-    for (unsigned i = 0; i < 3; ++i) {
-        const double stretch = (to[i + 1] - to[i]) / (from[i + 1] - from[i]);
-        canvas.clipped({bounds.x, bounds.y + to[i], bounds.width, to[i + 1] - to[i]}, [&] {
-            canvas.image(
-                image,
-                {bounds.x - spec.visible.x * scale, bounds.y + to[i] - (spec.visible.y * scale + from[i]) * stretch,
-                 spec.source.width * scale, spec.source.height * scale * stretch},
-                {.fit = cybercanvas::ImageFit::Stretch, .clip = false});
-        });
-    }
-}
-
-void stationary(Canvas& canvas, const marbleclock::Geometry& shape, const MarbleSpec& spec,
+void stationary(Canvas& canvas, const marbleclock::Geometry& shape,
                 const std::shared_ptr<const cybercanvas::ImageData>& body,
                 const std::shared_ptr<const cybercanvas::ImageData>& clock, bool background, bool light) {
     const Rect bounds{-16, -12, shape.width + 32, 416};
     if (background) {
         if (body) {
-            spriteCase(canvas, *body, spec, bounds);
+            canvas.image(*body, bounds, {.fit = cybercanvas::ImageFit::Contain});
         } else {
             stepped(canvas, bounds, 16, kCream);
             stepped(canvas, {-6, -2, shape.width + 12, 380}, 12, kMint);
@@ -179,20 +162,28 @@ struct MarbleRenderer::Impl {
     cybercanvas::SurfaceImage ball;
     std::optional<std::tuple<double, uint32_t, const cybercanvas::ImageData*>> spriteKey;
     uint64_t builds = 0;
+    cdsdk::DiagnosticSource diagnostics;
 
     Impl(const CdCreateContext& context, const MarbleSpec& value) : spec(value) {
         images.bind(context);
         path = std::filesystem::path(std::u8string_view(reinterpret_cast<const char8_t*>(context.plugin_directory))) /
                "assets" / "body.png";
+        diagnostics.onSample([this] {
+            cdsdk::InstanceStats stats;
+            stats.images = images.stats();
+            return stats;
+        });
+        diagnostics.bind(context);
     }
 
     void prepare(Canvas& canvas, const marbleclock::Model& model, bool background, bool light, double density) {
-        const auto edge = uint32_t(std::clamp(std::ceil((model.shape().width + 32) * density / 64) * 64, 64., 4096.));
-        images.set("body", path, 1, edge);
-        images.set("gear", path.parent_path() / "precision-gear.png", 1,
-                   uint32_t(std::clamp(std::ceil(70 * density / 32) * 32, 64., 384.)));
-        images.set("clock", path.parent_path() / "clock-window.png", 1,
-                   uint32_t(std::clamp(std::ceil(328 * density / 64) * 64, 128., 2048.)));
+        const auto edge =
+            uint32_t(std::clamp(std::ceil((model.shape().width + 32) * density), 1., spec.compact ? 660. : 1012.));
+        images.set("body", path, 3, edge);
+        images.set("gear", path.parent_path() / "precision-gear.png", 3,
+                   uint32_t(std::clamp(std::ceil(66 * density), 1., 64.)));
+        images.set("clock", path.parent_path() / "clock-window.png", 3,
+                   uint32_t(std::clamp(std::ceil(354 * density), 1., 324.)));
         images.poll();
         body = images.get("body").image;
         clock = images.get("clock").image;
@@ -207,7 +198,7 @@ struct MarbleRenderer::Impl {
             [&](Canvas& layer) {
                 layer.scale(density, density);
                 layer.translate(16, 12);
-                stationary(layer, model.shape(), spec, body, clock, background, light);
+                stationary(layer, model.shape(), body, clock, background, light);
             });
         backdrop = surface.snapshot();
         owner = canvas.target;

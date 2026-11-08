@@ -1,0 +1,109 @@
+{
+  "id": "com.cyberdesktop.steamdesk.beat-machine.4x2",
+  "folder": "beat-machine-4x2",
+  "sourceId": "com.cyberdesktop.music.beat-machine.4x2",
+  "family": "beat",
+  "kind": 0,
+  "columns": 4,
+  "rows": 2,
+  "scene": [
+    352,
+    220
+  ],
+  "regions": {
+    "world": [
+      7.0,
+      32.0,
+      338,
+      156
+    ]
+  },
+  "palette": "steam",
+  "nativePixelBudget": true,
+  "nativeDial": false,
+  "buttonStyle": "brass",
+  "layers": [
+    {
+      "name": "body",
+      "file": "body.png",
+      "source": [
+        0,
+        0,
+        676,
+        312
+      ],
+      "destination": [
+        7.0,
+        32.0,
+        338,
+        156
+      ]
+    }
+  ],
+  "defaults": {
+    "color": 3287081471,
+    "color_middle": 3924749311,
+    "color_top": 2446844671
+  },
+  "parts": {
+    "ball": {
+      "file": "ball.png",
+      "source": [
+        0,
+        0,
+        20,
+        20
+      ],
+      "fixedLogicalEdge": 10
+    },
+    "cap": {
+      "file": "cap.png",
+      "source": [
+        0,
+        0,
+        84,
+        34
+      ],
+      "fixedLogicalEdge": 42
+    },
+    "base": {
+      "file": "base.png",
+      "source": [
+        0,
+        0,
+        84,
+        54
+      ],
+      "fixedLogicalEdge": 42
+    },
+    "paddle": {
+      "file": "paddle.png",
+      "source": [
+        0,
+        0,
+        124,
+        64
+      ],
+      "fixedLogicalEdge": 62
+    },
+    "bumper": {
+      "file": "bumper.png",
+      "source": [
+        0,
+        0,
+        64,
+        62
+      ],
+      "fixedLogicalEdge": 32
+    }
+  },
+  "colors": {
+    "ink": 4108697087,
+    "accent": 3601556223,
+    "paper": 3940136959,
+    "screen": 387257087,
+    "progress": 3601556223
+  },
+  "fixedPartResolution": true,
+  "styles": {}
+}

@@ -123,14 +123,21 @@ bool Renderer::render(const Month& value, const cdsdk::Settings& settings, const
     skin_->appearance(settings);
     return skin_->render(frame, safe, [&](auto& canvas) {
         field(*skin_, canvas, "title", std::format(L"{}.{:02}", value.date.year, value.date.month), .9);
+        field(*skin_, canvas, "selected", std::to_wstring(value.today.day));
         skin_->button(canvas, skin_->region("previous"), "chevron-left", visual.pressed == 1);
         skin_->button(canvas, skin_->region("next"), "chevron-right", visual.pressed == 2);
         const auto r = skin_->region("grid");
+        const bool paperGrid = skin_->feature("paperGrid");
+        if (paperGrid) {
+            skin_->clear(canvas, r);
+        }
         const auto paintPage = [&](const Month& page, double offset) {
             canvas.saved([&] {
                 canvas.translate(0, offset);
 
-                skin_->clear(canvas, r);
+                if (!paperGrid) {
+                    skin_->clear(canvas, r);
+                }
                 const double headerHeight = skin_->terminal() ? 13. : r.height / (page.weeks + 1);
                 const Rect header{r.x, r.y, r.width, headerHeight};
                 const Rect dates{r.x, r.y + headerHeight + (skin_->terminal() ? 2. : 0.), r.width,
@@ -154,11 +161,13 @@ bool Renderer::render(const Month& value, const cdsdk::Settings& settings, const
                     }
                     const auto d = cell(dates, i, 7, page.weeks);
                     if (day.today) {
-                        canvas.box(d.x + 1, d.y + 1, d.width - 2, d.height - 2, 1, 0x91d7e22e);
+                        canvas.box(d.x + 1, d.y + 1, d.width - 2, d.height - 2, 1,
+                                   skin_->palette("selection", 0x91d7e22e));
                     }
                     skin_->label(canvas, std::to_wstring(day.date.day), d,
                                  skin_->terminal() ? std::min(15., d.height * 1.02) : std::max(13., d.height * .82),
-                                 day.weekend   ? 0x39788bff
+                                 day.today     ? skin_->palette("selectionInk", aerisskin::kIvory)
+                                 : day.weekend ? 0x39788bff
                                  : day.current ? aerisskin::kIvory
                                                : 0x807079ff,
                                  false);
@@ -272,17 +281,24 @@ bool Renderer::render(Spec spec, const cdsdk::Settings& settings, View view, con
                 auto d = cell(r, i, 7, month.rows);
                 const auto converted = convert(date);
                 if (date == view.selected) {
-                    canvas.box(d.x + 1, d.y + 1, d.width - 2, d.height - 2, 1, 0x91d7e22e);
+                    canvas.box(d.x + 1, d.y + 1, d.width - 2, d.height - 2, 1, skin_->palette("selection", 0x91d7e22e));
                 }
-                const bool lunarFits = d.height >= 34 && d.width >= 30;
-                skin_->label(
-                    canvas, std::to_wstring(date.day), {d.x, d.y, d.width, lunarFits ? d.height * .60 : d.height},
-                    std::max(13., d.height * .56),
-                    weekday(date) == 0 || weekday(date) == 6 ? 0x39788bff : uint32_t(settings.at("text_color").integer),
-                    false);
+                const bool denseLunar = skin_->feature("lunarAnnotations");
+                const bool lunarFits =
+                    (denseLunar && d.height >= 20 && d.width >= 24) || (d.height >= 34 && d.width >= 30);
+                skin_->label(canvas, std::to_wstring(date.day),
+                             {d.x, d.y, d.width, lunarFits ? d.height * .60 : d.height}, std::max(13., d.height * .56),
+                             date == view.selected
+                                 ? skin_->palette("selectionInk", uint32_t(settings.at("text_color").integer))
+                             : weekday(date) == 0 || weekday(date) == 6 ? 0x39788bff
+                                                                        : uint32_t(settings.at("text_color").integer),
+                             false);
                 if (lunarFits) {
                     skin_->label(canvas, english ? std::to_wstring(converted.day) : converted.dayName,
-                                 {d.x, d.y + d.height * .63, d.width, d.height * .31}, 13, 0x344f63ff, false);
+                                 {d.x, d.y + d.height * .63, d.width, d.height * .31},
+                                 denseLunar ? std::clamp(d.height * .28, 7., 10.) : 13,
+                                 date == view.selected ? skin_->palette("selectionInk", 0x344f63ff) : 0x344f63ff,
+                                 false);
                 }
             }
         } else {

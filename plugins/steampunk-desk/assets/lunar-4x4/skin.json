@@ -1,0 +1,125 @@
+{
+  "id": "com.cyberdesktop.steamdesk.lunar.4x4",
+  "folder": "lunar-4x4",
+  "sourceId": "com.cyberdesktop.calendar.lunar.mechanical.4x4",
+  "family": "lunar",
+  "kind": 0,
+  "columns": 4,
+  "rows": 4,
+  "scene": [
+    352,
+    440
+  ],
+  "regions": {
+    "previous": [
+      40.800000000000004,
+      168.0,
+      33.800000000000004,
+      22.0
+    ],
+    "next": [
+      257.12,
+      168.0,
+      33.800000000000004,
+      22.0
+    ],
+    "title": [
+      91.5,
+      168.0,
+      152.1,
+      22.0
+    ],
+    "weekdays": [
+      47.559999999999995,
+      200.0,
+      250.12,
+      14.000000000000002
+    ],
+    "grid": [
+      47.559999999999995,
+      216.0,
+      250.12,
+      152.0
+    ],
+    "festival": [
+      88.11999999999999,
+      388.0,
+      175.76000000000002,
+      14.000000000000002
+    ]
+  },
+  "palette": "steam",
+  "nativePixelBudget": true,
+  "nativeDial": false,
+  "buttonStyle": "brass",
+  "layers": [
+    {
+      "name": "body",
+      "file": "body.png",
+      "source": [
+        0,
+        0,
+        566,
+        670
+      ],
+      "destination": [
+        7.0,
+        20.0,
+        338,
+        400
+      ]
+    }
+  ],
+  "defaults": {
+    "text_color": 673191679
+  },
+  "parts": {
+    "paper": {
+      "file": "paper.png",
+      "source": [
+        0,
+        0,
+        24,
+        24
+      ],
+      "tile": true
+    }
+  },
+  "colors": {
+    "ink": 673191679,
+    "accent": 3601556223,
+    "paper": 3940136959,
+    "screen": 387257087,
+    "progress": 3601556223,
+    "selection": 2385519615,
+    "selectionInk": 4108697087
+  },
+  "paperGrid": true,
+  "lunarAnnotations": true,
+  "styles": {
+    "previous": {
+      "size": 16.5,
+      "color": 673191679
+    },
+    "next": {
+      "size": 16.5,
+      "color": 673191679
+    },
+    "title": {
+      "size": 16.5,
+      "color": 4108697087
+    },
+    "weekdays": {
+      "size": 10.500000000000002,
+      "color": 673191679
+    },
+    "grid": {
+      "size": 28,
+      "color": 673191679
+    },
+    "festival": {
+      "size": 10.500000000000002,
+      "color": 4108697087
+    }
+  }
+}

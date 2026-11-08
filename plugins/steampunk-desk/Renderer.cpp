@@ -1,33 +1,17 @@
+#include <sdk/Diagnostics.h>
+
 #include <algorithm>
 #include <cmath>
 #include <optional>
 #include <tuple>
 
 #include "plugins/steampunk-desk/SteamDesk.h"
-#include "plugins/steampunk-desk/SteamSprite.h"
 
 namespace steamdesk {
 using cybercanvas::Canvas;
 using Microsoft::WRL::ComPtr;
 
 namespace {
-void clockCase(Canvas& canvas, const cybercanvas::ImageData& image, MatrixKind kind, cybercanvas::Rect bounds) {
-    const auto visible = caseRegistration(kind);
-    const double sourceScale = kCaseSize.width / visible.width;
-    const double naturalHeight = visible.height * sourceScale;
-    const double extra = kCaseSize.height - naturalHeight;
-    const double scale = bounds.width / kCaseSize.width;
-    // Change only the straight central band. Crowns, curved bezels, feet, maker
-    // plates and fasteners above/below it keep their uniform source scale.
-    const std::array<double, 4> from{0, naturalHeight * .45, naturalHeight * .55, naturalHeight};
-    const std::array<double, 4> to{0, from[1], from[2] + extra, kCaseSize.height};
-    for (unsigned i = 0; i < 3; ++i) {
-        sprite(canvas, image, kCaseSource,
-               {visible.x, visible.y + from[i] / sourceScale, visible.width, (from[i + 1] - from[i]) / sourceScale},
-               {bounds.x, bounds.y + to[i] * scale, bounds.width, (to[i + 1] - to[i]) * scale});
-    }
-}
-
 void cell(Canvas& canvas, double x, double y, double size, uint32_t color, bool round) {
     if (!round) {
         canvas.box(x, y, size, size, size * .09, color);
@@ -49,19 +33,27 @@ struct Renderer::Impl {
     cybercanvas::SurfaceImage background;
     Geometry geometry;
     uint64_t builds = 0;
+    cdsdk::DiagnosticSource diagnostics;
 
     Impl(const CdCreateContext& context, const Spec& value) : spec(value) {
         images.bind(context);
         canvas.bindGpu(context);
         path = std::filesystem::path(std::u8string_view(reinterpret_cast<const char8_t*>(context.plugin_directory))) /
                "assets" / "body.png";
+        diagnostics.onSample([this] {
+            cdsdk::InstanceStats stats;
+            stats.images = images.stats();
+            return stats;
+        });
+        diagnostics.bind(context);
     }
 
     void prepare(const cdsdk::Settings& settings, double width, double height, double dpi) {
         const bool seconds = settings.at("seconds").integer != 0;
         const auto nextGeometry = arrange(spec, width, height, dpi, seconds);
-        const auto edge = uint32_t(std::clamp(std::ceil(nextGeometry.artwork.width * dpi / 64) * 64, 64., 4096.));
-        images.set("body", path, 1, edge);
+        // Decode the bounded 2x source at its actual physical display size.
+        const auto edge = uint32_t(std::clamp(std::ceil(nextGeometry.artwork.width * dpi), 1., 672.));
+        images.set("body", path, 3, edge);
         images.poll();
         body = images.get("body").image;
         const Key next{width, height, dpi, seconds, body.get()};
@@ -78,7 +70,7 @@ struct Renderer::Impl {
                 // the SDK's shared background image workers.
                 layer.box(g.aperture.x, g.aperture.y, g.aperture.width, g.aperture.height, 0, 0x100f0dff);
                 if (body) {
-                    clockCase(layer, *body, spec.kind, g.artwork);
+                    layer.image(*body, g.artwork, {.fit = cybercanvas::ImageFit::Contain});
                 }
                 const double inset = (g.pitch - g.diameter) / 2;
                 for (unsigned row = 0; row < g.rows; ++row) {

@@ -1,0 +1,80 @@
+{
+  "id": "com.cyberdesktop.steamdesk.lunar.2x1",
+  "folder": "lunar-2x1",
+  "sourceId": "com.cyberdesktop.calendar.lunar.mechanical.1x2",
+  "family": "lunar",
+  "kind": 0,
+  "columns": 2,
+  "rows": 1,
+  "scene": [
+    176,
+    110
+  ],
+  "regions": {
+    "day": [
+      34.540000000000006,
+      37.06,
+      32.4,
+      38.22
+    ],
+    "lunar": [
+      81.52000000000001,
+      37.84,
+      63.18,
+      17.16
+    ],
+    "festival": [
+      86.38,
+      58.900000000000006,
+      48.6,
+      10.920000000000002
+    ]
+  },
+  "palette": "steam",
+  "nativePixelBudget": true,
+  "nativeDial": false,
+  "buttonStyle": "brass",
+  "layers": [
+    {
+      "name": "body",
+      "file": "body.png",
+      "source": [
+        0,
+        0,
+        324,
+        156
+      ],
+      "destination": [
+        7.0,
+        16.0,
+        162,
+        78
+      ]
+    }
+  ],
+  "defaults": {
+    "text_color": 673191679
+  },
+  "parts": {},
+  "colors": {
+    "ink": 673191679,
+    "accent": 3601556223,
+    "paper": 3940136959,
+    "screen": 387257087,
+    "progress": 3601556223
+  },
+  "styles": {
+    "day": {
+      "size": 28,
+      "color": 4108697087
+    },
+    "lunar": {
+      "size": 12.870000000000001,
+      "color": 673191679
+    },
+    "festival": {
+      "size": 8.190000000000001,
+      "color": 673191679
+    }
+  }
+}

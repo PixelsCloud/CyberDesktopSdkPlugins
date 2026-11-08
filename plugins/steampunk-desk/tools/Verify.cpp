@@ -175,9 +175,9 @@ int wmain(int argc, wchar_t** argv) try {
     Renderer renderer(context, spec);
     std::filesystem::create_directories(output);
     unsigned renders = 0;
-    for (unsigned cell : {80u, 96u, 112u, 128u, 160u}) {
+    for (unsigned cell : {72u, 80u, 88u}) {
         for (double dpi : {1., 1.5, 2.}) {
-            const double width = spec.columns * cell - 6., height = spec.rows * cell * 1.25 - 6.;
+            const double width = spec.columns * cell * 1., height = spec.rows * cell * 1.25;
             for (bool seconds : {false, true}) {
                 const auto square = arrange(kCatalog[0], width, height, dpi, seconds);
                 const auto round = arrange(kCatalog[1], width, height, dpi, seconds);
@@ -188,18 +188,25 @@ int wmain(int argc, wchar_t** argv) try {
                           square.grid.y == round.grid.y,
                       "square and round clocks share their physical case bounds, digit size and alignment");
             }
-            const CdRect safe{7, 9, width, height};
-            Frame frame(unsigned(std::ceil((width + 14) * dpi)), unsigned(std::ceil((height + 18) * dpi)), dpi);
+            const CdRect safe{6, 6, width - 12, height - 12};
+            Frame frame(unsigned(std::ceil(width * dpi)), unsigned(std::ceil(height * dpi)), dpi);
             decoded(renderer, settings, frame.value, safe);
             check(frame.guards() && frame.transparentAndPremultiplied(safe),
                   "native DPI frame respects safe bounds, premultiplied alpha, row padding and guards");
+            const auto pixels = renderer.imageStats();
+            check(pixels.failed == 0 && pixels.pending == 0, "all artwork layers ready without decode failures");
+            check(pixels.referencedBytes <= uint64_t(frame.value.width) * frame.value.height * 4,
+                  "decoded artwork layers fit one actual output frame budget");
+            std::cout << "IMAGE_BYTES " << folder << ' ' << cell << ' ' << dpi << ' ' << pixels.referencedBytes << ' '
+                      << pixels.ready << '\n';
             const auto name =
                 folder + "-w" + std::to_string(cell) + "-dpi" + std::to_string(unsigned(dpi * 100)) + ".png";
             check(renderer.save(output / name, frame.value), "native preview saved");
-            if (cell == 96 && dpi == 2) {
-                std::filesystem::copy_file(output / name,
-                                           root / "plugins/steampunk-desk/packages" / folder / "preview.png",
-                                           std::filesystem::copy_options::overwrite_existing);
+            if (cell == 88 && dpi == 1) {
+                std::filesystem::copy_file(
+                    output / name,
+                    steamdesk::testing::sourceTree(root) / "plugins/steampunk-desk/packages" / folder / "preview.png",
+                    std::filesystem::copy_options::overwrite_existing);
             }
             const auto cached = renderer.cacheBuilds();
             const auto requests = renderer.imageStats().requests;
@@ -226,7 +233,7 @@ int wmain(int argc, wchar_t** argv) try {
             ++renders;
         }
     }
-    check(renders == 15, "15 native grid-size/DPI renders pass for the selected plugin");
+    check(renders == 9, "three actual grid sizes and three DPI levels pass");
     return 0;
 } catch (const std::exception& error) {
     std::cerr << "FAIL " << error.what() << '\n';

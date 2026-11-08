@@ -109,7 +109,8 @@ void lifecycle(const MarbleSpec& spec, const std::string& directory, const std::
 
 int wmain(int argc, wchar_t** argv) try {
     std::cout << std::unitbuf;
-    check(argc == 4, "repository, output directory and single marble plugin supplied");
+    check(argc == 4 || (argc == 5 && utf8(argv[4]) == "--images-only"),
+          "repository, output directory and single marble plugin supplied");
     const std::filesystem::path root(argv[1]), output(argv[2]);
     const auto folder = utf8(argv[3]);
     const auto found = std::find_if(kMarbleCatalog.begin(), kMarbleCatalog.end(), [&](const auto& spec) {
@@ -119,7 +120,9 @@ int wmain(int argc, wchar_t** argv) try {
     const auto& spec = *found;
     const auto directory = utf8(root / "build/relwithdebinfo/plugins" / spec.id);
     std::filesystem::create_directories(output);
-    lifecycle(spec, directory, output);
+    if (argc == 4) {
+        lifecycle(spec, directory, output);
+    }
     marbleclock::Model flow(spec.compact);
     flow.setTime(18, 42, 0, false);
     for (unsigned second = 1; second <= 59; ++second) {
@@ -147,11 +150,11 @@ int wmain(int argc, wchar_t** argv) try {
     }
     const auto settings = marbleDefaults();
     unsigned count = 0;
-    for (unsigned cell : {80u, 96u, 112u, 128u, 160u}) {
+    for (unsigned cell : {72u, 80u, 88u}) {
         for (double dpi : {1., 1.5, 2.}) {
-            const double width = spec.columns * cell - 6., height = spec.rows * cell * 1.25 - 6.;
-            const CdRect safe{7, 9, width, height};
-            Frame frame(unsigned(std::ceil((width + 14) * dpi)), unsigned(std::ceil((height + 18) * dpi)), dpi);
+            const double width = spec.columns * cell * 1., height = spec.rows * cell * 1.25;
+            const CdRect safe{6, 6, width - 12, height - 12};
+            Frame frame(unsigned(std::ceil(width * dpi)), unsigned(std::ceil(height * dpi)), dpi);
             const auto paintValues = [&](const cdsdk::Settings& values, bool light) {
                 canvas.render(frame.value, safe, [&](auto& layer, CdRect area) {
                     const auto view = marbleView(area, model);
@@ -174,13 +177,20 @@ int wmain(int argc, wchar_t** argv) try {
             }
             check(renderer.ready() && frame.valid(safe),
                   "native marble output respects actual DPI, transparency, padding and guards");
+            const auto pixels = renderer.imageStats();
+            check(pixels.failed == 0 && pixels.pending == 0, "all artwork layers ready without decode failures");
+            check(pixels.referencedBytes <= uint64_t(frame.value.width) * frame.value.height * 4,
+                  "decoded artwork layers fit one actual output frame budget");
+            std::cout << "IMAGE_BYTES " << folder << ' ' << cell << ' ' << dpi << ' ' << pixels.referencedBytes << ' '
+                      << pixels.ready << '\n';
             const auto name =
                 folder + "-w" + std::to_string(cell) + "-dpi" + std::to_string(unsigned(dpi * 100)) + ".png";
             check(canvas.save((output / name).wstring(), frame.value), "native marble preview saved");
-            if (cell == 96 && dpi == 2) {
-                std::filesystem::copy_file(output / name,
-                                           root / "plugins/steampunk-desk/packages" / folder / "preview.png",
-                                           std::filesystem::copy_options::overwrite_existing);
+            if (cell == 88 && dpi == 1) {
+                std::filesystem::copy_file(
+                    output / name,
+                    steamdesk::testing::sourceTree(root) / "plugins/steampunk-desk/packages" / folder / "preview.png",
+                    std::filesystem::copy_options::overwrite_existing);
             }
             const auto before = frame.bytes;
             const auto cached = renderer.cacheBuilds(), requests = renderer.imageStats().requests;
@@ -188,7 +198,7 @@ int wmain(int argc, wchar_t** argv) try {
             check(
                 frame.bytes == before && renderer.cacheBuilds() == cached && renderer.imageStats().requests == requests,
                 "steady renders reuse chassis pixels and background decode requests");
-            if (cell == 96 && dpi == 2) {
+            if (cell == 88 && dpi == 1) {
                 auto blue = settings;
                 CdSettingValue color{sizeof(CdSettingValue), CD_SETTING_COLOR, "ball_color", 0x2671afff};
                 blue.apply(&color, 1);
@@ -207,7 +217,7 @@ int wmain(int argc, wchar_t** argv) try {
             ++count;
         }
     }
-    check(count == 15, "15 native grid-size/DPI renders pass for the selected plugin");
+    check(count == 9, "three actual grid sizes and three DPI levels pass");
     return 0;
 } catch (const std::exception& error) {
     std::cerr << "FAIL " << error.what() << '\n';

@@ -1,0 +1,24 @@
+{
+  "sourceArtwork": "07-audio-interactive.grid-art.png",
+  "visibleBounds": [
+    564,
+    91,
+    912,
+    451
+  ],
+  "runtimePixels": [
+    324,
+    334
+  ],
+  "logicalSize": [
+    162,
+    167
+  ],
+  "maximumPixelRatio": 2,
+  "grid": [
+    176,
+    220
+  ],
+  "outerInset": 7,
+  "source": "Approved Steamworks design; cleaned live fields"
+}

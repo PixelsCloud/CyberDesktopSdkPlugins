@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string_view>
 
 struct ID2D1RenderTarget;
 
@@ -27,6 +28,8 @@ struct WidgetAppearance {
     double gradientAngle = 90;
 };
 
+WidgetAppearance widgetThemePalette(bool dark);
+WidgetAppearance widgetFullColorPalette(std::string_view pluginId);
 WidgetAppearance widgetPalette(WidgetColorway colorway);
 // These are rendering defaults, not a settings-page schema. Expose only fields
 // the plugin uses, with role-specific labels; see docs/APPEARANCE_SETTINGS.md.

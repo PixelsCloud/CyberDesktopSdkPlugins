@@ -128,7 +128,7 @@ settings_page {
         type: COLOR
         description: "纯色背景颜色；线性渐变时作为起点颜色。"
         section: "外观"
-        color_default: 3891720703
+        color_default: 4160289535
         localized {
             key: "en"
             value {
@@ -176,7 +176,7 @@ settings_page {
         type: COLOR
         description: "仅在线性渐变背景下生效。"
         section: "外观"
-        color_default: 3891720703
+        color_default: 4160289535
         localized {
             key: "en"
             value {
@@ -218,7 +218,7 @@ settings_page {
         type: COLOR
         description: "仅控制此处标明的内容；不改变背景。"
         section: "外观"
-        color_default: 376334591
+        color_default: 539109119
         localized {
             key: "en"
             value {
@@ -234,7 +234,7 @@ settings_page {
         type: COLOR
         description: "仅控制此处标明的内容；不改变背景。"
         section: "外观"
-        color_default: 1552515583
+        color_default: 1651144447
         localized {
             key: "en"
             value {

@@ -1,7 +1,10 @@
+#include <CyberCanvas/PanelLayout.h>
+
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 
+#include "plugins/beat-machine/ArtworkRenderer.h"
 #include "plugins/beat-machine/Machine.h"
 #include "plugins/mechanical-instruments/PhysicsMaterials.h"
 
@@ -77,10 +80,18 @@ using mechanicalart::physicsmaterials::sprite;
 }  // namespace
 
 void Renderer::bind(const CdCreateContext& context) {
+    if (artwork_) {
+        artwork_->bind(context);
+        return;
+    }
     images_.bind(context);
 }
 
 Renderer::Renderer(const std::filesystem::path& assets, bool compact) : assetRoot_(assets) {
+    if (!assets.empty() && std::filesystem::exists(assets / "skin.json")) {
+        artwork_ = std::make_unique<ArtworkRenderer>(assets);
+        return;
+    }
     if (!assets.empty()) {
         images_.set("ball", assets / "steel-marble.png", 1, 128);
         images_.set("chassis", assets / (compact ? "chassis-4x2.png" : "chassis-6x2.png"), 1, 1280);
@@ -92,22 +103,47 @@ Renderer::Renderer(const std::filesystem::path& assets, bool compact) : assetRoo
     }
 }
 
+Renderer::~Renderer() = default;
+
 bool Renderer::pollAssets() {
+    if (artwork_) {
+        return artwork_->poll();
+    }
     const bool changed = images_.poll();
     assetRevision_ += changed;
     return changed;
 }
 
 bool Renderer::pendingAssets() const {
+    if (artwork_) {
+        return artwork_->pending();
+    }
     return images_.pending();
 }
 
 cdsdk::ImageSlotStats Renderer::assetStats() const {
+    if (artwork_) {
+        return artwork_->stats();
+    }
     return images_.stats();
 }
 
 void Renderer::pauseAssets(bool paused) {
+    if (artwork_) {
+        artwork_->pause(paused);
+        return;
+    }
     images_.pause(paused);
+}
+
+cybercanvas::SceneViewport Renderer::viewport(CdRect safe, cybercanvas::Size world) {
+    if (artwork_) {
+        return artwork_->viewport(safe, world);
+    }
+    auto bounds = mechanicalart::physicsmaterials::sceneBounds(safe.width, safe.height);
+    bounds.x += safe.x;
+    bounds.y += safe.y;
+    return cybercanvas::sceneViewport(bounds, world);
 }
 
 void Renderer::stationary(Canvas& c, const Model& model, Appearance appearance) {
@@ -160,6 +196,10 @@ void Renderer::stationary(Canvas& c, const Model& model, Appearance appearance) 
 }
 
 void Renderer::draw(Canvas& c, const Model& model, const Signal& signal, Appearance appearance, double scale) {
+    if (artwork_) {
+        artwork_->draw(c, model, appearance);
+        return;
+    }
     mechanicalart::physicsmaterials::requestPlate(images_, assetRoot_, model.compact(),
                                                   model.width() * scale * c.devicePixelRatio());
     pollAssets();

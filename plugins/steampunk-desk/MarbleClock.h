@@ -18,13 +18,11 @@ struct MarbleSpec {
     const char* folder;
     bool compact;
     unsigned columns, rows;
-    cybercanvas::Size source;
-    cybercanvas::Rect visible;
 };
 
 inline constexpr std::array<MarbleSpec, 2> kMarbleCatalog{{
-    {"com.cyberdesktop.steamdesk.clock.marble.4x2", "clock-marble-4x2", true, 4, 2, {1774, 887}, {14, 195, 1747, 525}},
-    {"com.cyberdesktop.steamdesk.clock.marble.6x2", "clock-marble-6x2", false, 6, 2, {2172, 724}, {17, 90, 2138, 510}},
+    {"com.cyberdesktop.steamdesk.clock.marble.4x2", "clock-marble-4x2", true, 4, 2},
+    {"com.cyberdesktop.steamdesk.clock.marble.6x2", "clock-marble-6x2", false, 6, 2},
 }};
 
 const MarbleSpec& marbleSpec(std::string_view id);

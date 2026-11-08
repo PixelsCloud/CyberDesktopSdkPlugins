@@ -11,6 +11,7 @@
 #include "plugins/mecha-desk/controllers/monitor/Monitor.h"
 #include "plugins/mecha-desk/controllers/productivity/Productivity.h"
 #include "plugins/mecha-desk/controllers/widget/Widget.h"
+#include "plugins/weather-suite/Weather.h"
 #include "plugins/widget-suite/AlbumArtwork.h"
 #include "plugins/widget-suite/InputCounter.h"
 
@@ -278,9 +279,10 @@ bool Canvas::render(Spec spec, const cdsdk::Settings& settings, const Spectrum& 
                 counterDrums ? counterDrums->sample(GetTickCount64()) : widgetplugin::CounterDrums::Positions{};
             for (unsigned channel = 0; channel < 2; ++channel) {
                 const auto r = skin_->region(channel ? "mouse" : "keyboard");
-                const auto icon = skin_->terminal() ? skin_->region(channel ? "mouseIcon" : "keyboardIcon")
-                                                    : Rect{r.x - 32, r.y + (r.height - 17) / 2, 22, 17};
-                skin_->icon(canvas, icon, channel ? "mouse" : "keyboard");
+                const auto registered = skin_->region(channel ? "mouseIcon" : "keyboardIcon");
+                const auto icon = registered.width > 0 ? registered : Rect{r.x - 32, r.y + (r.height - 17) / 2, 22, 17};
+                skin_->icon(canvas, icon, channel ? "mouse" : "keyboard",
+                            skin_->palette("inputIcon", aerisskin::kIvory));
                 if (settings.at("show_total").integer) {
                     skin_->label(canvas, std::to_wstring(channel ? inputStats.mouse_total : inputStats.keyboard_total),
                                  r, r.height * .92);
@@ -456,6 +458,12 @@ bool Renderer::render(Spec spec, const cdsdk::Settings& settings, const Data& da
             skin_->caption(canvas, text, phaseArea, phaseArea.height * .78);
             skin_->progress(canvas, skin_->region("progress"), double(data.remaining) / std::max<int64_t>(1, total));
             label(*skin_, canvas, "title", clockTime(data.remaining), 1.05);
+            label(
+                *skin_, canvas, "round",
+                english ? std::format(L"{} completed", data.completed) : std::format(L"已完成 {} 轮", data.completed));
+            label(*skin_, canvas, "nextPhase",
+                  (data.resting ? (english ? L"Focus " : L"专注 ") : (english ? L"Break " : L"休息 ")) +
+                      clockTime(settings.at(data.resting ? "focus_minutes" : "break_minutes").integer * 60));
             skin_->button(canvas, skin_->region("toggle"), data.running ? "pause" : "play", data.running);
             skin_->button(canvas, skin_->region("reset"), "rotate-ccw");
         } else if (spec.kind == Kind::Countdown) {
@@ -584,6 +592,7 @@ bool Renderer::render(Spec, const cdsdk::Settings& settings, const Snapshot& dat
         const bool english = settings.at("language").text == "en";
         const bool traditional = settings.at("language").text == "zh-TW";
         const int category = std::clamp(level(data.aqi), 0, 5);
+        label(*skin_, canvas, "city", weatherplugin::wide(data.city), .72);
         const uint32_t status = data.valid ? levelColor(category) : 0x827577ff;
         const std::array<double, 4> indices{data.aqi, data.pollutants[0], data.pollutants[1], data.pollutants[2]};
         const std::array<std::wstring, 4> titles{L"AQI", L"PM2.5", L"PM10", L"O3"};

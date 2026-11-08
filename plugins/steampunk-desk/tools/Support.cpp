@@ -1,6 +1,11 @@
 #include "plugins/steampunk-desk/tools/Support.h"
 
 namespace steamdesk::testing {
+std::filesystem::path sourceTree(const std::filesystem::path& repository) {
+    const auto publicTree = repository / "external/CyberDesktopSdkPlugins";
+    return std::filesystem::is_directory(publicTree) ? publicTree : repository;
+}
+
 void check(bool result, const char* message) {
     if (!result) {
         throw std::runtime_error(message);

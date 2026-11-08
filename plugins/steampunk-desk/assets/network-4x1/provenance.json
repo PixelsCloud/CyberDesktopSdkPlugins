@@ -1,0 +1,24 @@
+{
+  "sourceArtwork": "width-01-time-weather.art.png",
+  "visibleBounds": [
+    10,
+    1293,
+    1015,
+    1480
+  ],
+  "runtimePixels": [
+    676,
+    124
+  ],
+  "logicalSize": [
+    338,
+    62
+  ],
+  "maximumPixelRatio": 2,
+  "grid": [
+    352,
+    110
+  ],
+  "outerInset": 7,
+  "source": "Approved Steamworks design; cleaned live fields"
+}

@@ -1,0 +1,100 @@
+{
+  "id": "com.cyberdesktop.steamdesk.lunar.2x2",
+  "folder": "lunar-2x2",
+  "sourceId": "com.cyberdesktop.calendar.lunar.mechanical.2x2",
+  "family": "lunar",
+  "kind": 0,
+  "columns": 2,
+  "rows": 2,
+  "scene": [
+    176,
+    220
+  ],
+  "regions": {
+    "title": [
+      55.440000000000005,
+      48.2,
+      60.68,
+      14.420000000000002
+    ],
+    "weekday": [
+      56.919999999999995,
+      85.28,
+      59.2,
+      14.420000000000002
+    ],
+    "day": [
+      52.480000000000004,
+      99.7,
+      68.08,
+      45.32
+    ],
+    "lunar": [
+      53.96,
+      155.32,
+      68.08,
+      13.39
+    ],
+    "festival": [
+      67.28,
+      171.8,
+      39.96,
+      12.36
+    ]
+  },
+  "palette": "steam",
+  "nativePixelBudget": true,
+  "nativeDial": false,
+  "buttonStyle": "brass",
+  "layers": [
+    {
+      "name": "body",
+      "file": "body.png",
+      "source": [
+        0,
+        0,
+        296,
+        412
+      ],
+      "destination": [
+        14.0,
+        7.0,
+        148,
+        206
+      ]
+    }
+  ],
+  "defaults": {
+    "text_color": 673191679
+  },
+  "parts": {},
+  "colors": {
+    "ink": 673191679,
+    "accent": 3601556223,
+    "paper": 3940136959,
+    "screen": 387257087,
+    "progress": 3601556223
+  },
+  "styles": {
+    "title": {
+      "size": 10.815000000000001,
+      "color": 4108697087
+    },
+    "weekday": {
+      "size": 10.815000000000001,
+      "color": 673191679
+    },
+    "day": {
+      "size": 28,
+      "color": 673191679
+    },
+    "lunar": {
+      "size": 10.0425,
+      "color": 673191679
+    },
+    "festival": {
+      "size": 9.27,
+      "color": 673191679
+    }
+  }
+}

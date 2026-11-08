@@ -1,0 +1,76 @@
+{
+  "id": "com.cyberdesktop.steamdesk.clock.precision.dress.2x2",
+  "folder": "clock-precision-dress-2x2",
+  "sourceId": "com.cyberdesktop.clock.precision.dress.2x2",
+  "family": "precision",
+  "kind": 0,
+  "columns": 2,
+  "rows": 2,
+  "scene": [
+    176,
+    220
+  ],
+  "regions": {
+    "world": [
+      36.16,
+      56.72,
+      105.3,
+      105.12
+    ],
+    "date": [
+      118.77999999999999,
+      105.67999999999999,
+      12.15,
+      8.64
+    ],
+    "moon": [
+      70.99000000000001,
+      117.2,
+      35.64,
+      28.8
+    ]
+  },
+  "palette": "steam",
+  "nativePixelBudget": true,
+  "nativeDial": true,
+  "buttonStyle": "brass",
+  "layers": [
+    {
+      "name": "body",
+      "file": "body.png",
+      "source": [
+        0,
+        0,
+        324,
+        288
+      ],
+      "destination": [
+        7.0,
+        38.0,
+        162,
+        144
+      ]
+    }
+  ],
+  "defaults": {},
+  "parts": {},
+  "colors": {
+    "ink": 673191679,
+    "accent": 3601556223,
+    "paper": 3940136959,
+    "screen": 387257087,
+    "progress": 3601556223,
+    "hand": 591680767,
+    "seconds": 2654546431
+  },
+  "styles": {
+    "date": {
+      "size": 7,
+      "color": 673191679
+    },
+    "moon": {
+      "size": 21.6,
+      "color": 673191679
+    }
+  }
+}

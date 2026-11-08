@@ -1,0 +1,74 @@
+{
+  "id": "com.cyberdesktop.steamdesk.monitor.2x2",
+  "folder": "monitor-2x2",
+  "sourceId": "com.cyberdesktop.systeminfo.mechanical.2x2",
+  "family": "monitor",
+  "kind": 0,
+  "columns": 2,
+  "rows": 2,
+  "scene": [
+    176,
+    220
+  ],
+  "regions": {
+    "gauge0": [
+      31.3,
+      60.800000000000004,
+      48.6,
+      50.839999999999996
+    ],
+    "gauge1": [
+      97.72000000000001,
+      60.800000000000004,
+      48.6,
+      50.839999999999996
+    ],
+    "gauge2": [
+      31.3,
+      126.39999999999999,
+      48.6,
+      50.839999999999996
+    ],
+    "gauge3": [
+      97.72000000000001,
+      126.39999999999999,
+      48.6,
+      50.839999999999996
+    ]
+  },
+  "palette": "steam",
+  "nativePixelBudget": true,
+  "nativeDial": false,
+  "buttonStyle": "brass",
+  "layers": [
+    {
+      "name": "body",
+      "file": "body.png",
+      "source": [
+        0,
+        0,
+        324,
+        328
+      ],
+      "destination": [
+        7.0,
+        28.0,
+        162,
+        164
+      ]
+    }
+  ],
+  "defaults": {
+    "font_family": "Georgia"
+  },
+  "parts": {},
+  "colors": {
+    "ink": 673191679,
+    "accent": 3601556223,
+    "paper": 3940136959,
+    "screen": 387257087,
+    "progress": 3601556223
+  },
+  "styles": {},
+  "gaugeStyle": "needle"
+}

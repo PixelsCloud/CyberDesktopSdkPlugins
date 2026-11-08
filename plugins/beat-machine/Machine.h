@@ -18,7 +18,13 @@
 
 #include "plugins/beat-machine/Model.h"
 
+namespace cybercanvas {
+struct SceneViewport;
+}
+
 namespace beatmachine {
+class ArtworkRenderer;
+
 struct Appearance {
     bool light = false, background = true, english = false;
     uint32_t status = CD_DATA_READY;
@@ -27,15 +33,18 @@ struct Appearance {
 class Renderer {
 public:
     explicit Renderer(const std::filesystem::path& assets = {}, bool compact = false);
+    ~Renderer();
     void bind(const CdCreateContext& context);
     bool pollAssets();
     bool pendingAssets() const;
     cdsdk::ImageSlotStats assetStats() const;
     void pauseAssets(bool paused);
+    cybercanvas::SceneViewport viewport(CdRect safe, cybercanvas::Size world);
     void draw(cybercanvas::Canvas& canvas, const Model& model, const Signal& signal, Appearance appearance,
               double scale);
 
 private:
+    std::unique_ptr<ArtworkRenderer> artwork_;
     void stationary(cybercanvas::Canvas& canvas, const Model& model, Appearance appearance);
     cdsdk::Images images_;
     std::filesystem::path assetRoot_;

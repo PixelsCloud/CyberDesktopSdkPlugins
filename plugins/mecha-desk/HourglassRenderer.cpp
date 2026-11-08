@@ -35,7 +35,10 @@ bool Renderer::save(const std::filesystem::path& path, const CdFrame& frame) {
 
 unsigned Renderer::hit(CdRect safe, cybercanvas::Point point) const {
     for (unsigned i = 0; i < 2; ++i) {
-        const auto r = skin_->displayRegion(i ? "reset" : "toggle", safe);
+        auto r = skin_->displayRegion(i ? "reset" : "toggle", safe);
+        if (r.width <= 0 || r.height <= 0) {
+            r = skin_->displayRegion(i ? "resetHit" : "pauseHit", safe);
+        }
         if (point.x >= r.x && point.y >= r.y && point.x < r.x + r.width && point.y < r.y + r.height) {
             return i + 1;
         }
@@ -131,8 +134,23 @@ bool Renderer::render(bool timer, const Model& model, const PhysicalSand* sand, 
         if (timer || skin_->terminal()) {
             const auto text = remainingText(model.remaining());
             const auto title = skin_->region("title");
-            skin_->label(canvas, std::wstring(text.begin(), text.end()), title, title.height * .77,
-                         timer ? uint32_t(settings.at("text_color").integer) : skin_->foreground(aerisskin::kInk));
+            if (skin_->feature("matrixReadout")) {
+                constexpr unsigned rows = 7;
+                const double pitch = std::min(title.width / kDigitColumns, title.height / rows);
+                const double left = title.x + (title.width - pitch * kDigitColumns) / 2;
+                const auto color = uint32_t(settings.at("text_color").integer);
+                for (unsigned row = 0; row < rows; ++row) {
+                    for (unsigned column = 0; column < kDigitColumns; ++column) {
+                        if (digitCell(text, column, row)) {
+                            canvas.box(left + column * pitch, title.y + row * pitch, pitch * .78, pitch * .78, .1,
+                                       color);
+                        }
+                    }
+                }
+            } else {
+                skin_->label(canvas, std::wstring(text.begin(), text.end()), title, title.height * .77,
+                             timer ? uint32_t(settings.at("text_color").integer) : skin_->foreground(aerisskin::kInk));
+            }
             skin_->progress(canvas, skin_->region("progress"), 1 - model.progress());
             if (timer || skin_->columns() > 1) {
                 skin_->button(canvas, skin_->region("toggle"), settings.at("running").integer ? "pause" : "play");

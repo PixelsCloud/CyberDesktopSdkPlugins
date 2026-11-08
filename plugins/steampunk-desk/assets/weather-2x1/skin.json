@@ -1,0 +1,91 @@
+{
+  "id": "com.cyberdesktop.steamdesk.weather.2x1",
+  "folder": "weather-2x1",
+  "sourceId": "com.cyberdesktop.weather.mechanical.1x2",
+  "family": "weather",
+  "kind": 0,
+  "columns": 2,
+  "rows": 1,
+  "scene": [
+    176,
+    110
+  ],
+  "regions": {
+    "icon": [
+      23.2,
+      33.84,
+      55.080000000000005,
+      49.68000000000001
+    ],
+    "city": [
+      94.48,
+      39.36,
+      51.84,
+      11.96
+    ],
+    "temperature": [
+      91.24000000000001,
+      53.16,
+      58.32,
+      20.24
+    ],
+    "status": [
+      91.24000000000001,
+      74.32,
+      58.32,
+      7.36
+    ]
+  },
+  "palette": "steam",
+  "nativePixelBudget": true,
+  "nativeDial": false,
+  "buttonStyle": "brass",
+  "layers": [
+    {
+      "name": "body",
+      "file": "body.png",
+      "source": [
+        0,
+        0,
+        324,
+        184
+      ],
+      "destination": [
+        7.0,
+        9.0,
+        162,
+        92
+      ]
+    }
+  ],
+  "defaults": {
+    "font_family": "Georgia"
+  },
+  "parts": {},
+  "colors": {
+    "ink": 673191679,
+    "accent": 3601556223,
+    "paper": 3940136959,
+    "screen": 387257087,
+    "progress": 3601556223
+  },
+  "styles": {
+    "icon": {
+      "size": 28,
+      "color": 673191679
+    },
+    "city": {
+      "size": 8.97,
+      "color": 673191679
+    },
+    "temperature": {
+      "size": 15.18,
+      "color": 673191679
+    },
+    "status": {
+      "size": 7,
+      "color": 673191679
+    }
+  },
+  "compactForecast": true
+}

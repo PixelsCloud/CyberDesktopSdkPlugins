@@ -1,0 +1,96 @@
+{
+  "id": "com.cyberdesktop.steamdesk.album.4x2",
+  "folder": "album-4x2",
+  "sourceId": "com.cyberdesktop.album.mechanical.2x4",
+  "family": "widget",
+  "kind": 3,
+  "columns": 4,
+  "rows": 2,
+  "scene": [
+    352,
+    220
+  ],
+  "regions": {
+    "photo": [
+      73.82,
+      52.32,
+      201.74,
+      117.41999999999999
+    ],
+    "previous": [
+      92.16,
+      182.1,
+      14.41,
+      15.45
+    ],
+    "toggle": [
+      131.46,
+      182.1,
+      14.41,
+      15.45
+    ],
+    "next": [
+      170.76,
+      182.1,
+      14.41,
+      15.45
+    ],
+    "counter": [
+      212.68,
+      184.16,
+      41.92,
+      12.36
+    ]
+  },
+  "palette": "steam",
+  "nativePixelBudget": true,
+  "nativeDial": false,
+  "buttonStyle": "brass",
+  "layers": [
+    {
+      "name": "body",
+      "file": "body.png",
+      "source": [
+        0,
+        0,
+        477,
+        375
+      ],
+      "destination": [
+        45.0,
+        7.0,
+        262,
+        206
+      ]
+    }
+  ],
+  "defaults": {
+    "font_family": "Georgia"
+  },
+  "parts": {},
+  "colors": {
+    "ink": 4108697087,
+    "accent": 3601556223,
+    "paper": 3940136959,
+    "screen": 387257087,
+    "progress": 3601556223
+  },
+  "styles": {
+    "previous": {
+      "size": 11.587499999999999,
+      "color": 4108697087
+    },
+    "toggle": {
+      "size": 11.587499999999999,
+      "color": 4108697087
+    },
+    "next": {
+      "size": 11.587499999999999,
+      "color": 4108697087
+    },
+    "counter": {
+      "size": 9.27,
+      "color": 4108697087
+    }
+  }
+}

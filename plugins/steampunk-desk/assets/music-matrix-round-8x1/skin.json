@@ -1,0 +1,66 @@
+{
+  "id": "com.cyberdesktop.steamdesk.music.matrix.round.8x1",
+  "folder": "music-matrix-round-8x1",
+  "sourceId": "com.cyberdesktop.music.mechanical.matrix.round.8x1",
+  "family": "matrix",
+  "kind": 0,
+  "columns": 8,
+  "rows": 1,
+  "scene": [
+    704,
+    110
+  ],
+  "regions": {
+    "plot": [
+      44.95,
+      30.04,
+      614.1,
+      47.58
+    ]
+  },
+  "palette": "steam",
+  "nativePixelBudget": true,
+  "nativeDial": false,
+  "buttonStyle": "brass",
+  "layers": [
+    {
+      "name": "body",
+      "file": "body.png",
+      "source": [
+        0,
+        0,
+        1023,
+        116
+      ],
+      "destination": [
+        7.0,
+        16.0,
+        690,
+        78
+      ]
+    }
+  ],
+  "defaults": {
+    "color": 4108697087,
+    "color_top": 4071310079,
+    "peak_color": 3601556223,
+    "color_middle": 4108697087
+  },
+  "parts": {},
+  "colors": {
+    "ink": 4108697087,
+    "accent": 3601556223,
+    "paper": 3940136959,
+    "screen": 387257087,
+    "progress": 3601556223
+  },
+  "styles": {},
+  "screens": [
+    [
+      44.95,
+      30.04,
+      614.1,
+      47.58
+    ]
+  ]
+}

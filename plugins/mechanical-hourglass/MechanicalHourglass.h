@@ -28,7 +28,6 @@ struct Spec {
 };
 
 inline constexpr std::array<Spec, 1> kCatalog{{
-
     {"com.cyberdesktop.hourglass.mechanical.2x1", "2x1", 2},
 }};
 

@@ -12,10 +12,12 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <map>
 #include <set>
 #include <stdexcept>
@@ -247,13 +249,132 @@ void gradientInstance(cdsdk::NativeInstance& first, cdsdk::NativeInstance& secon
 }
 }  // namespace
 
+void themePreview(cdsdk::NativeInstance& instance, int columns, int rows, const std::filesystem::path& output,
+                  bool colorOnly = false) {
+    for (const auto* name : {"light", "dark", "color"}) {
+        const bool color = std::strcmp(name, "color") == 0;
+        if (color != colorOnly) {
+            continue;
+        }
+        const bool dark = std::strcmp(name, "dark") == 0;
+        const auto colors = color ? cdsdk::widgetFullColorPalette(instance.id) : cdsdk::widgetThemePalette(dark);
+        const auto rgba = colors.surface;
+        const auto brightness = .2126 * (rgba >> 24) + .7152 * ((rgba >> 16) & 255) + .0722 * ((rgba >> 8) & 255);
+        instance.host.theme = brightness < 128 ? CD_ENV_THEME_DARK : CD_ENV_THEME_LIGHT;
+        const CdSettingValue values[]{
+            {sizeof(CdSettingValue), CD_SETTING_COLOR, "background", colors.surface},
+            {sizeof(CdSettingValue), CD_SETTING_COLOR, "background_gradient_end", colors.gradientEnd},
+            {sizeof(CdSettingValue), CD_SETTING_COLOR, "foreground", colors.foreground},
+            {sizeof(CdSettingValue), CD_SETTING_COLOR, "secondary", colors.secondary},
+            {sizeof(CdSettingValue), CD_SETTING_COLOR, "accent", colors.accent},
+            {sizeof(CdSettingValue), CD_SETTING_TOGGLE, "show_background", 1},
+            {sizeof(CdSettingValue), CD_SETTING_CHOICE, "background_fill", 0, 0, colors.gradient ? "linear" : "solid"},
+            {sizeof(CdSettingValue), CD_SETTING_INTEGER, "background_gradient_angle", int64_t(colors.gradientAngle)}};
+        require(instance.api.apply_settings(instance.api.instance, values, uint32_t(std::size(values))) == CD_OK,
+                instance.id + ": apply default theme");
+        uint64_t stateSize = 0;
+        require(instance.api.save_state(instance.api.instance, nullptr, 0, &stateSize) == CD_OK && stateSize < 2097152,
+                instance.id + ": theme state size");
+        std::vector<uint8_t> state(stateSize);
+        require(instance.api.save_state(instance.api.instance, state.data(), state.size(), &stateSize) == CD_OK,
+                instance.id + ": save theme state");
+        apply(instance, "background", CD_SETTING_COLOR, 0x465068FF);
+        require(instance.api.restore_state(instance.api.instance, state.data(), stateSize) == CD_OK,
+                instance.id + ": restore theme state");
+        // The Qt host persists declarative settings separately from native business state.
+        require(instance.api.apply_settings(instance.api.instance, values, uint32_t(std::size(values))) == CD_OK,
+                instance.id + ": restore saved appearance settings");
+        CdSettingValue restored{};
+        require(instance.api.get_setting(instance.api.instance, "background", &restored, sizeof(restored)) == CD_OK &&
+                    restored.integer == colors.surface,
+                instance.id + ": theme was lost after restoration");
+        for (const double dpi : {1., 1.5}) {
+            CdLayout layout{};
+            layout.struct_size = sizeof(layout);
+            layout.logical_width = columns * 88;
+            layout.logical_height = rows * 110;
+            layout.device_pixel_ratio = dpi;
+            layout.safe_content = {6, 6, layout.logical_width - 12, layout.logical_height - 12};
+            instance.api.layout_changed(instance.api.instance, &layout);
+            const auto width = uint32_t(layout.logical_width * dpi), height = uint32_t(layout.logical_height * dpi);
+            std::vector<uint8_t> pixels;
+            cdsdk::Error error;
+            instance.pause(false);
+            bool settled = false;
+            for (int frame = 0; frame < 180; ++frame) {
+                instance.host.tick(.25 + frame * .016);
+                require(instance.render(width, height, dpi, &pixels, &error), instance.id + ": theme render");
+                Sleep(8);
+                if (frame < 11) {
+                    continue;
+                }
+                std::vector<cdsdk::DiagnosticSample> diagnostics;
+                require(instance.host.diagnostics.read(&diagnostics), instance.id + ": theme image diagnostics");
+                uint64_t pending = 0, failed = 0;
+                for (const auto& sample : diagnostics) {
+                    pending += sample.stats.values[CD_DIAG_IMAGE_PENDING];
+                    failed += sample.stats.values[CD_DIAG_IMAGE_FAILED];
+                }
+                require(failed == 0, instance.id + ": theme image layer failed");
+                if (!pending) {
+                    settled = true;
+                    break;
+                }
+            }
+            instance.pause(true);
+            require(settled, instance.id + ": theme images did not settle");
+            if (colors.gradient) {
+                const auto nearColor = [&](uint32_t rgba) {
+                    size_t count = 0;
+                    for (size_t i = 0; i < pixels.size(); i += 4) {
+                        count += pixels[i + 3] > 240 && std::abs(int(pixels[i]) - int(rgba >> 24)) <= 12 &&
+                                 std::abs(int(pixels[i + 1]) - int((rgba >> 16) & 255)) <= 12 &&
+                                 std::abs(int(pixels[i + 2]) - int((rgba >> 8) & 255)) <= 12;
+                    }
+                    return count;
+                };
+                require(nearColor(colors.surface) > width * height / 200 &&
+                            nearColor(colors.gradientEnd) > width * height / 200,
+                        instance.id + ": full-color gradient endpoints did not reach rendered pixels");
+            } else {
+                require(colored(pixels, colors.surface) > width * height / 50,
+                        instance.id + ": theme background did not reach rendered pixels");
+            }
+            if (dpi == 1.5) {
+                CdFrame frame{sizeof(frame), width, height, width * 4, pixels.size(), pixels.data(), dpi};
+                cdsdk::Canvas writer;
+                require(writer.save((output / (instance.id + "-" + name + ".png")).wstring(), frame),
+                        instance.id + ": save theme preview");
+            }
+        }
+    }
+}
+
+void retiredThemeSettings() {
+    auto settings = cdsdk::modernSettings({});
+    const CdSettingValue stock[]{{sizeof(CdSettingValue), CD_SETTING_COLOR, "background", 0xEEF5E7FF},
+                                 {sizeof(CdSettingValue), CD_SETTING_COLOR, "secondary", 0x7B9472FF},
+                                 {sizeof(CdSettingValue), CD_SETTING_COLOR, "accent", 0xDBA04AFF}};
+    require(settings.apply(stock, 3) == CD_OK, "Restore stock plant fields without unused foreground");
+    cdsdk::normalizeModernColors(settings);
+    require(cdsdk::widgetAppearance(settings).surface == cdsdk::widgetThemePalette(false).surface,
+            "Retired colored stock survived a partial descriptor restore");
+    const CdSettingValue dark{sizeof(CdSettingValue), CD_SETTING_COLOR, "background", 0x202226FF};
+    require(settings.apply(&dark, 1) == CD_OK, "Apply dark surface");
+    cdsdk::normalizeModernColors(settings);
+    require(cdsdk::widgetAppearance(settings).surface == 0x202226FF, "Dark theme reset to light");
+}
+
 int main(int argc, char** argv) try {
     require(argc >= 4 && argc <= 6,
             "Usage: package-directory selection.tsv output-directory [expected-layouts] [--gradients-only]");
     const int expectedLayouts = argc >= 5 ? std::stoi(argv[4]) : 86;
     const bool gradientsOnly = argc == 6 && std::strcmp(argv[5], "--gradients-only") == 0;
-    require(argc != 6 || gradientsOnly, "Unknown appearance test mode");
-    if (gradientsOnly) {
+    const bool themesOnly = argc == 6 && std::strcmp(argv[5], "--themes-only") == 0;
+    const bool colorOnly = argc == 6 && std::strcmp(argv[5], "--color-only") == 0;
+    retiredThemeSettings();
+    require(argc != 6 || gradientsOnly || themesOnly || colorOnly, "Unknown appearance test mode");
+    if (gradientsOnly || colorOnly) {
         gradientCache();
     }
     require(expectedLayouts > 0, "Expected a positive number of layouts");
@@ -301,6 +422,18 @@ int main(int argc, char** argv) try {
         first.host.tick(.2);
         first.pause(true);
         second.pause(true);
+        if (themesOnly || colorOnly) {
+            themePreview(first, columns, rows, output, colorOnly);
+            CdSettingValue independent{};
+            require(
+                second.api.get_setting(second.api.instance, "background", &independent, sizeof(independent)) == CD_OK &&
+                    independent.integer == cdsdk::widgetThemePalette(false).surface,
+                id + ": theme leaked into the independent instance");
+            report << id << (colorOnly ? "\tcolor" : "\tlight,dark") << "\t1,1.5\tPASS\n";
+            ++count;
+            std::cout << "PASS themes " << id << '\n';
+            continue;
+        }
         for (const auto key :
              {"show_background", "background", "foreground", "secondary", "accent", "font_family",
               "background_corner_radius", "background_fill", "background_gradient_end", "background_gradient_angle"}) {
@@ -467,6 +600,11 @@ int main(int argc, char** argv) try {
         std::cout << "PASS " << id << '\n';
     }
     require(count == expectedLayouts, "Selected footprint count differs from expected layouts");
+    if (colorOnly || themesOnly) {
+        std::cout << "PASS " << count << " layouts, " << count * (colorOnly ? 2 : 4)
+                  << " theme/DPI pairs with image readiness, instance isolation and settings restore\n";
+        return 0;
+    }
     std::cout << "PASS " << count << " layouts, " << count * (gradientsOnly ? 2 : 6)
               << (gradientsOnly ? " DPI pairs with gradient direction, solid restoration and instance isolation\n"
                                 : " size/DPI/background pairs and per-instance settings\n")

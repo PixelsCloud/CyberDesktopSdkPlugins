@@ -160,8 +160,8 @@ struct Renderer::Impl {
             item.highlight = selected ? cybercanvas::Rect{x + 2, y + 1, cell - 4, rowH - 2}
                                       : cybercanvas::Rect{x + 3, y + 2, cell - 6, rowH - 4};
             item.radius = selected ? std::min(5., rowH * .12) : 4;
-            item.selection = dark ? 0x665B44FF : 0xAD4134FF;
-            item.todayColor = dark ? 0xB5965A33 : 0xAD413416;
+            item.selection = modernStyle ? red : dark ? 0x665B44FF : 0xAD4134FF;
+            item.todayColor = modernStyle ? cdsdk::mixColor(bg, red, .12) : dark ? 0xB5965A33 : 0xAD413416;
             item.day = label(std::to_wstring(day.day), std::clamp(rowH * .35, 10., 21.), {x, y + 1, cell, rowH * .54},
                              ink, selected);
             const auto lunar = convert(day);

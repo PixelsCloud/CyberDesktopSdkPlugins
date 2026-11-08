@@ -74,7 +74,7 @@ settings_page {
         type: COLOR
         description: "砖墙的主体颜色，渐变模式下作为起点颜色。"
         section: "外观"
-        color_default: 4293978623
+        color_default: 4160289535
         localized {
             key: "en"
             value {
@@ -122,7 +122,7 @@ settings_page {
         type: COLOR
         description: "仅在线性渐变背景下生效。"
         section: "外观"
-        color_default: 4293978623
+        color_default: 4160289535
         localized {
             key: "en"
             value {
@@ -164,7 +164,7 @@ settings_page {
         type: COLOR
         description: "砖块数字的切口、碎屑与砖缝明暗由此颜色派生。"
         section: "外观"
-        color_default: 3025487359
+        color_default: 539109119
         localized {
             key: "en"
             value {

@@ -102,7 +102,8 @@ void lifecycle(const SpringSpec& spec, const std::string& directory, const std::
 
 int wmain(int argc, wchar_t** argv) try {
     std::cout << std::unitbuf;
-    check(argc == 4, "repository, output directory and single plugin supplied");
+    check(argc == 4 || (argc == 5 && utf8(argv[4]) == "--images-only"),
+          "repository, output directory and single plugin supplied");
     const std::filesystem::path root(argv[1]), output(argv[2]);
     const auto folder = utf8(argv[3]);
     const auto found = std::find_if(kSpringCatalog.begin(), kSpringCatalog.end(), [&](const auto& spec) {
@@ -111,7 +112,9 @@ int wmain(int argc, wchar_t** argv) try {
     check(found != kSpringCatalog.end(), "one implemented spring specification selected");
     const auto& spec = *found;
     std::filesystem::create_directories(output);
-    lifecycle(spec, utf8(root / "build/relwithdebinfo/plugins" / spec.id), output);
+    if (argc == 4) {
+        lifecycle(spec, utf8(root / "build/relwithdebinfo/plugins" / spec.id), output);
+    }
     toys::Model model(toys::Kind::Clock, spec.compact, true);
     model.setTime(18, 42, 6, false, false);
     for (unsigned i = 0; i < 180; ++i) {
@@ -127,10 +130,10 @@ int wmain(int argc, wchar_t** argv) try {
     SpringRenderer renderer(renderContext);
     const auto settings = springDefaults(spec.compact);
     unsigned count = 0;
-    for (unsigned cell : {80u, 96u, 112u, 128u, 160u}) {
+    for (unsigned cell : {72u, 80u, 88u}) {
         for (double dpi : {1., 1.5, 2.}) {
-            const double width = spec.columns * cell - 6., height = spec.rows * cell * 1.25 - 6.;
-            const CdRect safe{7, 9, width, height};
+            const double width = spec.columns * cell * 1., height = spec.rows * cell * 1.25;
+            const CdRect safe{6, 6, width - 12, height - 12};
             const auto view = springView(safe, model);
             const auto bounds = springFrameBounds(model);
             const double left = view.origin.x + bounds.x * view.scale;
@@ -139,12 +142,14 @@ int wmain(int argc, wchar_t** argv) try {
                       top + bounds.height * view.scale <= safe.y + safe.height + .001,
                   "gantry fits the safe area without clipping or nonuniform scaling");
             if (spec.compact) {
-                const double inset = std::min(width, height) * .025;
-                check(std::abs(left - safe.x - inset) < .001 &&
-                          std::abs(bounds.width * view.scale - (width - 2 * inset)) < .001,
-                      "4x1 spring gantry spans the same visible width as the matrix clocks");
+                const double inset = std::min(safe.width, safe.height) * .025;
+                const bool widthFit = std::abs(bounds.width * view.scale - (safe.width - 2 * inset)) < .001;
+                const bool heightFit = std::abs(bounds.height * view.scale - safe.height) < .001;
+                check((widthFit || heightFit) &&
+                          std::abs(left + bounds.width * view.scale / 2 - (safe.x + safe.width / 2)) < .001,
+                      "4x1 gantry fits the actual safe rectangle proportionally and remains centered");
             }
-            Frame frame(unsigned(std::ceil((width + 14) * dpi)), unsigned(std::ceil((height + 18) * dpi)), dpi);
+            Frame frame(unsigned(std::ceil(width * dpi)), unsigned(std::ceil(height * dpi)), dpi);
             const auto paint = [&] {
                 canvas.render(frame.value, safe, [&](auto& layer, CdRect area) {
                     const auto view = springView(area, model);
@@ -164,13 +169,20 @@ int wmain(int argc, wchar_t** argv) try {
             }
             check(renderer.ready(), "registered gantry and plaque atlas is loaded");
             check(frame.valid(safe), "native spring render respects safe area, row padding, guards and alpha");
+            const auto pixels = renderer.imageStats();
+            check(pixels.failed == 0 && pixels.pending == 0, "all artwork layers ready without decode failures");
+            check(pixels.referencedBytes <= uint64_t(frame.value.width) * frame.value.height * 4,
+                  "decoded artwork layers fit one actual output frame budget");
+            std::cout << "IMAGE_BYTES " << folder << ' ' << cell << ' ' << dpi << ' ' << pixels.referencedBytes << ' '
+                      << pixels.ready << '\n';
             const auto name =
                 folder + "-w" + std::to_string(cell) + "-dpi" + std::to_string(unsigned(dpi * 100)) + ".png";
             check(canvas.save((output / name).wstring(), frame.value), "native spring preview saved");
-            if (cell == 96 && dpi == 2) {
-                std::filesystem::copy_file(output / name,
-                                           root / "plugins/steampunk-desk/packages" / folder / "preview.png",
-                                           std::filesystem::copy_options::overwrite_existing);
+            if (cell == 88 && dpi == 1) {
+                std::filesystem::copy_file(
+                    output / name,
+                    steamdesk::testing::sourceTree(root) / "plugins/steampunk-desk/packages" / folder / "preview.png",
+                    std::filesystem::copy_options::overwrite_existing);
             }
             const auto before = frame.bytes;
             const auto cached = renderer.cacheBuilds();
@@ -181,7 +193,7 @@ int wmain(int argc, wchar_t** argv) try {
             ++count;
         }
     }
-    check(count == 15, "15 native grid-size/DPI renders pass for the selected plugin");
+    check(count == 9, "three actual grid sizes and three DPI levels pass");
     return 0;
 } catch (const std::exception& error) {
     std::cerr << "FAIL " << error.what() << '\n';

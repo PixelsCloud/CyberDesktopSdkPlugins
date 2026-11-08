@@ -3,7 +3,7 @@
   "original": "C:\\Users\\chess\\.codex\\generated_images\\01a14d38-ba60-7032-b6ff-70e8e361558b\\exec-614a7fbb-46bb-4420-a114-83ee57708da2.png",
   "reference": "design/steampunk-desk-suite/01-clocks.png",
   "purpose": "Static empty round-clock case; round glass emitters and time drawn live",
-  "sha256": "d986b763ffe5de8ba4b992d330e448fb0f8e627afc8c22e6ac4576b917749ae9",
+  "sha256": "d80ddeebe8cc737dbec1f3941183089d2dcd96fa0e8c953101d599fbbec5bda1",
   "sourceSize": [
     2172,
     724
@@ -32,5 +32,16 @@
     205
   ],
   "resize": "Three vertical source strips; only the central 45-55 percent straight band changes height; other hardware keeps uniform scale",
-  "registrationMethod": "Measured source alpha bounds at threshold 32/255"
+  "registrationMethod": "Measured source alpha bounds at threshold 32/255",
+  "originalSourceSha256": "d986b763ffe5de8ba4b992d330e448fb0f8e627afc8c22e6ac4576b917749ae9",
+  "runtimePixelSize": [
+    672,
+    144
+  ],
+  "runtimeSourceCanvas": [
+    2150,
+    460
+  ],
+  "pixelBudget": "2x artwork; decode at visible size times DPI; six logical pixels on every edge",
+  "maximumPixelRatio": 2
 }

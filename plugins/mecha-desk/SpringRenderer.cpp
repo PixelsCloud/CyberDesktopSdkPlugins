@@ -71,14 +71,16 @@ bool MechanicalRenderer::pending() const {
 }
 
 bool MechanicalRenderer::fit(Model& model, CdRect safe) {
-    if (model.kind() != Kind::Clock || skin_->rows() != 1) {
+    const bool boundedChime = model.kind() == Kind::Chime && skin_->feature("boundedMotion");
+    if (!boundedChime && (model.kind() != Kind::Clock || skin_->rows() != 1)) {
         return false;
     }
     skin_->view(safe, model.size());
     const auto plane = skin_->size();
     const auto v = skin_->view(safe, plane);
-    const cybercanvas::Rect limits{(safe.x + 6.5 - v.origin.x) / v.scale, (safe.y + 6.5 - v.origin.y) / v.scale + 7,
-                                   (safe.width - 13) / v.scale, (safe.height - 13) / v.scale - 7};
+    const double top = boundedChime ? 0 : 7;
+    const cybercanvas::Rect limits{(safe.x + 6.75 - v.origin.x) / v.scale, (safe.y + 6.75 - v.origin.y) / v.scale + top,
+                                   (safe.width - 13.5) / v.scale, (safe.height - 13.5) / v.scale - top};
     return model.fit(plane, limits, [this](Point point) {
         return skin_->reflow(point);
     });
@@ -154,7 +156,7 @@ void MechanicalRenderer::draw(Canvas& canvas, const Model& model, const Appearan
             canvas.saved([&] {
                 canvas.translate(from.x, from.y);
                 canvas.rotate(-std::atan2(to.x - from.x, to.y - from.y) * 180 / std::numbers::pi);
-                canvas.line(0, 0, 0, std::hypot(to.x - from.x, to.y - from.y), 0x728690ff, .6);
+                canvas.line(0, 0, 0, std::hypot(to.x - from.x, to.y - from.y), skin_->palette("chain", 0x728690ff), .6);
             });
         }
         canvas.saved([&] {

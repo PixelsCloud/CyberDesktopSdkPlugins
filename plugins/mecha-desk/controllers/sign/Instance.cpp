@@ -139,7 +139,7 @@ CdResult Instance::applySettings(const CdSettingValue* values, uint32_t count) {
     }
     auto uppercase = next.at("text").text;
     for (auto& c : uppercase) {
-        if (c >= 'a' && c <= 'z') {
+        if (!renderer_.preserveCase() && c >= 'a' && c <= 'z') {
             c = char(c - 'a' + 'A');
         }
     }

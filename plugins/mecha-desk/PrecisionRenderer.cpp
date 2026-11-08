@@ -87,25 +87,42 @@ void Renderer::draw(Canvas& c, const State& state, const Options& options, doubl
             }
         });
     }
-    for (unsigned i = 0; i < 60; ++i) {
-        if (light && i >= 26 && i <= 34) {
-            continue;
+    if (!skin_->feature("nativeDial")) {
+        for (unsigned i = 0; i < 60; ++i) {
+            if (light && i >= 26 && i <= 34) {
+                continue;
+            }
+            const double a = i * std::numbers::pi / 30, inner = i % 5 ? .91 : .84;
+            const double tick = radius * (i % 5 ? .009 : .022);
+            c.line(500 + std::sin(a) * radius * inner, 500 - std::cos(a) * radius * inner,
+                   500 + std::sin(a) * radius * .96, 500 - std::cos(a) * radius * .96, ink,
+                   skin_->terminal() ? std::max((i % 5 ? .65 : 1.) / scale, tick) : tick);
         }
-        const double a = i * std::numbers::pi / 30, inner = i % 5 ? .91 : .84;
-        const double tick = radius * (i % 5 ? .009 : .022);
-        c.line(500 + std::sin(a) * radius * inner, 500 - std::cos(a) * radius * inner, 500 + std::sin(a) * radius * .96,
-               500 - std::cos(a) * radius * .96, ink,
-               skin_->terminal() ? std::max((i % 5 ? .65 : 1.) / scale, tick) : tick);
+        for (unsigned hour = 1; hour <= 12; ++hour) {
+            if ((hour % 3 != 0) || (light && hour == 6) || kind_ == Kind::Skeleton ||
+                (hour == 3 && skin_->region("date").width > 0)) {
+                continue;
+            }
+            const double a = hour * std::numbers::pi / 6;
+            const double x = 500 + std::sin(a) * radius * .70, y = 500 - std::cos(a) * radius * .70;
+            skin_->label(c, std::to_wstring(hour), {x - radius * .20, y - radius * .14, radius * .40, radius * .28},
+                         std::max(radius * .18, 13. / scale), ink);
+        }
     }
-    for (unsigned hour = 1; hour <= 12; ++hour) {
-        if ((hour % 3 != 0) || (light && hour == 6) || kind_ == Kind::Skeleton ||
-            (hour == 3 && skin_->region("date").width > 0)) {
-            continue;
-        }
-        const double a = hour * std::numbers::pi / 6;
-        const double x = 500 + std::sin(a) * radius * .70, y = 500 - std::cos(a) * radius * .70;
-        skin_->label(c, std::to_wstring(hour), {x - radius * .20, y - radius * .14, radius * .40, radius * .28},
-                     std::max(radius * .18, 13. / scale), ink);
+    if (skin_->feature("nativeDial") && light && options.detail) {
+        skin_->artLayer(c, [&](auto& art) {
+            const auto r = skin_->region("moon");
+            if (r.width <= 0 || r.height <= 0) {
+                return;
+            }
+            const double x = r.x + r.width / 2, y = r.y + r.height / 2;
+            const double radius = std::min(r.width, r.height) * .46;
+            art.clipped(r, [&] {
+                art.oval(x, y, radius, radius, 0xD9BD7AFF);
+                const double shift = std::cos(state.lunarPhase * 2 * std::numbers::pi) * radius * 1.6;
+                art.oval(x + shift, y, radius * .96, radius * .96, 0x152634FF);
+            });
+        });
     }
     if (skin_->terminal() && light && options.detail) {
         constexpr double moonX = 500, moonY = 755, moonRadius = 82;
@@ -136,10 +153,10 @@ void Renderer::draw(Canvas& c, const State& state, const Options& options, doubl
         }
         c.line(500, 500, 500 + std::sin(a) * radius * length, 500 - std::cos(a) * radius * length, color, width);
     };
-    hand(state.hour, .53, .038, handColor_ ? handColor_ : ink);
-    hand(state.minute, .78, .026, handColor_ ? handColor_ : ink);
+    hand(state.hour, .53, .038, handColor_ ? handColor_ : skin_->palette("hand", ink));
+    hand(state.minute, .78, .026, handColor_ ? handColor_ : skin_->palette("hand", ink));
     if (options.seconds) {
-        hand(state.second, .88, .009, secondsColor_ ? secondsColor_ : 0x529bacff);
+        hand(state.second, .88, .009, secondsColor_ ? secondsColor_ : skin_->palette("seconds", 0x529bacff));
     }
     c.oval(500, 500, radius * .035, radius * .035, 0x529bacff);
     skin_->artLayer(c, [&](auto& art) {

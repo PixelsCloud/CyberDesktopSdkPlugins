@@ -1,5 +1,7 @@
 #include "plugins/steampunk-desk/SpringClock.h"
 
+#include <sdk/Diagnostics.h>
+
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -9,7 +11,6 @@
 #include "plugins/mechanical-pixels/Pixels.h"
 #include "plugins/physics-toys/BackgroundController.h"
 #include "plugins/steampunk-desk/SteamParts.h"
-#include "plugins/steampunk-desk/SteamSprite.h"
 
 namespace steamdesk {
 using cybercanvas::Canvas;
@@ -46,9 +47,8 @@ SpringView springView(CdRect safe, const toys::Model& model) {
     const bool compact = model.size().height < 150;
     // Match the matrix clocks' horizontal inset; keep one uniform transform for
     // the frame, rigid bodies, springs and pointer coordinates.
-    const double margin = std::min(safe.width, safe.height) * (compact ? .025 : .045);
-    const double scale =
-        std::min((safe.width - margin * 2) / bounds.width, (safe.height - (compact ? 0 : margin * 2)) / bounds.height);
+    const double margin = std::max(6.75, std::min(safe.width, safe.height) * (compact ? .025 : .045));
+    const double scale = std::min((safe.width - margin * 2) / bounds.width, (safe.height - margin * 2) / bounds.height);
     return {{safe.x + (safe.width - bounds.width * scale) / 2 - bounds.x * scale,
              safe.y + (safe.height - bounds.height * scale) / 2 - bounds.y * scale},
             scale};
@@ -116,15 +116,23 @@ void card(Canvas& canvas, double height, char digit, uint32_t ink) {
 }  // namespace
 
 struct SpringRenderer::Impl {
-    using Key = std::tuple<bool, double, uint32_t, uint32_t, const cybercanvas::ImageData*>;
+    using Key =
+        std::tuple<bool, double, uint32_t, uint32_t, const cybercanvas::ImageData*, const cybercanvas::ImageData*>;
     cdsdk::Images images;
     std::filesystem::path path;
     std::shared_ptr<const cybercanvas::ImageData> artwork;
+    std::shared_ptr<const cybercanvas::ImageData> plate;
 
     explicit Impl(const CdCreateContext& context) {
         images.bind(context);
         path = std::filesystem::path(std::u8string_view(reinterpret_cast<const char8_t*>(context.plugin_directory))) /
                "assets" / "body.png";
+        diagnostics.onSample([this] {
+            cdsdk::InstanceStats stats;
+            stats.images = images.stats();
+            return stats;
+        });
+        diagnostics.bind(context);
     }
 
     std::optional<Key> key;
@@ -132,63 +140,49 @@ struct SpringRenderer::Impl {
     cybercanvas::SurfaceImage beam;
     std::array<cybercanvas::SurfaceImage, 10> cards;
     uint64_t builds = 0;
+    cdsdk::DiagnosticSource diagnostics;
 
     void prepare(Canvas& canvas, const toys::Model& model, const cdsdk::Settings& settings, double density) {
         const bool compact = model.size().height < 150;
         const auto ink = uint32_t(settings.at("text_color").integer),
                    accent = uint32_t(settings.at("accent_color").integer);
-        const auto edge = uint32_t(std::clamp(std::ceil(1200 * density / 64) * 64, 256., 2048.));
-        images.set("parts", path, 1, edge);
+        const double height = compact ? 62 : 110;
+        const double eyelet = compact ? 10 : 14;
+        const auto edge = uint32_t(std::clamp(std::ceil(404 * density), 1., compact ? 660. : 580.));
+        const auto plateEdge = uint32_t(std::clamp(std::ceil((height + eyelet) * density), 1., compact ? 118. : 168.));
+        images.set("frame", path, 3, edge);
+        images.set("plate", path.parent_path() / "plate.png", 3, plateEdge);
         images.poll();
-        artwork = images.get("parts").image;
-        const Key next{compact, density, ink, accent, artwork.get()};
+        artwork = images.get("frame").image;
+        plate = images.get("plate").image;
+        const Key next{compact, density, ink, accent, artwork.get(), plate.get()};
         if (owner == canvas.target && key == next) {
             return;
         }
         cybercanvas::OffscreenSurface rail;
         const auto bounds = springFrameBounds(model);
         const double worldHeight = bounds.height;
-        canvas.renderLayer(
-            rail, {uint32_t(std::ceil(404 * density)), uint32_t(std::ceil(worldHeight * density)), 1},
-            [&](Canvas& layer) {
-                layer.scale(density, density);
-                if (!artwork) {
-                    layer.translate(-bounds.x, -bounds.y);
-                    steamdesk::beam(layer, accent);
-                    return;
-                }
-                const std::array<double, 4> sx{48, 225, 1310, 1490}, sy{25, 157, 457, 540};
-                const std::array<double, 4> dx =
-                    compact ? std::array<double, 4>{0, 19, 385, 404} : std::array<double, 4>{0, 34, 370, 404};
-                const std::array<double, 4> dy{0, compact ? 14. : 34., worldHeight - (compact ? 9 : 18), worldHeight};
-                for (unsigned y = 0; y < 3; ++y) {
-                    for (unsigned x = 0; x < 3; ++x) {
-                        const cybercanvas::Rect source =
-                            compact && y == 0 && x == 1
-                                ? cybercanvas::Rect{225, 25, 360, 132}
-                                : cybercanvas::Rect{sx[x], sy[y], sx[x + 1] - sx[x], sy[y + 1] - sy[y]};
-                        sprite(layer, *artwork, {1536, 1024}, source,
-                               {dx[x], dy[y], dx[x + 1] - dx[x], dy[y + 1] - dy[y]});
-                    }
-                }
-                if (compact) {
-                    // Stretch the plain crossbar, then place the maker's
-                    // plate at its original aspect ratio independently.
-                    sprite(layer, *artwork, {1536, 1024}, {618, 50, 310, 70}, {177.2, 1.4, 49.6, 11.2});
-                }
-                // Fixed mounting stems connect the cosmetic beam to
-                // the unchanged six Box2D anchors at y = 27.
-                for (const auto& piece : model.pieces()) {
-                    const auto anchor = model.anchor(piece);
-                    const double x = anchor.x * 100 - bounds.x, y = anchor.y * 100 - bounds.y;
-                    const double start = compact ? 11 : 25;
-                    layer.line(x, start, x, y, 0x50351eff, 3.8);
-                    layer.line(x - .5, start, x - .5, y, 0xcfaa70ff, 1.4);
-                    layer.oval(x, y, 2.6, 2.6, 0x9d703dff, 1.4);
-                }
-            });
+        canvas.renderLayer(rail, {uint32_t(std::ceil(404 * density)), uint32_t(std::ceil(worldHeight * density)), 1},
+                           [&](Canvas& layer) {
+                               layer.scale(density, density);
+                               if (!artwork) {
+                                   layer.translate(-bounds.x, -bounds.y);
+                                   steamdesk::beam(layer, accent);
+                                   return;
+                               }
+                               layer.image(*artwork, {0, 0, 404, worldHeight}, {.fit = cybercanvas::ImageFit::Contain});
+                               // Fixed mounting stems connect the cosmetic beam to
+                               // the unchanged six Box2D anchors at y = 27.
+                               for (const auto& piece : model.pieces()) {
+                                   const auto anchor = model.anchor(piece);
+                                   const double x = anchor.x * 100 - bounds.x, y = anchor.y * 100 - bounds.y;
+                                   const double start = compact ? 11 : 25;
+                                   layer.line(x, start, x, y, 0x50351eff, 3.8);
+                                   layer.line(x - .5, start, x - .5, y, 0xcfaa70ff, 1.4);
+                                   layer.oval(x, y, 2.6, 2.6, 0x9d703dff, 1.4);
+                               }
+                           });
         beam = rail.snapshot();
-        const double height = compact ? 62 : 110;
         for (unsigned i = 0; i < cards.size(); ++i) {
             cybercanvas::OffscreenSurface tile;
             canvas.renderLayer(
@@ -196,11 +190,9 @@ struct SpringRenderer::Impl {
                 [&](Canvas& layer) {
                     layer.scale(density, density);
                     layer.translate(24, height / 2 + 16);
-                    if (artwork) {
-                        const cybercanvas::Rect source =
-                            compact ? cybercanvas::Rect{190, 592, 193, 385} : cybercanvas::Rect{1178, 554, 164, 428};
-                        const double eyelet = compact ? 10 : 14;
-                        sprite(layer, *artwork, {1536, 1024}, source, {-22, -height / 2 - eyelet, 44, height + eyelet});
+                    if (plate) {
+                        layer.image(*plate, {-22, -height / 2 - eyelet, 44, height + eyelet},
+                                    {.fit = cybercanvas::ImageFit::Contain});
                         cybercanvas::TextStyle style;
                         style.family = L"Georgia";
                         style.size = compact ? 50 : 75;
@@ -233,7 +225,8 @@ void SpringRenderer::pause(bool paused) {
 }
 
 bool SpringRenderer::ready() const {
-    return impl_->artwork && !impl_->images.pending() && impl_->images.get("parts").image == impl_->artwork;
+    return impl_->artwork && impl_->plate && !impl_->images.pending() &&
+           impl_->images.get("frame").image == impl_->artwork && impl_->images.get("plate").image == impl_->plate;
 }
 
 SpringRenderer::~SpringRenderer() = default;
@@ -280,6 +273,10 @@ void SpringRenderer::draw(Canvas& canvas, const toys::Model& model, const cdsdk:
 
 uint64_t SpringRenderer::cacheBuilds() const {
     return impl_->builds;
+}
+
+cdsdk::ImageSlotStats SpringRenderer::imageStats() const {
+    return impl_->images.stats();
 }
 
 std::array<uint64_t, 4> SpringInstance::physicsCounters() const {

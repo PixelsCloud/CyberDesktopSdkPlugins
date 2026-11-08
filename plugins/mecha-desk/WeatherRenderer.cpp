@@ -73,6 +73,22 @@ bool Renderer::render(Spec, const cdsdk::Settings& settings, const Snapshot& dat
             if (r.width <= 0) {
                 continue;
             }
+            if (skin_->feature("compactForecast")) {
+                const auto heading = weekday(i < data.days.size() ? data.days[i].date : "", english);
+                skin_->label(canvas, heading.empty() ? std::to_wstring(i + 1) : heading,
+                             {r.x, r.y, r.width, r.height * .22}, r.height * .21, 0xF4E5BDFF);
+                skin_->weather(canvas, {r.x + r.width * .22, r.y + r.height * .25, r.width * .56, r.height * .42},
+                               data.valid && i < data.days.size() ? iconName(data.days[i].code, true) : "not-available",
+                               "forecast" + std::to_string(i));
+                skin_->label(
+                    canvas,
+                    data.valid && i < data.days.size()
+                        ? std::format(L"{}/{}°", int(std::round(displayTemperature(data.days[i].low, imperial))),
+                                      int(std::round(displayTemperature(data.days[i].high, imperial))))
+                        : L"--/--°",
+                    {r.x, r.y + r.height * .73, r.width, r.height * .25}, r.height * .24, 0xF4E5BDFF);
+                continue;
+            }
             skin_->clear(canvas, r);
             const std::array<std::wstring, 3> days =
                 english ? std::array<std::wstring, 3>{L"Today", L"Next", L"Later"}

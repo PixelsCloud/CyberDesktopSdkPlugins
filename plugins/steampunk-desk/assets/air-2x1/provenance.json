@@ -1,0 +1,24 @@
+{
+  "sourceArtwork": "03-calendar-weather-air.grid-art.png",
+  "visibleBounds": [
+    582,
+    776,
+    941,
+    975
+  ],
+  "runtimePixels": [
+    324,
+    178
+  ],
+  "logicalSize": [
+    162,
+    89
+  ],
+  "maximumPixelRatio": 2,
+  "grid": [
+    176,
+    110
+  ],
+  "outerInset": 7,
+  "source": "Approved Steamworks design; cleaned live fields"
+}

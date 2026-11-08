@@ -27,11 +27,6 @@ cdsdk::Settings defaults(MatrixKind kind) {
     return settings;
 }
 
-cybercanvas::Rect caseRegistration(MatrixKind kind) {
-    return mechanicalpixels::isRound(kind) ? cybercanvas::Rect{30, 118, 2111, 479}
-                                           : cybercanvas::Rect{13, 136, 2146, 421};
-}
-
 Geometry arrange(const Spec&, double width, double height, double dpi, bool seconds) {
     if (!std::isfinite(width) || !std::isfinite(height) || !std::isfinite(dpi) || width <= 0 || height <= 0 ||
         dpi < .5 || dpi > 4) {
@@ -40,7 +35,7 @@ Geometry arrange(const Spec&, double width, double height, double dpi, bool seco
     // Both 4x1 clocks share a physical envelope and emitter pitch. The common
     // opening is inside both glass windows after their straight panels resize.
     constexpr cybercanvas::Rect opening{425, 138, 1299, 205};
-    const double margin = std::min(width, height) * .025;
+    const double margin = std::max(6.75, std::min(width, height) * .025);
     const double scale = std::min((width - margin * 2) / kCaseSize.width, (height - margin * 2) / kCaseSize.height);
     const cybercanvas::Point origin{(width - kCaseSize.width * scale) / 2, (height - kCaseSize.height * scale) / 2};
     Geometry geometry;

@@ -1,0 +1,106 @@
+{
+  "id": "com.cyberdesktop.steamdesk.player.2x2",
+  "folder": "player-2x2",
+  "sourceId": "com.cyberdesktop.music.player.mechanical.2x2",
+  "family": "player",
+  "kind": 0,
+  "columns": 2,
+  "rows": 2,
+  "scene": [
+    176,
+    220
+  ],
+  "regions": {
+    "cover": [
+      66.86,
+      50.26,
+      40.77,
+      41.2
+    ],
+    "title": [
+      44.209999999999994,
+      138.84,
+      86.07,
+      14.420000000000002
+    ],
+    "progress": [
+      42.7,
+      194.46,
+      86.07,
+      4.12
+    ],
+    "previous": [
+      44.209999999999994,
+      169.74,
+      12.835,
+      13.39
+    ],
+    "toggle": [
+      78.94,
+      169.74,
+      12.835,
+      13.39
+    ],
+    "next": [
+      113.67,
+      169.74,
+      12.835,
+      13.39
+    ]
+  },
+  "palette": "steam",
+  "nativePixelBudget": true,
+  "nativeDial": false,
+  "buttonStyle": "brass",
+  "layers": [
+    {
+      "name": "body",
+      "file": "body.png",
+      "source": [
+        0,
+        0,
+        302,
+        412
+      ],
+      "destination": [
+        12.5,
+        7.0,
+        151,
+        206
+      ]
+    }
+  ],
+  "defaults": {
+    "font_family": "Georgia"
+  },
+  "parts": {},
+  "colors": {
+    "ink": 4108697087,
+    "accent": 3601556223,
+    "paper": 3940136959,
+    "screen": 387257087,
+    "progress": 3601556223
+  },
+  "styles": {
+    "title": {
+      "size": 10.815000000000001,
+      "color": 4108697087
+    },
+    "progress": {
+      "size": 7,
+      "color": 4108697087
+    },
+    "previous": {
+      "size": 10.0425,
+      "color": 4108697087
+    },
+    "toggle": {
+      "size": 10.0425,
+      "color": 4108697087
+    },
+    "next": {
+      "size": 10.0425,
+      "color": 4108697087
+    }
+  }
+}

@@ -106,7 +106,7 @@ void Renderer::number(Canvas& canvas, size_t index, int digit, const Palette& co
         canvas.translate(origin.x, origin.y);
         canvas.scale(kGlyphScale, kGlyphScale);
         canvas.clipped({-2, -2, 64, 104 * std::clamp(reveal, 0., 1.)}, [&] {
-            canvas.withOpacity(opacity, [&] {
+            const auto carve = [&] {
                 canvas.masked(path, [&] {
                     canvas.fill(path, colors.cutShadow);
                     canvas.saved([&] {
@@ -118,7 +118,13 @@ void Renderer::number(Canvas& canvas, size_t index, int digit, const Palette& co
                         canvas.stroke(path, colors.cutEdge, {.width = 2});
                     });
                 });
-            });
+            };
+            // Source-over groups are associative, so an opaque group needs no intermediate layer.
+            if (opacity >= 1) {
+                carve();
+            } else {
+                canvas.withOpacity(opacity, carve);
+            }
         });
     });
 }

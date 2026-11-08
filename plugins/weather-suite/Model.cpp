@@ -75,15 +75,6 @@ cdsdk::Settings defaults(bool mechanical) {
           {"font_family", CD_SETTING_FONT, 0, 0, mechanical ? "Microsoft YaHei UI" : "@siyuan-heavy"},
           {"language", CD_SETTING_CHOICE, 0, 0, "zh-CN", 0, 0, {"zh-CN", "en"}}}},
         !mechanical, cdsdk::WidgetColorway::Sky);
-    if (!mechanical) {
-        settings.define({{"show_background", CD_SETTING_TOGGLE, 1},
-                         {"background", CD_SETTING_COLOR, 0x2E70FFFFu},
-                         {"background_gradient_end", CD_SETTING_COLOR, 0x2E70FFFFu},
-                         {"foreground", CD_SETTING_COLOR, 0xFFFFFFFFu},
-                         {"secondary", CD_SETTING_COLOR, 0xFFFFFFFFu},
-                         {"accent", CD_SETTING_COLOR, 0xE69A45FFu},
-                         {"background_corner_radius", CD_SETTING_INTEGER, 12, 0, "", 0, 32}});
-    }
     return settings;
 }
 

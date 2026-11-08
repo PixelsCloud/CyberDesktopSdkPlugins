@@ -46,7 +46,7 @@ struct MatrixRenderer::Impl {
         } else {
             skin = std::make_unique<aerisskin::Skin>();
             skin->bind(context);
-            if (s.form == MatrixForm::Rods) {
+            if (s.form == MatrixForm::Rods && !skin->feature("brassRods")) {
                 actuators = loadActuators(std::filesystem::u8path(context.plugin_directory));
             }
             if (s.form == MatrixForm::Armour) {
@@ -120,6 +120,19 @@ bool MatrixRenderer::render(const cdsdk::Settings& settings, const widgetplugin:
                         meter.height * .75, meter.height * .38, 0xf3f8faff);
         }
         if (impl_->spec.form == MatrixForm::Rods) {
+            if (skin.feature("brassRods")) {
+                constexpr unsigned count = 40;
+                const double pitch = r.width / count;
+                for (unsigned i = 0; i < count; ++i) {
+                    const double value = std::clamp(double(spectrum.sample(i * 63. / (count - 1))), 0., 1.);
+                    const double height = std::max(1.5, value * r.height);
+                    const double x = r.x + (i + .5) * pitch, bottom = r.y + r.height;
+                    c.line(x, bottom, x, bottom - height, 0x81562FFF, pitch * .46);
+                    c.line(x - pitch * .08, bottom, x - pitch * .08, bottom - height, 0xDBB979FF, pitch * .16);
+                    c.oval(x, bottom - height, pitch * .23, pitch * .23, 0xF1D9A3FF);
+                }
+                return;
+            }
             if (skin.terminal()) {
                 const unsigned count = std::max(8u, unsigned(r.width / 4));
                 const double pitch = r.width / count;
@@ -142,6 +155,20 @@ bool MatrixRenderer::render(const cdsdk::Settings& settings, const widgetplugin:
             const double radius = std::min(r.width, r.height) / 2;
             constexpr unsigned count = 48, segments = 8;
             const double inner = radius * .47, length = radius * .45;
+            if (skin.feature("brassRadial")) {
+                for (unsigned i = 0; i < count; ++i) {
+                    const double value = std::clamp(double(spectrum.sample(i * 63. / (count - 1))), 0., 1.);
+                    c.saved([&] {
+                        c.translate(cx, cy);
+                        c.rotate(i * 360. / count);
+                        const double tip = inner + length * (.18 + .82 * value);
+                        c.line(0, -inner, 0, -tip, 0xAC7546FF, 1.6);
+                        c.line(-.25, -inner, -.25, -tip, 0xE8C487FF, .5);
+                        c.oval(0, -tip, 1.45, 1.45, 0xF4E5BDFF);
+                    });
+                }
+                return;
+            }
             for (unsigned i = 0; i < count; ++i) {
                 const double value = std::clamp(double(spectrum.sample(i * 63. / (count - 1))), 0., 1.);
                 c.saved([&] {

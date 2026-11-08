@@ -42,6 +42,7 @@ struct Skin::Impl {
         bool repeatX = false, foreground = false;
         std::vector<Point> clip;
         std::vector<std::vector<Point>> silhouettes;
+        double fixedLogicalEdge = 0;
     };
 
     std::filesystem::path assets;
@@ -133,6 +134,7 @@ struct Skin::Impl {
                     name,
                     Layer{
                         name, j.at("file"), {uint32_t(r.x), uint32_t(r.y), uint32_t(r.width), uint32_t(r.height)}, {}});
+                parts.at(name).fixedLogicalEdge = j.value("fixedLogicalEdge", 0.);
             }
         }
     }
@@ -173,12 +175,13 @@ struct Skin::Impl {
     void prepare(Canvas& c) {
         const double density = artView.scale * c.devicePixelRatio();
         for (const auto& l : layers) {
-            images.set(
-                l.name, resolve(l.file), 1,
-                uint32_t(std::max(1., std::ceil((l.repeatX ? l.destination.height
-                                                           : std::max(l.destination.width, l.destination.height)) *
-                                                density))),
-                l.source);
+            auto edge = uint32_t(std::max(
+                1., std::ceil((l.repeatX ? l.destination.height : std::max(l.destination.width, l.destination.height)) *
+                              density)));
+            if (config.value("nativePixelBudget", false)) {
+                edge = std::min(edge, std::max(l.source.width, l.source.height));
+            }
+            images.set(l.name, resolve(l.file), 1, edge, l.source);
         }
         if (images.poll()) {
             ++builds;
@@ -582,6 +585,13 @@ void Skin::worldBackdrop(Canvas& c, bool) {
 }
 
 void Skin::clear(Canvas& c, Rect r, uint32_t color, bool force) {
+    if (feature("paperGrid") && r.width > 0) {
+        const auto grid = region("grid");
+        if (std::abs(grid.x - r.x) + std::abs(grid.y - r.y) < .1) {
+            part(c, "paper", r, true);
+            return;
+        }
+    }
     if (force && r.width > 0 && r.height > 0) {
         c.box(r.x, r.y, r.width, r.height, 1, terminal() ? 0x081215ff : color);
     }
@@ -605,7 +615,7 @@ void Skin::label(Canvas& c, const std::wstring& text, Rect r, double size, uint3
                     std::abs(registered.height - r.height) <
                 .1) {
                 size = value.at("size").get<double>();
-                const uint32_t authored = impl_->config.at("defaults").value("text_color", kIvory);
+                const uint32_t authored = foreground(impl_->config.at("defaults").value("text_color", kIvory));
                 ink = impl_->ink == authored ? value.at("color").get<uint32_t>() : impl_->ink;
                 role = value.value("role", "");
                 overflow = value.value("overflow", "");
@@ -732,6 +742,16 @@ void Skin::button(Canvas& c, Rect r, std::string_view name, bool selected, bool 
              enabled ? (selected ? 0xfbe923ff : 0xf4f8faff) : 0x64777bff);
         return;
     }
+    if (impl_->config.value("buttonStyle", "") == "brass") {
+        const double radius = std::min(r.width, r.height) / 2;
+        const double x = r.x + r.width / 2, y = r.y + r.height / 2;
+        c.oval(x, y, radius, radius, selected ? 0xE4B96EFF : 0xB48A4DFF);
+        c.oval(x, y, radius * .82, radius * .82, 0x30251BFF);
+        c.oval(x, y, radius * .86, radius * .86, 0xE8C98EFF, std::max(.5, radius * .06));
+        const double side = radius * 1.18;
+        icon(c, {x - side / 2, y - side / 2, side, side}, name, enabled ? 0xF4E5BDFF : 0x8F806AFF);
+        return;
+    }
     if (selected) {
         c.box(r.x, r.y, r.width, r.height, 2, 0x91d7e222);
     }
@@ -747,7 +767,18 @@ void Skin::part(Canvas& c, std::string_view name, Rect target, bool artCoordinat
     }
     const auto& part = found->second;
     const double density = (artCoordinates ? impl_->artView.scale : impl_->worldView.scale) * c.devicePixelRatio();
-    const auto edge = uint32_t(std::max(1., std::ceil(std::max(target.width, target.height) * density)));
+    auto edge = uint32_t(std::max(1., std::ceil(std::max(target.width, target.height) * density)));
+    if (feature("fixedPartResolution")) {
+        // Simultaneous sizes share one slot. Keep it stable within a frame,
+        // while still updating its physical resolution on size/DPI changes.
+        edge =
+            part.fixedLogicalEdge > 0
+                ? uint32_t(std::max(1., std::ceil(part.fixedLogicalEdge * impl_->artView.scale * c.devicePixelRatio())))
+                : std::max(part.source.width, part.source.height);
+    }
+    if (feature("nativePixelBudget")) {
+        edge = std::min(edge, std::max(part.source.width, part.source.height));
+    }
     // Different native geometries may coexist in one scene (for example large and small gears).
     // DPI and widget resizing update each geometry's existing slot rather than retaining old resolutions.
     const std::string slot = "part-" + part.name;
@@ -780,6 +811,18 @@ void Skin::part(Canvas& c, std::string_view name, Rect target, bool artCoordinat
         const auto& spec = impl_->config.at("parts").at(std::string(name));
         const auto paint = [&] {
             const auto draw = [&] {
+                if (spec.value("tile", false)) {
+                    constexpr double pitch = 24;
+                    hardClip(c, target, [&] {
+                        for (double y = target.y; y < target.y + target.height; y += pitch) {
+                            for (double x = target.x; x < target.x + target.width; x += pitch) {
+                                c.image(*image, {x, y, pitch, pitch},
+                                        {.fit = cybercanvas::ImageFit::Contain, .clip = false});
+                            }
+                        }
+                    });
+                    return;
+                }
                 c.image(*image, target, {.fit = cybercanvas::ImageFit::Contain, .clip = false});
                 if (spec.contains("blank")) {
                     const auto b = box(spec.at("blank"));
@@ -841,6 +884,15 @@ void Skin::progress(Canvas& c, Rect r, double fraction) {
         return;
     }
     fraction = std::clamp(fraction, 0., 1.);
+    const unsigned segments = impl_->config.value("progressSegments", 0u);
+    if (segments > 0 && segments <= 64) {
+        const double pitch = r.width / segments;
+        for (unsigned i = 0; i < segments; ++i) {
+            c.box(r.x + i * pitch, r.y, pitch * .76, r.height, 0,
+                  i < std::ceil(fraction * segments) ? palette("progress", 0xD6AB62FF) : 0x302C26FF);
+        }
+        return;
+    }
     if (terminal()) {
         const double height = std::max(1.5, std::min(4., r.height));
         const double y = r.y + (r.height - height) / 2;
@@ -850,7 +902,7 @@ void Skin::progress(Canvas& c, Rect r, double fraction) {
     }
     c.box(r.x, r.y, r.width, r.height, r.height / 2, 0xb7c9c9ff);
     if (fraction > 0) {
-        c.box(r.x, r.y, r.width * fraction, r.height, r.height / 2, 0x78aaa4ff);
+        c.box(r.x, r.y, r.width * fraction, r.height, r.height / 2, palette("progress", 0x78aaa4ff));
     }
 }
 
@@ -959,6 +1011,32 @@ void Skin::gauge(Canvas& c, Rect r, double fraction, const std::wstring& value, 
     if (r.width <= 0 || r.height <= 0) {
         return;
     }
+    const auto gaugeStyle = impl_->config.value("gaugeStyle", "");
+    if (gaugeStyle == "needle" || gaugeStyle == "readout") {
+        auto ink = palette("ink", kIvory);
+        const auto gaugeInk = impl_->config.find("gaugeInk");
+        if (gaugeInk != impl_->config.end()) {
+            for (const auto& [name, color] : gaugeInk->items()) {
+                const auto registered = region(name);
+                if (std::abs(registered.x - r.x) + std::abs(registered.y - r.y) < .1) {
+                    ink = color.get<uint32_t>();
+                    break;
+                }
+            }
+        }
+        const double side = std::min(r.width, r.height);
+        if (gaugeStyle == "needle" && std::isfinite(fraction) && fraction >= 0) {
+            const double angle = (135 + std::clamp(fraction, 0., 1.) * 270) * std::numbers::pi / 180;
+            const double x = r.x + r.width / 2, y = r.y + r.height * .44;
+            c.line(x, y, x + std::cos(angle) * side * .43, y + std::sin(angle) * side * .43,
+                   palette("needle", 0x355B70FF), std::max(.8, side * .018));
+            c.oval(x, y, side * .035, side * .035, 0xB48A4DFF);
+        }
+        label(c, title, {r.x, r.y + r.height * .15, r.width, r.height * .19}, side * .15, ink);
+        label(c, value, {r.x, r.y + r.height * impl_->config.value("gaugeValueTop", .53), r.width, r.height * .25},
+              side * .26, ink);
+        return;
+    }
     if (terminal()) {
         const double titleHeight = title.empty() ? 0 : std::clamp(r.height * .22, 9., 13.);
         if (!title.empty()) {
@@ -1041,7 +1119,32 @@ bool Skin::terminal() const {
     return impl_->config.value("palette", "") == "terminal";
 }
 
+bool Skin::feature(std::string_view name) const {
+    return impl_->config.value(name, false);
+}
+
+uint32_t Skin::palette(std::string_view name, uint32_t fallback) const {
+    const auto found = impl_->config.find("colors");
+    return found == impl_->config.end() ? fallback : found->value(name, fallback);
+}
+
 uint32_t Skin::foreground(uint32_t color) const {
+    if (impl_->config.value("palette", "") == "steam") {
+        switch (color & 0xffffff00) {
+            case 0x24394C00:
+            case 0x273E4D00:
+            case 0x344F6300:
+            case 0x526B7900:
+            case 0xD9F0E800:
+            case 0xBDE9DF00:
+                return (palette("ink", 0xF4E5BDFF) & 0xFFFFFF00) | (color & 255);
+            case 0x39788B00:
+            case 0x529BAC00:
+                return 0xB3783500 | (color & 255);
+            default:
+                return color;
+        }
+    }
     if (!terminal()) {
         return color;
     }

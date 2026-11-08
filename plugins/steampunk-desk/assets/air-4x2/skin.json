@@ -1,0 +1,104 @@
+{
+  "id": "com.cyberdesktop.steamdesk.air.4x2",
+  "folder": "air-4x2",
+  "sourceId": "com.cyberdesktop.airquality.mechanical.2x4",
+  "family": "air",
+  "kind": 0,
+  "columns": 4,
+  "rows": 2,
+  "scene": [
+    352,
+    220
+  ],
+  "regions": {
+    "city": [
+      54.32000000000001,
+      85.49000000000001,
+      43.940000000000005,
+      16.77
+    ],
+    "updated": [
+      54.32000000000001,
+      108.71000000000001,
+      43.940000000000005,
+      12.9
+    ],
+    "gauge0": [
+      115.16,
+      68.72,
+      81.11999999999999,
+      79.98
+    ],
+    "gauge1": [
+      206.42,
+      84.19999999999999,
+      43.940000000000005,
+      55.47
+    ],
+    "gauge2": [
+      267.26,
+      84.19999999999999,
+      43.940000000000005,
+      55.47
+    ],
+    "quality": [
+      142.20000000000002,
+      129.35000000000002,
+      30.419999999999998,
+      11.61
+    ]
+  },
+  "palette": "steam",
+  "nativePixelBudget": true,
+  "nativeDial": false,
+  "buttonStyle": "brass",
+  "layers": [
+    {
+      "name": "body",
+      "file": "body.png",
+      "source": [
+        0,
+        0,
+        676,
+        258
+      ],
+      "destination": [
+        7.0,
+        45.5,
+        338,
+        129
+      ]
+    }
+  ],
+  "defaults": {
+    "font_family": "Georgia"
+  },
+  "parts": {},
+  "colors": {
+    "ink": 4108697087,
+    "accent": 3601556223,
+    "paper": 3940136959,
+    "screen": 387257087,
+    "progress": 3601556223
+  },
+  "gaugeInk": {
+    "gauge0": 673191679,
+    "gauge1": 4108697087,
+    "gauge2": 4108697087
+  },
+  "styles": {
+    "city": {
+      "size": 12.5775,
+      "color": 4108697087
+    },
+    "updated": {
+      "size": 9.675,
+      "color": 4108697087
+    },
+    "quality": {
+      "size": 8.7075,
+      "color": 4108697087
+    }
+  },
+  "gaugeStyle": "readout"
+}

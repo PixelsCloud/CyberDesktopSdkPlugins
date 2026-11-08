@@ -25,6 +25,10 @@ cd_asset_target(cd_live2d_plugin_package ALL
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/models" "$<TARGET_FILE_DIR:cd_live2d_plugin>/models"
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/licenses" "$<TARGET_FILE_DIR:cd_live2d_plugin>/licenses"
   COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CD_LIVE2D_SDK_LICENSE}" "${input}/licenses/SDK-MIT.txt"
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/preview.png" "${input}/preview.png"
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/preview-light.png" "${input}/preview-light.png"
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/preview-dark.png" "${input}/preview-dark.png"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/preview-color.png" "${input}/preview-color.png"
   COMMAND ${CMAKE_COMMAND} -E copy_directory "${input}" "$<TARGET_FILE_DIR:cd_live2d_plugin>"
   COMMAND $<TARGET_FILE:cd_live2d_sdk_tool> pack "${input}" "${CMAKE_BINARY_DIR}/live2d-packages/com.cyberdesktop.live2d.cdpkg"
   DEPENDS cd_live2d_plugin cd_live2d_sdk_tool VERBATIM)

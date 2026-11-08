@@ -29,6 +29,7 @@ cd_asset_target(cd_character_chat_package
   COMMAND $<TARGET_FILE:cd_character_sdk_tool> descriptor "${CMAKE_CURRENT_SOURCE_DIR}/plugin.textproto"
     "$<TARGET_FILE_DIR:cd_character_chat_plugin>/descriptor.pb"
   COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/characters.toml" "$<TARGET_FILE_DIR:cd_character_chat_plugin>"
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/preview-light.png" "${CMAKE_CURRENT_SOURCE_DIR}/preview-dark.png" "${CMAKE_CURRENT_SOURCE_DIR}/preview-color.png" "$<TARGET_FILE_DIR:cd_character_chat_plugin>"
   COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/preview.png"
     "${CMAKE_CURRENT_SOURCE_DIR}/THIRD_PARTY_NOTICES.txt" "$<TARGET_FILE_DIR:cd_character_chat_plugin>"
   COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/USAGE.txt"

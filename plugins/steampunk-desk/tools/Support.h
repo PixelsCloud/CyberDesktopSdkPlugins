@@ -11,6 +11,7 @@ namespace steamdesk::testing {
 void check(bool result, const char* message);
 
 std::string utf8(const std::filesystem::path& path);
+std::filesystem::path sourceTree(const std::filesystem::path& repository);
 
 struct Host : mechanicalpixels::testing::Host {
     decltype(api.query_service) fallback = api.query_service;

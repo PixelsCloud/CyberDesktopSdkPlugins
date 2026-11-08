@@ -1,0 +1,117 @@
+{
+  "id": "com.cyberdesktop.steamdesk.hourglass.2x1",
+  "folder": "hourglass-2x1",
+  "sourceId": "com.cyberdesktop.hourglass.mechanical.2x1",
+  "family": "hourglass",
+  "kind": 0,
+  "columns": 2,
+  "rows": 1,
+  "scene": [
+    176,
+    110
+  ],
+  "regions": {
+    "glass": [
+      23.2,
+      26.950000000000003,
+      29.16,
+      51.85
+    ],
+    "title": [
+      75.03999999999999,
+      48.199999999999996,
+      61.56,
+      16.15
+    ],
+    "progress": [
+      76.66,
+      70.30000000000001,
+      61.56,
+      4.25
+    ],
+    "pauseHit": [
+      71.8,
+      38.0,
+      76.14,
+      34.0
+    ],
+    "resetHit": [
+      23.2,
+      26.950000000000003,
+      29.16,
+      51.85
+    ]
+  },
+  "palette": "steam",
+  "nativePixelBudget": true,
+  "nativeDial": false,
+  "buttonStyle": "brass",
+  "layers": [
+    {
+      "name": "body",
+      "file": "body.png",
+      "source": [
+        0,
+        0,
+        324,
+        170
+      ],
+      "destination": [
+        7.0,
+        12.5,
+        162,
+        85
+      ]
+    }
+  ],
+  "defaults": {
+    "text_color": 4108697087,
+    "sand_color": 3920911615
+  },
+  "parts": {
+    "glass": {
+      "file": "glass.png",
+      "source": [
+        0,
+        0,
+        58,
+        104
+      ]
+    }
+  },
+  "colors": {
+    "ink": 4108697087,
+    "accent": 3601556223,
+    "paper": 3940136959,
+    "screen": 387257087,
+    "progress": 3601556223
+  },
+  "styles": {
+    "title": {
+      "size": 12.112499999999999,
+      "color": 4108697087
+    },
+    "progress": {
+      "size": 7,
+      "color": 4108697087
+    },
+    "pauseHit": {
+      "size": 25.5,
+      "color": 4108697087
+    },
+    "resetHit": {
+      "size": 28,
+      "color": 4108697087
+    }
+  },
+  "matrixReadout": true,
+  "progressSegments": 16,
+  "exclusions": [
+    [
+      23.2,
+      26.950000000000003,
+      29.16,
+      51.85
+    ]
+  ]
+}

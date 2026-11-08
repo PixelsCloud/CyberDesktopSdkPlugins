@@ -98,7 +98,7 @@ The extension supplies `valid_fields`, `cpu_temperature_celsius` and `sampled_at
 
 默认组件通过 `<sdk/Appearance.h>` 的 `modernDefaults()` 定义统一外观：`show_background`、RGBA `background`、`foreground`、`secondary`、`accent`、`font_family` 与 `background_corner_radius`。这些字段必须同时在描述文件中声明，由宿主按实例保存。主文字、次文字、控件与图表分别使用相应颜色；图片、照片、角色与图形字形保留内容原貌。`Canvas::selectFont()` 支持系统字体与 SDK 字体 ID，复用 DirectWrite 字体集合与布局缓存。
 
-`WidgetColorway` 提供 Sky、Teal、Iris、Coral、Honey、Rose、Fern 和 Plum 八组统一配色，组件按功能选择默认色，描述文件中的默认值须与原生设置一致。未点亮的点阵使用由底色混入少量前景色生成的 `track`，不能按宿主深浅模式写死深色。`normalizeModernColors()` 在组件成功应用设置时只识别上一版完整的四颜色黑白默认组合，并替换成该组件的新默认配色；部分修改过的颜色组合保持原样。
+`widgetThemePalette(bool)` 提供默认亮色与暗色；`widgetFullColorPalette(pluginId)` 按功能提供默认全彩。`WidgetColorway` 保留兼容标识，基础创建默认采用亮色。控件库选择全彩后一次性应用各角色色与渐变参数，并随实例设置保存。未点亮点阵使用从背景与前景派生的 `track`；旧默认彩色组合的归一不会影响当前全彩功能配色。
 
 `widgetBackground()` 在传入的安全画布内绘制圆角矩形，无椭圆底板；默认圆角 12，配置范围 0–32，并限制到短边的四分之一。关闭背景时不绘制底板或底板阴影，透明区域必须随局部重绘正确清除。功能表盘、字牌、唱片等结构保留自身形状。只显示核心数据、单位、内容与必要错误，不增加插件名、操作提示或就绪文案。
 

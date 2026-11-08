@@ -43,6 +43,9 @@ foreach(index RANGE 0 ${last})
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/licenses" "$<TARGET_FILE_DIR:${target}>/licenses"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CD_PRODUCTIVITY_LICENSE}" "$<TARGET_FILE_DIR:${target}>/licenses/CyberDesktopSDK-MIT.txt"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/packages/${folder}/preview.png" "$<TARGET_FILE_DIR:${target}>/preview.png"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/packages/${folder}/preview-light.png" "$<TARGET_FILE_DIR:${target}>/preview-light.png"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/packages/${folder}/preview-dark.png" "$<TARGET_FILE_DIR:${target}>/preview-dark.png"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/packages/${folder}/preview-color.png" "$<TARGET_FILE_DIR:${target}>/preview-color.png"
     COMMAND $<TARGET_FILE:cd_productivity_sdk_tool> descriptor "${CMAKE_CURRENT_SOURCE_DIR}/packages/${folder}/plugin.textproto" "$<TARGET_FILE_DIR:${target}>/descriptor.pb"
     COMMAND $<TARGET_FILE:cd_productivity_sdk_tool> pack "$<TARGET_FILE_DIR:${target}>" "${CMAKE_BINARY_DIR}/productivity-packages/${id}.cdpkg"
     DEPENDS ${target} cd_productivity_sdk_tool "${CMAKE_CURRENT_SOURCE_DIR}/packages/${folder}/plugin.textproto" VERBATIM)

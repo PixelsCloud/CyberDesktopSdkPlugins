@@ -101,7 +101,7 @@ bool PlayerRenderer::animatedArtwork() const {
 }
 
 cybercanvas::Rect PlayerRenderer::timeline(CdRect safe) const {
-    if (impl_->skin.terminal()) {
+    if (impl_->skin.terminal() || impl_->skin.feature("nativePixelBudget")) {
         return impl_->skin.displayRegion("progress", safe);
     }
     const auto r = pixelPlayerLayout(impl_->spec, safe.width, safe.height).timeline;

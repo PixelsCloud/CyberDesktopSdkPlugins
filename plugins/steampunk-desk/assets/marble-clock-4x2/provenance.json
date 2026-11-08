@@ -3,7 +3,7 @@
   "original": "C:\\Users\\chess\\.codex\\generated_images\\01a14d38-ba60-7032-b6ff-70e8e361558b\\exec-851b65b4-995a-4f5f-8547-0f74c260d75a.png",
   "reference": "design/steampunk-desk-suite/01-clocks.png",
   "purpose": "Empty static iron/brass chassis; all physics rails, gears, gate, marbles and time rendered independently",
-  "sha256": "0ded8afd80e24e74d9bee1bc0451dab4a363808c9ee43103e662c772d1782f21",
+  "sha256": "96b306717ee0d9d88c72bc92473a6aef86828f3ab61a10d7233eb9e1bc20e035",
   "reusedMaterials": [
     {
       "file": "precision-gear.png",
@@ -15,5 +15,16 @@
       "source": "plugins/marble-clock/assets/clock-window.png",
       "sha256": "cb06c6dc05e2105541ff665988fece4f662ef80c17490f0b28fbac3046ca999e"
     }
-  ]
+  ],
+  "originalSourceSha256": "0ded8afd80e24e74d9bee1bc0451dab4a363808c9ee43103e662c772d1782f21",
+  "runtimePixelSize": [
+    660,
+    366
+  ],
+  "runtimeSourceCanvas": [
+    752,
+    416
+  ],
+  "pixelBudget": "2x artwork; decode at visible size times DPI; six logical pixels on every edge",
+  "maximumPixelRatio": 2
 }

@@ -47,12 +47,18 @@ foreach(index RANGE ${last})
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/README.txt" "$<TARGET_FILE_DIR:${target}>/README.txt"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CD_WIDGET_LICENSE}" "$<TARGET_FILE_DIR:${target}>/licenses/CyberDesktopSDK-MIT.txt"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/packages/${folder}/preview.png" "$<TARGET_FILE_DIR:${target}>/preview.png"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/packages/${folder}/preview-light.png" "$<TARGET_FILE_DIR:${target}>/preview-light.png"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/packages/${folder}/preview-dark.png" "$<TARGET_FILE_DIR:${target}>/preview-dark.png"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/packages/${folder}/preview-color.png" "$<TARGET_FILE_DIR:${target}>/preview-color.png"
         COMMAND $<TARGET_FILE:cd_widget_sdk_tool> descriptor "${CMAKE_CURRENT_SOURCE_DIR}/packages/${folder}/plugin.textproto" "$<TARGET_FILE_DIR:${target}>/descriptor.pb"
         # Use declared deployment files; old DLL/PDB/manifest files can remain in an
         # incremental compiler output directory and must never enter a package.
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:${target}>" "${package_input}/plugin.dll"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE_DIR:${target}>/descriptor.pb" "${package_input}/descriptor.pb"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/packages/${folder}/preview.png" "${package_input}/preview.png"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/packages/${folder}/preview-light.png" "${package_input}/preview-light.png"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/packages/${folder}/preview-dark.png" "${package_input}/preview-dark.png"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/packages/${folder}/preview-color.png" "${package_input}/preview-color.png"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/README.txt" "${package_input}/README.txt"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CD_WIDGET_LICENSE}" "${package_input}/licenses/CyberDesktopSDK-MIT.txt"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CD_WIDGET_TWEENY_LICENSE}" "${package_input}/licenses/Tweeny-MIT.txt"

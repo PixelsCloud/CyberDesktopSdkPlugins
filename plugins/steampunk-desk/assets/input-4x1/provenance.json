@@ -1,0 +1,24 @@
+{
+  "sourceArtwork": "width-02-controls.art.png",
+  "visibleBounds": [
+    20,
+    95,
+    1004,
+    251
+  ],
+  "runtimePixels": [
+    676,
+    106
+  ],
+  "logicalSize": [
+    338,
+    53
+  ],
+  "maximumPixelRatio": 2,
+  "grid": [
+    352,
+    110
+  ],
+  "outerInset": 7,
+  "source": "Approved Steamworks design; cleaned live fields"
+}
