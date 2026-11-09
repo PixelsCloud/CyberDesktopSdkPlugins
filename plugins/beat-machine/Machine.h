@@ -49,6 +49,7 @@ private:
     cdsdk::Images images_;
     std::filesystem::path assetRoot_;
     cybercanvas::OffscreenSurface backdrop_;
+    cybercanvas::Rect enclosure_{};
     Microsoft::WRL::ComPtr<ID2D1RenderTarget> owner_;
     uint32_t width_ = 0, height_ = 0;
     double dpi_ = 0, scale_ = 0;

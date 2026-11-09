@@ -2,6 +2,7 @@
 #include <cmath>
 #include <iostream>
 #include <limits>
+#include <map>
 #include <numbers>
 #include <thread>
 
@@ -10,6 +11,18 @@
 #include "sdk/support/Package.h"
 
 namespace {
+// SDK Canvas keeps a separate 3s idle cache-retirement subscription. These
+// assertions count functional animation/data timers; destruction checks below
+// still require every subscription, including retirement, to be released.
+template <class H>
+auto functionalTimers(const H& host) {
+    auto result = host.timers;
+    std::erase_if(result, [](const auto& item) {
+        return item.second.interval == 3000;
+    });
+    return result;
+}
+
 using namespace mechanicalsign;
 unsigned checks = 0;
 bool passed = true;
@@ -140,7 +153,7 @@ void lifecycleTests() {
             host.advance(33);
             instance.render(frame);
         }
-        check(host.timers.size() == 1 && host.timers.begin()->second.interval == 5000,
+        check(functionalTimers(host).size() == 1 && functionalTimers(host).begin()->second.interval == 5000,
               "idle replaces frame updates with one long wake timer");
         const auto idle = bytes;
         const auto redraws = host.redraws;
@@ -149,21 +162,24 @@ void lifecycleTests() {
         check(bytes == idle && host.redraws == redraws, "stationary sign produces no idle redraw requests");
         instance.input({sizeof(CdInput), CD_INPUT_PRESS, CD_BUTTON_LEFT, 0, 300, 100, 0});
         instance.input({sizeof(CdInput), CD_INPUT_RELEASE, 0, 0, 300, 100, 0});
-        check(host.timers.size() == 1 && host.timers.begin()->second.interval == 33, "click begins a mechanical cycle");
+        check(functionalTimers(host).size() == 1 && functionalTimers(host).begin()->second.interval == 33,
+              "click begins a mechanical cycle");
         host.advance(100);
         instance.render(frame);
         const auto pose = bytes;
         instance.setPaused(true);
-        check(host.timers.empty() && !host.captured, "hide releases frame and wake timers and input capture");
+        check(functionalTimers(host).empty() && !host.captured,
+              "hide releases frame and wake timers and input capture");
         host.advance(3600000);
         instance.setPaused(false);
         instance.render(frame);
-        check(bytes == pose && host.timers.size() == 1, "resume excludes hidden time and preserves the physical pose");
+        check(bytes == pose && functionalTimers(host).size() == 1,
+              "resume excludes hidden time and preserves the physical pose");
         const CdSettingValue stop{sizeof(CdSettingValue), CD_SETTING_TOGGLE, "animation", 0};
-        check(instance.applySettings(&stop, 1) == CD_OK && host.timers.empty(),
+        check(instance.applySettings(&stop, 1) == CD_OK && functionalTimers(host).empty(),
               "disabling animation stops all scheduling");
         const CdSettingValue text{sizeof(CdSettingValue), CD_SETTING_TEXT, "text", 0, 0, "机械翻牌"};
-        check(instance.applySettings(&text, 1) == CD_OK && host.timers.empty(),
+        check(instance.applySettings(&text, 1) == CD_OK && functionalTimers(host).empty(),
               "text still updates while animation is disabled");
         const CdSettingValue bad{sizeof(CdSettingValue), CD_SETTING_TEXT, "text", 0, 0, "\xc0\xaf"};
         check(instance.applySettings(&bad, 1) == CD_ERROR_ARGUMENT && instance.settings.at("text").text == "机械翻牌",
@@ -175,7 +191,8 @@ void lifecycleTests() {
         instance.input({sizeof(CdInput), CD_INPUT_PRESS, CD_BUTTON_LEFT, 0, 300, 100, 0});
         instance.input({sizeof(CdInput), CD_INPUT_RELEASE, 0, 0, 300, 100, 0});
         instance.render(frame);
-        check(bytes != firstPage && host.timers.empty(), "disabled motion still permits immediate manual pagination");
+        check(bytes != firstPage && functionalTimers(host).empty(),
+              "disabled motion still permits immediate manual pagination");
         host.allowTimers = false;
         const CdSettingValue start{sizeof(CdSettingValue), CD_SETTING_TOGGLE, "animation", 1};
         check(instance.applySettings(&start, 1) != CD_OK && !instance.settings.at("animation").integer,
@@ -183,13 +200,13 @@ void lifecycleTests() {
         host.allowTimers = true;
         const CdSettingValue manual{sizeof(CdSettingValue), CD_SETTING_INTEGER, "interval", 0};
         check(instance.applySettings(&manual, 1) == CD_OK && instance.applySettings(&start, 1) == CD_OK &&
-                  host.timers.empty(),
+                  functionalTimers(host).empty(),
               "manual mode has no idle timer");
         instance.render(frame);
         instance.input({sizeof(CdInput), CD_INPUT_PRESS, CD_BUTTON_LEFT, 0, 300, 100, 0});
         instance.input({sizeof(CdInput), CD_INPUT_CANCEL, 0, 0, 0, 0, 0});
         instance.input({sizeof(CdInput), CD_INPUT_RELEASE, 0, 0, 300, 100, 0});
-        check(host.timers.empty(), "canceled press never flips the sign");
+        check(functionalTimers(host).empty(), "canceled press never flips the sign");
     }
     check(host.timers.empty() && !host.captured, "destruction leaves no host timers or capture");
 }
@@ -263,18 +280,22 @@ void layoutTests() {
     for (const auto format : {Format::Standard, Format::Compact, Format::Strip}) {
         const int columns = format == Format::Compact ? 4 : 6;
         const int rows = format == Format::Standard ? 2 : 1;
-        for (int width : {80, 96, 112, 128, 160}) {
+        for (int width : {72, 80, 88}) {
             const double aspect = double(columns * width - 6) / (rows * width * 1.25 - 6);
             const auto adaptive = geometry(format, aspect);
-            fixedFits &= adaptive.width == 2172 && adaptive.height == 724;
+            fixedFits &= adaptive.width == 2172 && adaptive.height >= 724;
+            const auto gear = adaptive.casing.local({76, 267, 144, 209});
+            fixedFits &= gear.width == 144 && gear.height == 209;
             for (size_t index = 0; index < kSlots; ++index) {
                 const auto slot = adaptive.slot(index);
-                fixedFits &= slot.y > 0 && slot.y + slot.height < adaptive.mechanismY() &&
-                             adaptive.mechanismY() + 47 * adaptive.mechanismScale() < adaptive.height;
+                const auto hinge = adaptive.casing.local({slot.x, 351, 0, 0});
+                fixedFits &= slot.x > adaptive.casing.rigidColumn && slot.y > 0 &&
+                             slot.y + slot.height < adaptive.height &&
+                             std::abs(hinge.y - (slot.y + slot.height / 2)) < .001;
             }
         }
     }
-    check(fixedFits, "fixed presets preserve circular fittings and leave room around the rigid device");
+    check(fixedFits, "all grid presets preserve rigid gears and center resized card hinges");
     check(detected, "legacy occupied-cell layouts and older hosts resolve to the retained 4x1 design");
     Host host;
     Instance instance(host.context());
@@ -296,7 +317,7 @@ void layoutTests() {
         const CdFrame frame{sizeof(CdFrame), width, height, width * 4, bytes.size(), bytes.data(), 2};
         switches &= instance.render(frame) == CD_OK;
         // Asset decoding is asynchronous; settle its polling timer before checking idle scheduling.
-        for (int i = 0; !host.timers.empty() && i < 500; ++i) {
+        for (int i = 0; !functionalTimers(host).empty() && i < 500; ++i) {
             std::this_thread::sleep_for(std::chrono::milliseconds(5));
             host.advance(33);
             instance.render(frame);
@@ -305,7 +326,8 @@ void layoutTests() {
         instance.input({sizeof(CdInput), CD_INPUT_PRESS, CD_BUTTON_LEFT, 0, g.width / 4, g.height / 4, 0});
         instance.input({sizeof(CdInput), CD_INPUT_RELEASE, 0, 0, g.width / 4, g.height / 4, 0});
         instance.render(frame);
-        switches &= bytes != before && host.timers.empty() && instance.settings.at("text").text == "First\nSecond";
+        switches &=
+            bytes != before && functionalTimers(host).empty() && instance.settings.at("text").text == "First\nSecond";
     }
     check(switches, "resizing the same instance preserves text, manual pagination, input mapping and stopped timers");
 }

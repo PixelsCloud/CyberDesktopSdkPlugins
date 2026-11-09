@@ -41,6 +41,7 @@ struct CanvasStats {
     // Rasterization is EndDraw execution, included in frames.nanoseconds.
     uint64_t rasterNanoseconds = 0, opacityLayers = 0;
     uint64_t spriteBatches = 0, spriteInstances = 0;
+    uint64_t panelShadows = 0, panelShadowBuilds = 0;
 };
 
 struct DebugNode {

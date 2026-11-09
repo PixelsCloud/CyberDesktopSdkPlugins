@@ -13,11 +13,17 @@
     441,
     494
   ],
-  "inset": 6.25,
+  "inset": 3.5,
   "regions": {},
   "originalArtwork": "supplement-10.art.png",
   "originalSha256": "c708d153e83d08092d56188127957ed3d7cb4ef697e8a4a4969b6f03b658b564",
   "board": 10,
   "slot": 4,
-  "nativePixelsUnmodified": true
+  "nativePixelsUnmodified": true,
+  "frameBands": {
+    "y": [
+      302,
+      307
+    ]
+  }
 }

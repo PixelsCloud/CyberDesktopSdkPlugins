@@ -189,6 +189,37 @@ CdResult CD_CALL MockHost::queryService(void* context, const char* id, uint32_t 
         return CD_ERROR_ARGUMENT;
     if (version != CD_SERVICE_VERSION)
         return CD_ERROR_VERSION;
+    auto& outputHost = *static_cast<MockHost*>(context);
+    if (outputHost.gpuOutputEnabled && !std::strcmp(id, CD_SERVICE_RENDER_OUTPUT)) {
+        return writeService(
+            CdRenderOutputApi{
+                sizeof(CdRenderOutputApi), 1,
+                [](void*) noexcept -> CdResult {
+                    return CD_OK;
+                },
+                [](void* context, const CdFrame* frame, CdRenderSession* result) noexcept -> CdResult {
+                    auto& value = *static_cast<MockHost*>(context);
+                    if (!frame || frame->struct_size < sizeof(*frame) || !result ||
+                        result->struct_size < sizeof(*result)) {
+                        return CD_ERROR_ARGUMENT;
+                    }
+                    *result = {sizeof(*result), 1, CD_OUTPUT_CPU};
+                    if (value.gpuSession && value.gpuFrame && frame->rgba == value.gpuFrame->rgba &&
+                        frame->width == value.gpuFrame->width && frame->height == value.gpuFrame->height &&
+                        frame->stride == value.gpuFrame->stride && frame->capacity == value.gpuFrame->capacity &&
+                        frame->device_pixel_ratio == value.gpuFrame->device_pixel_ratio) {
+                        *result = *value.gpuSession;
+                    }
+                    return CD_OK;
+                },
+                [](void*, const CdRenderReport* report) noexcept -> CdResult {
+                    return report && report->struct_size >= sizeof(*report) && report->version == 1 &&
+                                   report->backend <= CD_OUTPUT_GPU
+                               ? CD_OK
+                               : CD_ERROR_ARGUMENT;
+                }},
+            buffer, size);
+    }
     if (!std::strcmp(id, CD_SERVICE_BACKGROUND)) {
         auto& host = *static_cast<MockHost*>(context);
         return host.backgroundServicesEnabled && host.background ? writeService(host.background->api(), buffer, size)

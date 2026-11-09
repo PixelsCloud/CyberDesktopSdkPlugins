@@ -3,13 +3,39 @@
 #include <sdk/Language.h>
 
 #include <algorithm>
+#include <cmath>
 #include <fstream>
 #include <nlohmann/json.hpp>
+#include <stdexcept>
+#include <utility>
 
 namespace mechanicaldesk {
 namespace {
 Rect rect(const nlohmann::json& value) {
     return {value.at(0).get<double>(), value.at(1).get<double>(), value.at(2).get<double>(), value.at(3).get<double>()};
+}
+
+double mapped(double value, double extension, const std::vector<double>& bands) {
+    double result = value;
+    for (size_t i = 0; i + 1 < bands.size(); i += 2) {
+        result += extension * 2 / bands.size() * std::clamp((value - bands[i]) / (bands[i + 1] - bands[i]), 0., 1.);
+    }
+    return result;
+}
+
+std::vector<double> bands(const nlohmann::json& config, const char* axis, double extent) {
+    const auto values = config.value(axis, std::vector<double>{});
+    if (values.size() % 2) {
+        throw std::invalid_argument("Mechanical frame bands need paired endpoints");
+    }
+    double previous = 0;
+    for (size_t i = 0; i < values.size(); ++i) {
+        if (values[i] < previous || values[i] > extent || (i % 2 && values[i] == previous)) {
+            throw std::invalid_argument("Invalid mechanical frame band");
+        }
+        previous = values[i];
+    }
+    return values;
 }
 }  // namespace
 
@@ -33,7 +59,16 @@ void Skin::load(const std::filesystem::path& assets) {
     folder_ = config.at("folder").get<std::string>();
     columns_ = config.at("columns").get<unsigned>();
     rows_ = config.at("rows").get<unsigned>();
-    inset_ = std::max(6.25, config.value("inset", 6.25));
+    // The host already reserves 3px on each side of the occupied brick area.
+    // Keep another 3.5px here, independent of the selected grid preset.
+    inset_ = std::clamp(config.value("inset", 3.5), 3.5, 9.);
+    const auto frameBands = config.value("frameBands", nlohmann::json::object());
+    xBands_ = bands(frameBands, "x", crop_.width);
+    yBands_ = bands(frameBands, "y", crop_.height);
+    rigidColumn_ = config.value("rigidColumn", 0.);
+    if (rigidColumn_ < 0 || rigidColumn_ >= crop_.width || (rigidColumn_ > 0 && !xBands_.empty())) {
+        throw std::invalid_argument("Invalid mechanical rigid module column");
+    }
     regions_.clear();
     parts_.clear();
     for (const auto& [name, value] : config.at("regions").items()) {
@@ -92,6 +127,7 @@ void Skin::pause(bool paused) {
     images_.pause(paused);
     if (paused) {
         cancel();
+        backdrop_.reset();
     }
 }
 
@@ -137,13 +173,40 @@ Rect Skin::absolute(Rect native) const {
 
 Rect Skin::region(std::string_view name) const {
     const auto found = regions_.find(name);
-    return found == regions_.end() ? Rect{} : found->second;
+    return found == regions_.end() ? Rect{} : reflow(found->second);
+}
+
+void Skin::arrange(CdRect safe) {
+    safe_ = safe;
+}
+
+Size Skin::extension(CdRect safe) const {
+    const double scale = std::max(.001, std::min(std::max(1., safe.width - inset_ * 2) / crop_.width,
+                                                 std::max(1., safe.height - inset_ * 2) / crop_.height));
+    return {xBands_.empty() ? 0 : std::max(0., (safe.width - inset_ * 2) / scale - crop_.width),
+            yBands_.empty() ? 0 : std::max(0., (safe.height - inset_ * 2) / scale - crop_.height)};
+}
+
+Rect Skin::reflow(Rect local) const {
+    const auto extra = extension(safe_);
+    const double x = mapped(local.x, extra.width, xBands_);
+    const double y = mapped(local.y, extra.height, yBands_);
+    return {x, y, mapped(local.x + local.width, extra.width, xBands_) - x,
+            mapped(local.y + local.height, extra.height, yBands_) - y};
+}
+
+Rect Skin::occupied() const {
+    const auto v = view(safe_);
+    return {(safe_.x + inset_ - v.origin.x) / v.scale, (safe_.y + inset_ - v.origin.y) / v.scale,
+            (safe_.width - inset_ * 2) / v.scale, (safe_.height - inset_ * 2) / v.scale};
 }
 
 View Skin::view(CdRect safe) const {
     const double scale = std::max(.001, std::min(std::max(1., safe.width - inset_ * 2) / crop_.width,
                                                  std::max(1., safe.height - inset_ * 2) / crop_.height));
-    return {{safe.x + (safe.width - crop_.width * scale) / 2, safe.y + (safe.height - crop_.height * scale) / 2},
+    const auto extra = extension(safe);
+    return {{safe.x + (safe.width - (crop_.width + extra.width) * scale) / 2,
+             safe.y + (safe.height - (crop_.height + extra.height) * scale) / 2},
             scale};
 }
 
@@ -179,17 +242,106 @@ void Skin::part(Canvas& canvas, std::string_view name, Rect destination) {
     if (found == parts_.end()) {
         return;
     }
-    if (destination.width <= 0 || destination.height <= 0) {
-        destination = found->second.destination;
+    const bool authored = destination.width <= 0 || destination.height <= 0;
+    if (authored) {
+        destination = reflow(found->second.destination);
     }
     request(canvas, found->first, found->second, destination);
     if (const auto image = images_.get(found->first).image) {
-        canvas.image(*image, destination, {.fit = cybercanvas::ImageFit::Stretch, .clip = false});
+        const auto extra = extension(safe_);
+        if (authored && (extra.width > .001 || extra.height > .001)) {
+            frame(canvas, *image, found->second.destination);
+        } else {
+            canvas.image(*image, destination, {.fit = cybercanvas::ImageFit::Stretch, .clip = false});
+        }
+    }
+}
+
+void Skin::frame(Canvas& canvas, const cybercanvas::ImageData& image, Rect destination) {
+    const auto extra = extension(safe_);
+    if (rigidColumn_ > destination.x && extra.height > .001) {
+        const double right = std::min(rigidColumn_, destination.x + destination.width);
+        const Rect rigid{destination.x, destination.y + extra.height / 2, right - destination.x, destination.height};
+        canvas.clipped(rigid, [&] {
+            canvas.image(image, {destination.x, rigid.y, destination.width, destination.height},
+                         {.fit = cybercanvas::ImageFit::Stretch, .clip = false});
+        });
+    }
+    // Only the explicitly authored empty case/rail bands resize. All other
+    // source pieces retain the same uniform scale, including screws and hinges.
+    const auto segment = [](const std::vector<double>& values, size_t index, double begin, double end) {
+        return index == 0 ? begin : index <= values.size() ? std::clamp(values[index - 1], begin, end) : end;
+    };
+    for (size_t row = 0; row <= yBands_.size(); ++row) {
+        const double top = segment(yBands_, row, destination.y, destination.y + destination.height);
+        const double bottom = segment(yBands_, row + 1, destination.y, destination.y + destination.height);
+        if (bottom <= top) {
+            continue;
+        }
+        for (size_t column = 0; column <= xBands_.size(); ++column) {
+            const double left = std::max(rigidColumn_ > 0 && extra.height > .001 ? rigidColumn_ : destination.x,
+                                         segment(xBands_, column, destination.x, destination.x + destination.width));
+            const double right = segment(xBands_, column + 1, destination.x, destination.x + destination.width);
+            if (right <= left) {
+                continue;
+            }
+            const Rect target = reflow({left, top, right - left, bottom - top});
+            const double sx = target.width / (right - left), sy = target.height / (bottom - top);
+            canvas.clipped(target, [&] {
+                canvas.image(image,
+                             {target.x + (destination.x - left) * sx, target.y + (destination.y - top) * sy,
+                              destination.width * sx, destination.height * sy},
+                             {.fit = cybercanvas::ImageFit::Stretch, .clip = false});
+            });
+        }
+    }
+    if (destination.x == 0 && rigidColumn_ > 0 && extra.height > .001) {
+        const double h = destination.height + extra.height;
+        canvas.gradientBox({rigidColumn_ - 4, destination.y + 4, 8, h - 8}, 3, 0xc2c9c7ff, 0x424b4dff);
+        canvas.line(rigidColumn_ - 2, destination.y + 7, rigidColumn_ - 2, destination.y + h - 7, 0xf3e5bd99, 1);
     }
 }
 
 void Skin::backdrop(Canvas& canvas) {
-    part(canvas, "body");
+    const auto extra = extension(safe_);
+    if (rigidColumn_ <= 0 || extra.height <= .001) {
+        backdrop_.reset();
+        part(canvas, "body");
+        return;
+    }
+    const auto& body = parts_.at("body");
+    const auto destination = reflow(body.destination);
+    request(canvas, "body", body, destination);
+    const auto image = images_.get("body").image;
+    if (!image) {
+        backdrop_.reset();
+        return;
+    }
+    const double dpi = canvas.devicePixelRatio();
+    const cybercanvas::SurfaceSize size{uint32_t(std::clamp(std::ceil(destination.width * scale_ * dpi), 1., 8192.)),
+                                        uint32_t(std::clamp(std::ceil(destination.height * scale_ * dpi), 1., 8192.)),
+                                        dpi};
+    // Cache only the repeatedly sliced stationary chassis, at its actual DPI.
+    // The resource account includes this surface; a large case falls back to
+    // direct drawing rather than adding an unbounded per-instance texture.
+    if (uint64_t(size.width) * size.height > 1024 * 1024) {
+        backdrop_.reset();
+        frame(canvas, *image, body.destination);
+        return;
+    }
+    if (!backdrop_.matches(canvas.target.Get(), size) || backdropRevision_ != revision_ || backdropScale_ != scale_ ||
+        backdropExtension_.height != extra.height) {
+        canvas.renderLayer(backdrop_, size, [&](auto& layer) {
+            layer.scale(scale_, scale_);
+            frame(layer, *image, body.destination);
+        });
+        backdropRevision_ = revision_;
+        backdropScale_ = scale_;
+        backdropExtension_ = extra;
+    }
+    canvas.target->DrawBitmap(backdrop_.bitmap(),
+                              D2D1::RectF(0, 0, float(destination.width), float(destination.height)), 1,
+                              D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
 }
 
 void Skin::sprite(Canvas& canvas, std::string_view name, Rect area, double fraction) {
@@ -210,17 +362,21 @@ void Skin::backdrop(Canvas& canvas, double scale) {
 }
 
 bool Skin::render(const CdFrame& frame, CdRect safe, const std::function<void(Canvas&)>& draw,
-                  const std::function<void(Canvas&)>& overlay) {
+                  const std::function<void(Canvas&)>& overlay, const std::function<void(Canvas&)>& underlay) {
     if (!canvas_.valid(frame)) {
         return false;
     }
     canvas_.render(frame, safe, [&](auto& canvas, CdRect area) {
+        arrange(area);
         frameParts_.clear();
         const auto v = view(area);
         scale_ = v.scale;
         canvas.saved([&] {
             canvas.translate(v.origin.x - area.x, v.origin.y - area.y);
             canvas.scale(v.scale, v.scale);
+            if (underlay) {
+                underlay(canvas);
+            }
             backdrop(canvas);
             draw(canvas);
         });

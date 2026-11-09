@@ -27,14 +27,11 @@ InstrumentPlate networkPlate() {
 }
 
 Stage arrangePlate(const InstrumentPlate& plate, double width, double height) {
-    const double margin = std::min(width, height) * .045;
-    const auto view = cybercanvas::sceneViewport(
-        {margin, margin, std::max(1., width - 2 * margin), std::max(1., height - 2 * margin)},
-        {plate.bounds.width, plate.bounds.height});
-    return {view.scale, {view.origin.x - plate.bounds.x * view.scale, view.origin.y - plate.bounds.y * view.scale}};
+    return fitFrame({3.5, 3.5, width - 7, height - 7}, plate.bounds);
 }
 
 bool plateImage(Canvas& canvas, Artwork& artwork, const InstrumentPlate& plate, const Stage& stage) {
+    mounting(canvas, stage, plate.bounds, stage.available);
     const auto image = artwork.material(canvas, "body", plate.size.width * stage.scale);
     if (!image) {
         return false;

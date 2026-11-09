@@ -1,3 +1,4 @@
+#include <CyberCanvas/PanelLayout.h>
 #include <sdk/Appearance.h>
 #include <sdk/WindowsFonts.h>
 
@@ -125,11 +126,15 @@ CdResult Instance::render(const CdFrame& frame) {
             synchronizeTime();
         }
         const auto area = model_.size();
-        const double margin = mechanical_ ? std::min(safe.width, safe.height) * .045 : 0;
-        scale_ =
-            std::max(.01, std::min((safe.width - 2 * margin) / area.width, (safe.height - 2 * margin) / area.height));
-        origin_ = {safe.x + (safe.width - area.width * scale_) * .5,
-                   safe.y + (safe.height - area.height * scale_) * .5};
+        if (mechanical_) {
+            const auto view = mechanical_->viewport(safe, area);
+            scale_ = view.scale;
+            origin_ = view.origin;
+        } else {
+            scale_ = std::max(.01, std::min(safe.width / area.width, safe.height / area.height));
+            origin_ = {safe.x + (safe.width - area.width * scale_) * .5,
+                       safe.y + (safe.height - area.height * scale_) * .5};
+        }
         if (!mechanical_ && settings.at("show_background").integer) {
             cdsdk::widgetBackground(canvas, cdsdk::widgetAppearance(settings), {0, 0, safe.width, safe.height});
         }

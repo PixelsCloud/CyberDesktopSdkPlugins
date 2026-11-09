@@ -80,9 +80,13 @@ CdResult Instance::render(const CdFrame& frame) {
     redraw_.beginFrame();
     canvas_.render(frame, safe_, [&](auto& canvas, CdRect safe) {
         const double scale = std::min(safe.width / kWidth, safe.height / kHeight);
+        auto appearance = cdsdk::widgetAppearance(settings);
+        auto shadow = appearance;
+        shadow.radius = 12 * scale;
+        cdsdk::widgetShadow(canvas, shadow, {(safe.width - kWidth * scale) / 2, 0, kWidth * scale, safe.height});
+        appearance.shadow = false;
         canvas.translate((safe.width - kWidth * scale) / 2, safe.height - kHeight * scale);
         canvas.scale(scale, scale);
-        const auto appearance = cdsdk::widgetAppearance(settings);
         renderer_.draw(canvas, model_, settings.at("palette").text, scale, safe.height / scale, &appearance);
     });
     return CD_OK;

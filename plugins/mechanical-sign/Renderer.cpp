@@ -50,8 +50,7 @@ cdsdk::ImageSlotStats Renderer::assets() const {
 
 void Renderer::stationary(Canvas& canvas, bool background, Geometry geometry) {
     if (background && chassis_) {
-        canvas.image(*chassis_, {0, 0, geometry.width, geometry.height},
-                     {.fit = cybercanvas::ImageFit::Stretch, .clip = false});
+        geometry.casing.frame(canvas, *chassis_, {0, 0, 2172, 724});
     }
 }
 
@@ -73,18 +72,29 @@ void Renderer::mechanism(Canvas& canvas, const Model& model, Geometry geometry) 
 }
 
 void Renderer::tile(Canvas& c, Rect r, const std::wstring& before, const std::wstring& after, double progress,
-                    const cybercanvas::TextStyle& style) {
+                    const cybercanvas::TextStyle& style, const mechanicalart::Stage& casing) {
     const double hinge = r.y + r.height / 2;
     auto face = [&](const std::wstring& text) {
         if (chassis_) {
             c.clipped(r, [&] {
-                c.image(*chassis_, {0, 0, 2172, 724}, {.fit = cybercanvas::ImageFit::Stretch, .clip = false});
+                if (backdrop_.bitmap() && background_) {
+                    c.target->DrawBitmap(
+                        backdrop_.bitmap(),
+                        D2D1::RectF(0, 0, float(2172 + casing.expansion.width), float(724 + casing.expansion.height)),
+                        1, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+                } else {
+                    casing.frame(c, *chassis_, {0, 0, 2172, 724});
+                }
             });
         } else {
             c.gradientBox(r, 5, 0x2b2d2eff, 0x15191bff);
         }
         if (!text.empty() && text != L" ") {
-            c.text(text, style, {r.x + 4, r.y, r.width - 8, r.height}, 0xe6e1d5ff);
+            const auto fitted = c.fitTextInk(text, style, {r.x + 4, r.y, r.width - 8, r.height});
+            c.brush->SetColor(cybercanvas::color(0xe6e1d5ff));
+            c.brush->SetOpacity(1);
+            c.target->DrawTextLayout(D2D1::Point2F(float(fitted.origin.x), float(fitted.origin.y)), fitted.layout.Get(),
+                                     c.brush.Get());
         }
     };
     auto half = [&](const std::wstring& text, bool lower) {
@@ -151,7 +161,10 @@ void Renderer::draw(Canvas& canvas, const Model& model, bool background, double 
     } else {
         stationary(canvas, background, g);
     }
-    mechanism(canvas, model, g);
+    canvas.saved([&] {
+        canvas.translate(0, g.casing.expansion.height / 2);
+        mechanism(canvas, model, g);
+    });
     std::vector<std::wstring> references;
     for (const auto& page : {model.before(), model.after()}) {
         for (const auto& glyph : page) {
@@ -174,7 +187,7 @@ void Renderer::draw(Canvas& canvas, const Model& model, bool background, double 
     style.size *= std::min({1., (first.width - 12) / widest,
                             (first.height - 18) / std::max(1., canvas.measureText(L"CyDgp", style).height)});
     for (size_t i = 0; i < kSlots; ++i) {
-        tile(canvas, g.slot(i), model.before()[i], model.after()[i], model.progress(i), style);
+        tile(canvas, g.slot(i), model.before()[i], model.after()[i], model.progress(i), style, g.casing);
     }
 }
 }  // namespace mechanicalsign

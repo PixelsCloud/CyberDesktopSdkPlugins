@@ -17,6 +17,7 @@ enum class WidgetColorway { Sky, Teal, Iris, Coral, Honey, Rose, Fern, Plum };
 
 struct WidgetAppearance {
     bool background = true;
+    bool shadow = true;
     uint32_t surface = 0xEAF4FFFF;
     uint32_t foreground = 0x205B88FF;
     uint32_t secondary = 0x627F99FF;
@@ -39,6 +40,7 @@ void normalizeModernColors(Settings& settings);
 bool modernAppearance(const Settings& settings);
 WidgetAppearance widgetAppearance(const Settings& settings);
 uint32_t mixColor(uint32_t first, uint32_t second, double fraction);
+void widgetShadow(cybercanvas::Canvas& canvas, const WidgetAppearance& appearance, cybercanvas::Rect area);
 void widgetBackground(cybercanvas::Canvas& canvas, const WidgetAppearance& appearance, cybercanvas::Rect area,
                       ID2D1RenderTarget* destination = nullptr);
 }  // namespace cdsdk

@@ -463,6 +463,7 @@ struct Renderer::Impl {
                                 if (appearance.modern) {
                                     auto style = appearance.style;
                                     style.radius = 0;
+                                    style.shadow = false;
                                     cdsdk::widgetBackground(canvas, style, {0, 0, w, h}, target.Get());
                                 } else {
                                     water(motionTime(scene, appearance), appearance.night, w, h);
@@ -513,12 +514,19 @@ bool Renderer::render(const Scene& scene, const Appearance& appearance, const Cd
         ComPtr<ID2D1RoundedRectangleGeometry> bounds;
         if (safe.width > 12 && safe.height > 12) {
             const float width = float(safe.width), height = float(safe.height);
-            const float radius = std::clamp(appearance.radius, 0.f, std::min(width - 4, height - 5) * .5f);
-            require(p.factory->CreateRoundedRectangleGeometry(
-                D2D1::RoundedRect(D2D1::RectF(1, 1, width - 3, height - 4), radius, radius), bounds.GetAddressOf()));
+            const float radius = appearance.modern
+                                     ? std::clamp(appearance.radius, 0.f, std::min(width, height) * .25f)
+                                     : std::clamp(appearance.radius, 0.f, std::min(width - 4, height - 5) * .5f);
+            const auto rectangle =
+                appearance.modern ? D2D1::RectF(0, 0, width, height) : D2D1::RectF(1, 1, width - 3, height - 4);
+            require(p.factory->CreateRoundedRectangleGeometry(D2D1::RoundedRect(rectangle, radius, radius),
+                                                              bounds.GetAddressOf()));
         }
         if (appearance.redrawPond || !p.pondSurface.bitmap()) {
             p.paintPond(scene, appearance, safe, bounds.Get());
+        }
+        if (appearance.modern && appearance.background) {
+            cdsdk::widgetShadow(p.canvas, appearance.style, {safe.x, safe.y, safe.width, safe.height});
         }
         p.target->DrawBitmap(p.pondSurface.bitmap(), D2D1::RectF(0, 0, float(w), float(h)));
         if (bounds && appearance.blessings && scene.blessing().opacity() > .001) {

@@ -45,6 +45,8 @@ public:
     bool ready() const;
     uint64_t cacheBuilds() const;
     double panelExtension() const;
+    cybercanvas::Rect readout(unsigned index) const;
+    cybercanvas::Rect bounds(CdRect safe);
     bool render(const cdsdk::Settings& settings, clockplugin::Time time, const clockplugin::FlipPose& pose,
                 const CdFrame& frame, CdRect safe = {});
     bool save(const std::filesystem::path& path, const CdFrame& frame);

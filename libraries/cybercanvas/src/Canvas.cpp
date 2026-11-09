@@ -1,4 +1,5 @@
 #include <CyberCanvas/Canvas.h>
+#include <CyberCanvas/PanelShadow.h>
 
 #include <algorithm>
 #include <cmath>
@@ -31,6 +32,11 @@ struct Canvas::Impl {
     ComPtr<ID2D1Factory> cpuFactory_;
     ComPtr<ID2D1SpriteBatch> spriteBatch_;
     bool drawing_ = false;
+    bool rootFrame_ = false;
+    Rect rootClip_{};
+    D2D1_MATRIX_3X2_F rootTransform_{};
+    size_t maskDepth_ = 0;
+    std::unique_ptr<PanelShadow> panelShadow_;
     std::vector<bool> scopes_;
     size_t stateDepth_ = 0, layerDepth_ = 0;
     uint32_t width_ = 0, height_ = 0;
@@ -197,6 +203,16 @@ void Canvas::renderImpl(const FrameBuffer& frame, Rect safe, void* context, void
 
 void Canvas::maskedImpl(ID2D1Geometry* geometry, void* context, void (*paint)(void*), D2D1_RECT_F bounds) {
     active();
+
+    struct MaskScope {
+        size_t& depth;
+
+        ~MaskScope() {
+            --depth;
+        }
+    } scope{impl_->maskDepth_};
+
+    ++impl_->maskDepth_;
     impl_->masks_.with(
         target.Get(), geometry,
         [&]() {
@@ -396,6 +412,7 @@ void Canvas::popScope() noexcept {
 }
 
 void Canvas::releaseResources() noexcept {
+    impl_->panelShadow_.reset();
     clearImageUploads();
     impl_->labels_.clear();
     impl_->images_.clear();
@@ -437,6 +454,7 @@ bool Canvas::trimCaches() noexcept {
     if (impl_->drawing_) {
         return false;
     }
+    impl_->panelShadow_.reset();
     clearImageUploads();
     impl_->labels_.clear();
     impl_->images_.clear();
@@ -472,6 +490,7 @@ void Canvas::targetForFrame(ID2D1RenderTarget* external, const FrameBuffer& fram
         impl_->hostDrawScope_ = external && hostDrawScope;
         return;
     }
+    impl_->panelShadow_.reset();
     impl_->masks_.reset();
     impl_->spriteBatch_.Reset();
     impl_->states_.clear();
@@ -565,7 +584,10 @@ Rect Canvas::begin(const FrameBuffer& f, Rect safe) {
     brush->SetOpacity(1);
     target->Clear(D2D1::ColorF(0, 0, 0, 0));
     target->SetTransform(D2D1::Matrix3x2F::Translation(float(safe.x), float(safe.y)));
+    target->GetTransform(&impl_->rootTransform_);
     pushClip({0, 0, safe.width, safe.height});
+    impl_->rootClip_ = {0, 0, safe.width, safe.height};
+    impl_->rootFrame_ = true;
     return safe;
 }
 
@@ -642,6 +664,7 @@ void Canvas::end(const FrameBuffer& f) {
             popScope();
         }
         impl_->drawing_ = false;
+        impl_->rootFrame_ = false;
         {
             ScopedDuration duration(impl_->stats_.rasterNanoseconds);
             if (!impl_->hostDrawScope_) {
@@ -718,6 +741,7 @@ void Canvas::cancel() noexcept {
         target->EndDraw();
     }
     impl_->drawing_ = false;
+    impl_->rootFrame_ = false;
     ++impl_->stats_.cancelledFrames;
     impl_->transientBytes_ = 0;
 }
@@ -725,6 +749,45 @@ void Canvas::cancel() noexcept {
 void Canvas::ink(uint32_t rgba) {
     active();
     brush->SetColor(color(rgba));
+}
+
+void Canvas::panelShadow(Rect area, double radius, uint32_t rgba) {
+    active();
+    if (!(rgba & 255) || area.width <= 0 || area.height <= 0) {
+        return;
+    }
+    if (!impl_->panelShadow_) {
+        impl_->panelShadow_ = std::make_unique<PanelShadow>();
+    }
+    const bool expand =
+        impl_->rootFrame_ && impl_->scopes_.size() == 1 && !impl_->scopes_.front() && impl_->maskDepth_ == 0;
+    D2D1::Matrix3x2F current;
+    target->GetTransform(&current);
+    const auto clip = impl_->rootClip_;
+    // The base clip was installed in frame coordinates. Do not reinterpret it
+    // under a renderer's local translation or scale when restoring it.
+    const auto restore = [&] {
+        if (expand) {
+            target->PopAxisAlignedClip();
+            target->SetTransform(impl_->rootTransform_);
+            pushClip(clip);
+            target->SetTransform(current);
+        }
+    };
+    if (expand) {
+        target->PopAxisAlignedClip();
+        target->SetTransform(impl_->rootTransform_);
+        pushClip({clip.x - 6, clip.y - 6, clip.width + 12, clip.height + 12});
+        target->SetTransform(current);
+    }
+    try {
+        impl_->stats_.panelShadowBuilds += impl_->panelShadow_->draw(*target.Get(), area, radius, rgba);
+        ++impl_->stats_.panelShadows;
+    } catch (...) {
+        restore();
+        throw;
+    }
+    restore();
 }
 
 void Canvas::box(double x, double y, double w, double h, double r, uint32_t rgba) {

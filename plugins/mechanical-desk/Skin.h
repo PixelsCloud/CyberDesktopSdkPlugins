@@ -11,6 +11,7 @@
 #include <functional>
 #include <map>
 #include <set>
+#include <vector>
 
 namespace mechanicaldesk {
 using cybercanvas::Canvas;
@@ -42,10 +43,13 @@ public:
     void controls(CdRect safe, std::vector<cdsdk::Controls::Item> items);
     Rect region(std::string_view name) const;
     Rect absolute(Rect native) const;
+    void arrange(CdRect safe);
+    Rect reflow(Rect local) const;
+    Rect occupied() const;
     Rect display(Rect local, CdRect safe) const;
     View view(CdRect safe) const;
     bool render(const CdFrame& frame, CdRect safe, const std::function<void(Canvas&)>& draw,
-                const std::function<void(Canvas&)>& overlay = {});
+                const std::function<void(Canvas&)>& overlay = {}, const std::function<void(Canvas&)>& underlay = {});
     bool save(const std::filesystem::path& path, const CdFrame& frame);
     void backdrop(Canvas& canvas);
     void backdrop(Canvas& canvas, double scale);
@@ -70,6 +74,8 @@ private:
 
     void load(const std::filesystem::path& assets);
     void request(Canvas& canvas, const std::string& name, const Part& part, Rect destination);
+    Size extension(CdRect safe) const;
+    void frame(Canvas& canvas, const cybercanvas::ImageData& image, Rect destination);
     cdsdk::Canvas canvas_;
     cdsdk::WindowsFonts fonts_{canvas_.nativeTextFactory()};
     cdsdk::Images images_;
@@ -80,7 +86,10 @@ private:
     std::string folder_;
     unsigned columns_ = 1, rows_ = 1;
     Rect crop_;
-    double inset_ = 6.25, scale_ = 1;
+    double inset_ = 3.5, scale_ = 1;
+    CdRect safe_{};
+    std::vector<double> xBands_, yBands_;
+    double rigidColumn_ = 0;
     std::map<std::string, Rect, std::less<>> regions_;
     std::map<std::string, Part, std::less<>> parts_;
     std::map<std::string, uint64_t> retries_;
@@ -88,5 +97,9 @@ private:
     CdHostApi host_{};
     void* context_ = nullptr;
     uint64_t revision_ = 0;
+    cybercanvas::OffscreenSurface backdrop_;
+    uint64_t backdropRevision_ = 0;
+    Size backdropExtension_{};
+    double backdropScale_ = 0;
 };
 }  // namespace mechanicaldesk

@@ -75,6 +75,7 @@ PlayerLayout arrangePlayer(Spec spec, float width, float height) {
         }
         layout.cover = rect({78, 99, 402, 402});
         layout.tonearmPivot = pivot(553, 130);
+        layout.tonearmPivot.y += stage.expansion.height * stage.scale / 2;
         layout.title = rect({558, 228, 334, 65});
         layout.timeline = rect({448, 459, 455, 12});
         layout.elapsed = rect({441, 479, 115, 36});

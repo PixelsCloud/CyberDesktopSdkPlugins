@@ -1,4 +1,14 @@
 add_executable(cd_default_appearance_tests EXCLUDE_FROM_ALL tests/DefaultAppearanceTest.cpp)
+add_executable(cd_widget_shadow_tests EXCLUDE_FROM_ALL tests/WidgetShadowTest.cpp)
+add_executable(cd_plugin_margin_audit EXCLUDE_FROM_ALL tests/PluginMarginAudit.cpp)
+target_link_libraries(cd_plugin_margin_audit PRIVATE cd_sdk_tool_support cd_sdk_rendering nlohmann_json::nlohmann_json d3d11)
+target_compile_options(cd_plugin_margin_audit PRIVATE /utf-8 /W4)
+set_target_properties(cd_plugin_margin_audit PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
+    DISABLE_PRECOMPILE_HEADERS ON UNITY_BUILD OFF)
+target_link_libraries(cd_widget_shadow_tests PRIVATE cd_sdk_rendering d3d11)
+target_compile_options(cd_widget_shadow_tests PRIVATE /utf-8 /W4)
+set_target_properties(cd_widget_shadow_tests PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
+    DISABLE_PRECOMPILE_HEADERS ON UNITY_BUILD OFF)
 target_link_libraries(cd_default_appearance_tests PRIVATE cd_sdk_tool_support cd_sdk_rendering)
 target_compile_options(cd_default_appearance_tests PRIVATE /utf-8 /W4)
 set_target_properties(cd_default_appearance_tests PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF

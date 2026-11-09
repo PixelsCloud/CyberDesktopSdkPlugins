@@ -49,6 +49,35 @@ void fish(Canvas& canvas, const koiplugin::Fish& item, uint32_t accent) {
     koiplugin::drawPlanFish(canvas, item, accent);
 }
 
+void pumpLoop(Canvas& canvas, Rect bounds, Size body, double scale, bool tall) {
+    const double unit = 1 / scale;
+    const double center = tall ? 160 : 370;
+    const double bottom = bounds.y + bounds.height;
+    const double h = (tall ? 5 : 13) * unit;
+    const double w = (tall ? 49 : 84) * unit;
+    const auto pipe = [&](Point a, Point b) {
+        auto route = canvas.path();
+        route.moveTo(a).lineTo({a.x, (a.y + b.y) / 2}).quadraticTo({a.x, b.y}, b);
+        canvas.stroke(route, 0x493921ff, {.width = 3.4 * unit});
+        canvas.stroke(route, 0xc5a05fff, {.width = 2.2 * unit});
+        canvas.stroke(route, 0xffe2a399, {.width = .55 * unit});
+    };
+    pipe({center, bounds.y + h - unit}, {center, tall ? 22. : 112.});
+    const double lowerCenter = body.width * .52;
+    pipe({body.width * .42, body.height - 13}, {lowerCenter - w * .25, bottom - h});
+    pipe({body.width * .70, body.height - 18}, {lowerCenter + w * .25, bottom - h});
+    for (const auto box : {Rect{center - w / 2, bounds.y, w, h}, Rect{lowerCenter - w / 2, bottom - h, w, h}}) {
+        canvas.gradientBox(box, 2 * unit, 0xbdc6c4ff, 0x3d494aff);
+        canvas.gradientBox({box.x + 3 * unit, box.y + unit, box.width - 6 * unit, box.height - 2 * unit}, unit,
+                           0x193c40ff, 0x0c2226ff);
+        canvas.line(box.x + 5 * unit, box.y + h * .58, box.x + box.width - 5 * unit, box.y + h * .58, 0x77cbd18a,
+                    .7 * unit);
+        for (double x : {box.x + 1.5 * unit, box.x + box.width - 1.5 * unit}) {
+            canvas.oval(x, box.y + h / 2, .75 * unit, .75 * unit, kBrass);
+        }
+    }
+}
+
 }  // namespace
 
 const PondSpec& pondSpec(std::string_view id) {
@@ -133,48 +162,57 @@ std::optional<koiplugin::Vec> PondFace::hit(CdRect safe, double x, double y) con
 
 bool PondFace::render(const koiplugin::Scene& scene, const koiplugin::Appearance& appearance, const CdFrame& frame,
                       CdRect safe) {
-    return impl_->skin.render(frame, safe, [&](Canvas& canvas) {
-        const auto water = impl_->skin.region("water");
-        auto mask = polygon(canvas, impl_->outline);
-        canvas.masked(mask, [&] {
-            canvas.box(water.x, water.y, water.width, water.height, 0, 0x12464bff);
-            impl_->skin.part(canvas, "water");
-            canvas.saved([&] {
-                canvas.translate(water.x, water.y);
-                for (const auto& item : scene.fish()) {
-                    fish(canvas, item, appearance.koiColor);
-                }
-                for (const auto& ripple : scene.ripples()) {
-                    const double radius = (14 + ripple.age * 40), opacity = std::clamp(1 - ripple.age / 2, 0., 1.);
-                    canvas.oval(ripple.center.x, ripple.center.y, radius, radius, 0xffffff00 | uint32_t(opacity * 120),
-                                1.2);
-                }
-                const auto& blessing = scene.blessing();
-                if (appearance.blessings && blessing.word >= 0 && blessing.opacity() > 0) {
-                    const auto text = std::wstring(koiplugin::kBlessingWords[size_t(blessing.word)]);
-                    impl_->skin.label(canvas, text,
-                                      {water.width * .2, water.height * .3, water.width * .6, water.height * .35},
-                                      water.height * .12, 0xffefc700 | uint32_t(blessing.opacity() * 255), true,
-                                      L"Microsoft YaHei UI");
+    return impl_->skin.render(
+        frame, safe,
+        [&](Canvas& canvas) {
+            const auto water = impl_->skin.region("water");
+            auto mask = polygon(canvas, impl_->outline);
+            canvas.masked(mask, [&] {
+                canvas.box(water.x, water.y, water.width, water.height, 0, 0x12464bff);
+                impl_->skin.part(canvas, "water");
+                canvas.saved([&] {
+                    canvas.translate(water.x, water.y);
+                    for (const auto& item : scene.fish()) {
+                        fish(canvas, item, appearance.koiColor);
+                    }
+                    for (const auto& ripple : scene.ripples()) {
+                        const double radius = (14 + ripple.age * 40), opacity = std::clamp(1 - ripple.age / 2, 0., 1.);
+                        canvas.oval(ripple.center.x, ripple.center.y, radius, radius,
+                                    0xffffff00 | uint32_t(opacity * 120), 1.2);
+                    }
+                    const auto& blessing = scene.blessing();
+                    if (appearance.blessings && blessing.word >= 0 && blessing.opacity() > 0) {
+                        const auto text = std::wstring(koiplugin::kBlessingWords[size_t(blessing.word)]);
+                        impl_->skin.label(canvas, text,
+                                          {water.width * .2, water.height * .3, water.width * .6, water.height * .35},
+                                          water.height * .12, 0xffefc700 | uint32_t(blessing.opacity() * 255), true,
+                                          L"Microsoft YaHei UI");
+                    }
+                });
+                for (unsigned i = 0; i < 3; ++i) {
+                    const auto area = impl_->skin.region("lily" + std::to_string(i));
+                    if (area.width <= 0) {
+                        continue;
+                    }
+                    auto leaf = canvas.path();
+                    const double cy = area.y + area.height / 2;
+                    leaf.moveTo({area.x + area.width, cy})
+                        .arcTo({area.x, cy}, {area.width / 2, area.height / 2})
+                        .arcTo({area.x + area.width, cy}, {area.width / 2, area.height / 2})
+                        .close();
+                    canvas.masked(leaf, [&] {
+                        impl_->skin.part(canvas, "lily" + std::to_string(i));
+                    });
                 }
             });
-            for (unsigned i = 0; i < 3; ++i) {
-                const auto area = impl_->skin.region("lily" + std::to_string(i));
-                if (area.width <= 0) {
-                    continue;
-                }
-                auto leaf = canvas.path();
-                const double cy = area.y + area.height / 2;
-                leaf.moveTo({area.x + area.width, cy})
-                    .arcTo({area.x, cy}, {area.width / 2, area.height / 2})
-                    .arcTo({area.x + area.width, cy}, {area.width / 2, area.height / 2})
-                    .close();
-                canvas.masked(leaf, [&] {
-                    impl_->skin.part(canvas, "lily" + std::to_string(i));
-                });
+        },
+        {},
+        [&](Canvas& canvas) {
+            if (impl_->spec.plate.rows > 2) {
+                const auto v = impl_->skin.view(safe);
+                pumpLoop(canvas, impl_->skin.occupied(), impl_->skin.size(), v.scale, impl_->spec.plate.rows == 4);
             }
         });
-    });
 }
 
 bool PondFace::save(const std::filesystem::path& path, const CdFrame& frame) {

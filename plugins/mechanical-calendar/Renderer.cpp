@@ -108,7 +108,9 @@ struct Renderer::Impl {
         canvas.renderLayer(
             surface, {uint32_t(std::ceil(width * dpi)), uint32_t(std::ceil(height * dpi)), dpi}, [&](Canvas& layer) {
                 if (body) {
-                    layer.image(*body, g.body, {.fit = cybercanvas::ImageFit::Stretch, .clip = false});
+                    g.stage.draw(layer, [&] {
+                        g.stage.frame(layer, *body, {0, 0, 1600, 960});
+                    });
                 }
                 const bool english = next.language == "en";
                 constexpr const wchar_t* zh[]{L"日", L"一", L"二", L"三", L"四", L"五", L"六"};

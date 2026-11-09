@@ -177,10 +177,26 @@ uint32_t mixColor(uint32_t first, uint32_t second, double fraction) {
     return result;
 }
 
+void widgetShadow(cybercanvas::Canvas& canvas, const WidgetAppearance& appearance, cybercanvas::Rect area) {
+    if (!appearance.background || !appearance.shadow || area.width <= 0 || area.height <= 0) {
+        return;
+    }
+    const auto alpha = appearance.gradient ? std::max(appearance.surface & 255, appearance.gradientEnd & 255)
+                                           : appearance.surface & 255;
+    const double brightness = .2126 * (appearance.surface >> 24) + .7152 * ((appearance.surface >> 16) & 255) +
+                              .0722 * ((appearance.surface >> 8) & 255);
+    const auto opacity = uint32_t(std::lround(alpha * (brightness < 128 ? .32 : .22)));
+    const double radius = std::clamp(appearance.radius, 0., std::min(area.width, area.height) * .25);
+    canvas.panelShadow(area, radius, opacity);
+}
+
 void widgetBackground(cybercanvas::Canvas& canvas, const WidgetAppearance& appearance, cybercanvas::Rect area,
                       ID2D1RenderTarget* destination) {
     if (!appearance.background || area.width <= 0 || area.height <= 0) {
         return;
+    }
+    if (!destination || destination == canvas.target.Get()) {
+        widgetShadow(canvas, appearance, area);
     }
     const double radius = std::clamp(appearance.radius, 0., std::min(area.width, area.height) * .25);
     auto* target = destination ? destination : canvas.target.Get();

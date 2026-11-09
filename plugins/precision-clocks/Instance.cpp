@@ -58,7 +58,7 @@ void Instance::arrange() {
     // Fit the visible case, lugs and crown rather than counting the PNG's clear
     // border as additional desktop spacing. Keep the complete object uniform.
     const auto artwork = specification(kind_).artworkBounds;
-    const double margin = std::min(safe_.width, safe_.height) * .045;
+    const double margin = 3.5;
     const auto object = cybercanvas::sceneViewport(
         cybercanvas::inset({safe_.x, safe_.y, safe_.width, safe_.height}, {margin, margin, margin, margin}),
         {artwork.width, artwork.height});
@@ -78,6 +78,10 @@ CdResult Instance::render(const CdFrame& frame) {
         canvas.saved([&] {
             canvas.translate(origin_.x - safe.x, origin_.y - safe.y);
             canvas.scale(scale_, scale_);
+            if (value.background) {
+                renderer_.bracelet(canvas, (safe.y + 3.5 - origin_.y) / scale_,
+                                   (safe.y + safe.height - 3.5 - origin_.y) / scale_, scale_);
+            }
             renderer_.draw(canvas, model_.state(), value, scale_);
         });
     });

@@ -12,6 +12,8 @@
 #include <string>
 #include <vector>
 
+#include "plugins/mechanical-instruments/Artwork.h"
+
 namespace mechanicalsign {
 inline constexpr const char* kId = "com.cyberdesktop.sign.mechanical.6x2";
 inline constexpr double kWidth = 1200, kHeight = 400;
@@ -24,6 +26,7 @@ enum class Format { Standard, Strip, Compact };
 struct Geometry {
     double width = kWidth, height = kHeight;
     bool slim = false;
+    mechanicalart::Stage casing;
     cybercanvas::Rect slot(size_t index) const;
     double mechanismY() const;
     double mechanismScale() const;
@@ -76,7 +79,8 @@ private:
     void stationary(cybercanvas::Canvas& canvas, bool background, Geometry geometry);
     void mechanism(cybercanvas::Canvas& canvas, const Model& model, Geometry geometry);
     void tile(cybercanvas::Canvas& canvas, cybercanvas::Rect bounds, const std::wstring& before,
-              const std::wstring& after, double progress, const cybercanvas::TextStyle& style);
+              const std::wstring& after, double progress, const cybercanvas::TextStyle& style,
+              const mechanicalart::Stage& casing);
     cdsdk::Images images_;
     std::filesystem::path assetsRoot_;
     std::shared_ptr<const cybercanvas::ImageData> chassis_;

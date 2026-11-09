@@ -8,6 +8,18 @@
 #include "sdk/cpp/BackgroundReference.h"
 
 namespace {
+// SDK Canvas keeps a separate 3s idle cache-retirement subscription. These
+// assertions count functional animation/data timers; destruction checks below
+// still require every subscription, including retirement, to be released.
+template <class H>
+auto functionalTimers(const H& host) {
+    auto result = host.timers;
+    std::erase_if(result, [](const auto& item) {
+        return item.second.interval == 3000;
+    });
+    return result;
+}
+
 void check(bool condition, const char* message) {
     if (!condition) {
         throw std::runtime_error(message);
@@ -130,13 +142,13 @@ void lifecycle() {
             instance.input({sizeof(CdInput), CD_INPUT_CANCEL});
             check(!host.captured, "lost capture cancels drag");
             instance.setPaused(true);
-            check(host.timers.empty(), "hidden plugin has no timer");
+            check(functionalTimers(host).empty(), "hidden plugin has no timer");
             const auto hidden = rgba;
             host.advance(60000);
             instance.render(frame);
             // Time may refresh on explicit painting, but no physical catch-up occurs.
             instance.setPaused(false);
-            check(host.timers.size() <= 1, "resume has only one update subscription");
+            check(functionalTimers(host).size() <= 1, "resume has only one update subscription");
             CdSettingValue transparent{sizeof(CdSettingValue), CD_SETTING_TOGGLE, "show_background", 0};
             check(instance.applySettings(&transparent, 1) == CD_OK, "transparent setting accepted");
             instance.render(frame);
@@ -245,11 +257,12 @@ void mechanicalWindLifecycle() {
             host.advance(33);
             instance.render(frame);
         }
-        check(host.timers.empty() && pixels == still, "reduced motion stops wind and preserves the displayed pose");
+        check(functionalTimers(host).empty() && pixels == still,
+              "reduced motion stops wind and preserves the displayed pose");
         const CdSettingValue resumed{sizeof(CdSettingValue), CD_SETTING_TOGGLE, "reduced_motion", 0};
         instance.applySettings(&resumed, 1);
         instance.setPaused(true);
-        check(host.timers.empty(), "hidden mechanical chime releases physics and image timers");
+        check(functionalTimers(host).empty(), "hidden mechanical chime releases physics and image timers");
         host.advance(600000);
         instance.setPaused(false);
         instance.render(frame);

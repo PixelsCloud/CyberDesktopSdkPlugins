@@ -19,6 +19,10 @@
 
 #include "plugins/physics-toys/Model.h"
 
+namespace cybercanvas {
+struct SceneViewport;
+}
+
 namespace toys {
 struct Appearance {
     bool dark = true, background = true, twelve = false;
@@ -37,6 +41,7 @@ public:
     void bind(const CdCreateContext& context, std::function<void()> invalidate);
     void pause(bool paused);
     bool pending() const;
+    cybercanvas::SceneViewport viewport(CdRect safe, Size world);
     void draw(cybercanvas::Canvas& canvas, const Model& model, const Appearance& appearance, double scale);
 
 private:

@@ -22,10 +22,10 @@ MechanicalLunarLayout mechanicalLunarLayout(Spec spec, double width, double heig
         result.dates = {142, 382, 936, 641};
         result.footer = {270, 1075, 680, 55};
     }
-    const auto view = cybercanvas::sceneViewport({width * .055, height * .045, width * .89, height * .91},
-                                                 {result.visible.width, result.visible.height});
-    result.stage = {view.scale,
-                    {view.origin.x - result.visible.x * view.scale, view.origin.y - result.visible.y * view.scale}};
+    result.stage = mechanicalart::fitFrame({3.5, 3.5, width - 7, height - 7}, result.visible, {},
+                                           spec.rows == 1   ? cybercanvas::Point{410, 430}
+                                           : spec.rows == 2 ? cybercanvas::Point{340, 350}
+                                                            : cybercanvas::Point{500, 800});
     return result;
 }
 
@@ -97,19 +97,28 @@ void drawMechanicalLunar(cybercanvas::Canvas& canvas, mechanicalart::Artwork& ar
     const auto date = mechanicalLunarDate(lunar, english);
     constexpr uint32_t copper = 0xe7a175ff, muted = 0xc6c6b8ff;
     layout.stage.draw(canvas, [&] {
-        canvas.clipped(layout.visible, [&] {
+        canvas.clipped(layout.stage.local(layout.visible), [&] {
             if (body) {
-                canvas.image(*body, {0, 0, layout.source.width, layout.source.height},
-                             {.fit = cybercanvas::ImageFit::Stretch, .clip = false});
+                layout.stage.frame(canvas, *body, {0, 0, layout.source.width, layout.source.height});
             } else {
                 canvas.gradientBox(layout.visible, 30, 0x7d898aff, 0x373f43ff);
             }
+            if (body && spec.rows == 2) {
+                const auto well = layout.stage.local({151, 340, 931, 390});
+                canvas.gradientBox(well, 18, 0x1c2326ff, 0x101719ff);
+                const double shift = layout.stage.expansion.height / 2;
+                canvas.clipped({151, 340 + shift, 931, 390}, [&] {
+                    canvas.image(*body, {0, shift, layout.source.width, layout.source.height},
+                                 {.fit = cybercanvas::ImageFit::Stretch, .clip = false});
+                });
+            }
             if (spec.rows == 1) {
                 lunarTwoDigits(canvas, view.selected.month, view.previous.month, view, 428, 582, 283, 110, 100, 112);
-                lunarTwoDigits(canvas, view.selected.day, view.previous.day, view, 387, 616, 449, 164, 170, 194);
-                lunarText(canvas, date, {917, 322, 590, 145}, 116);
+                lunarTwoDigits(canvas, view.selected.day, view.previous.day, view, 387, 616,
+                               layout.stage.local({0, 449, 0, 0}).y, 164, 170, 194);
+                lunarText(canvas, date, layout.stage.local({917, 322, 590, 145}), 116);
                 lunarText(canvas, special.empty() ? mechanicalWeekday(view.selected, english) : special,
-                          {950, 540, 535, 74}, 88, mechanicalart::kBrass);
+                          layout.stage.local({950, 540, 535, 74}), 88, mechanicalart::kBrass);
                 return;
             }
             for (unsigned id : {1u, 2u}) {
@@ -133,11 +142,13 @@ void drawMechanicalLunar(cybercanvas::Canvas& canvas, mechanicalart::Artwork& ar
                 };
                 lunarRollerText(canvas, monthDigits(view.selected), monthDigits(view.previous), {637, 192, 182, 112},
                                 headerSize, view);
-                lunarTwoDigits(canvas, view.selected.day, view.previous.day, view, 456, 773, 406, 220, 235, 294);
-                lunarText(canvas, mechanicalWeekday(view.selected, english), {251, 734, 720, 51}, 61);
-                lunarText(canvas, date, {254, 847, 714, 82}, 92);
-                lunarText(canvas, special.empty() ? lunar.yearName : special, {355, 1002, 515, 59}, 66,
-                          mechanicalart::kBrass);
+                lunarTwoDigits(canvas, view.selected.day, view.previous.day, view, 456, 773,
+                               406 + layout.stage.expansion.height / 2, 220, 235, 294);
+                lunarText(canvas, mechanicalWeekday(view.selected, english), layout.stage.local({251, 734, 720, 51}),
+                          61);
+                lunarText(canvas, date, layout.stage.local({254, 847, 714, 82}), 92);
+                lunarText(canvas, special.empty() ? lunar.yearName : special, layout.stage.local({355, 1002, 515, 59}),
+                          66, mechanicalart::kBrass);
                 return;
             }
             // Move the complete month assembly, including its brass edges and drums.
@@ -168,21 +179,22 @@ void drawMechanicalLunar(cybercanvas::Canvas& canvas, mechanicalart::Artwork& ar
             }
             const bool monday = settings.at("week_start").text == "monday";
             const auto grid = monthGrid(view.selected, monday);
-            const double cell = layout.dates.width / 7, row = layout.dates.height / grid.rows;
+            const auto dates = layout.stage.local(layout.dates);
+            const auto weeks = layout.stage.local(layout.weeks);
+            const double cell = dates.width / 7, row = dates.height / grid.rows;
             constexpr const wchar_t* zh[]{L"日", L"一", L"二", L"三", L"四", L"五", L"六"};
             constexpr const wchar_t* en[]{L"Su", L"Mo", L"Tu", L"We", L"Th", L"Fr", L"Sa"};
             for (unsigned column = 0; column < 7; ++column) {
                 const unsigned wd = (column + (monday ? 1 : 0)) % 7;
-                const cybercanvas::Rect box{layout.weeks.x + column * cell + 3, layout.weeks.y, cell - 6,
-                                            layout.weeks.height};
+                const cybercanvas::Rect box{weeks.x + column * cell + 3, weeks.y, cell - 6, weeks.height};
                 canvas.gradientBox(box, 5, 0x25292bff, 0x14191cff);
                 canvas.strokeBox(box, 5, 0x81858050, {.width = 1.});
                 lunarText(canvas, english ? en[wd] : zh[wd], {box.x + 6, box.y + 8, box.width - 12, box.height - 16},
                           43, wd == 0 || wd == 6 ? copper : mechanicalart::kIvory);
             }
             for (int i = 0; i < grid.rows * 7; ++i) {
-                const cybercanvas::Rect face{layout.dates.x + (i % 7) * cell + 3, layout.dates.y + (i / 7) * row + 3,
-                                             cell - 6, row - 6};
+                const cybercanvas::Rect face{dates.x + (i % 7) * cell + 3, dates.y + (i / 7) * row + 3, cell - 6,
+                                             row - 6};
                 canvas.gradientBox(face, 6, 0x202629ee, 0x101619ee);
                 canvas.strokeBox(face, 6, 0x767c7c50, {.width = 1.});
                 const auto day = grid.dates[i];
@@ -219,7 +231,7 @@ void drawMechanicalLunar(cybercanvas::Canvas& canvas, mechanicalart::Artwork& ar
                           : !value.festival.empty() || !value.term.empty() ? copper
                                                                            : muted);
             }
-            lunarText(canvas, date + (special.empty() ? L"" : L" · " + special), layout.footer, 44,
+            lunarText(canvas, date + (special.empty() ? L"" : L" · " + special), layout.stage.local(layout.footer), 44,
                       mechanicalart::kBrass);
         });
     });

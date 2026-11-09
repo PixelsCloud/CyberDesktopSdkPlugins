@@ -13,11 +13,19 @@
     262,
     361
   ],
-  "inset": 6.25,
+  "inset": 3.5,
   "regions": {},
   "originalArtwork": "supplement-11.art.png",
   "originalSha256": "e16ae4840ce7b05b3136ef89d498ab8247e54748b446278acc7fa1e33e132621",
   "board": 11,
   "slot": 2,
-  "nativePixelsUnmodified": true
+  "nativePixelsUnmodified": true,
+  "frameBands": {
+    "x": [
+      20,
+      25,
+      235,
+      240
+    ]
+  }
 }

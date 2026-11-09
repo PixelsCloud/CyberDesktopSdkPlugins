@@ -226,6 +226,10 @@ public:
 
     void gradientBox(Rect area, double radius, uint32_t top, uint32_t bottom);
 
+    // A soft panel shadow may enter the frame's 6px safe margin. Nested clips,
+    // masks and opacity layers remain authoritative; content clipping is restored.
+    void panelShadow(Rect area, double radius, uint32_t rgba);
+
     // Read-only shared native brushes; explicit targets support compatible offscreen surfaces.
     ComPtr<ID2D1LinearGradientBrush> linearGradient(Point start, Point end, std::span<const D2D1_GRADIENT_STOP> stops,
                                                     ID2D1RenderTarget* destination = nullptr);

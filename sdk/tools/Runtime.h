@@ -26,6 +26,7 @@
 #include "sdk/services/Interaction.h"
 #include "sdk/services/Keyboard.h"
 #include "sdk/services/Library.h"
+#include "sdk/services/RenderOutput.h"
 #include "sdk/services/Storage.h"
 #include "support/Package.h"
 #include "tools/SettingsProbe.h"
@@ -93,6 +94,11 @@ struct MockHost {
     static CdResult CD_CALL environment(void* context, CdEnvironmentSnapshot* output);
 
     bool paused = false, dataServicesEnabled = true;
+    // Test-only borrowed main-frame target. Set and cleared within GpuSurface's
+    // render callback; local/nested frames keep the CPU service contract.
+    bool gpuOutputEnabled = false;
+    std::optional<CdRenderSession> gpuSession;
+    std::optional<CdFrame> gpuFrame;
     MockScenario scenario = MockScenario::Normal;
     bool streaming = false, captured = false, deliveringPress = false;
     std::optional<double> cpuPercent, gpuPercent;

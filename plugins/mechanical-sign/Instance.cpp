@@ -89,10 +89,12 @@ void Instance::trigger() {
 }
 
 void Instance::arrange() {
-    const double margin = std::min(safe_.width, safe_.height) * .045;
-    scale_ = std::min((safe_.width - 2 * margin) / 2107, (safe_.height - 2 * margin) / 459);
+    const double margin = 3.5;
+    const auto g = geometry(format_, (safe_.width - 7) / (safe_.height - 7));
+    scale_ =
+        std::min((safe_.width - 2 * margin) / 2107, (safe_.height - 2 * margin) / (459 + g.casing.expansion.height));
     origin_ = {safe_.x + (safe_.width - 2107 * scale_) / 2 - 31 * scale_,
-               safe_.y + (safe_.height - 459 * scale_) / 2 - 138 * scale_};
+               safe_.y + (safe_.height - (459 + g.casing.expansion.height) * scale_) / 2 - 138 * scale_};
 }
 
 CdResult Instance::render(const CdFrame& frame) {
@@ -114,7 +116,7 @@ CdResult Instance::render(const CdFrame& frame) {
             canvas.translate(origin_.x - safe.x, origin_.y - safe.y);
             canvas.scale(scale_, scale_);
             renderer_.draw(canvas, model_, settings.at("background").integer != 0, scale_, format_,
-                           safe.width / safe.height);
+                           (safe.width - 7) / (safe.height - 7));
         });
         if (interaction_
                 .regions(

@@ -77,8 +77,8 @@ Geometry arrange(bool timer, double width, double height) {
     const cybercanvas::Rect visible =
         timer ? cybercanvas::Rect{12, 80, 1747, 758} : cybercanvas::Rect{40, 85, 1174, 1100};
     const double scale =
-        std::max(.001, std::min((height - 4) / visible.height, (width - 4) / (visible.width * (timer ? .84 : 1.))));
-    const double extension = timer ? std::max(-300. * scale, width - 4 - visible.width * scale) : 0;
+        std::max(.001, std::min((height - 7) / visible.height, (width - 7) / (visible.width * (timer ? .80 : 1.))));
+    const double extension = timer ? std::max(-380. * scale, width - 7 - visible.width * scale) : 0;
     const double x = (width - (visible.width * scale + extension)) / 2 - visible.x * scale;
     const double y = (height - visible.height * scale) / 2 - visible.y * scale;
     g.body = {x, y, sourceWidth * scale, sourceHeight * scale};

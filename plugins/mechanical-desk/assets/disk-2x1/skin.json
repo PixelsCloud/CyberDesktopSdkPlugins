@@ -13,7 +13,7 @@
     1584,
     697
   ],
-  "inset": 6.25,
+  "inset": 3.5,
   "regions": {
     "drive": [
       670,
@@ -38,5 +38,12 @@
   "originalSha256": "ec9c25ff544b63ea35ee35859e438bea01647ae2a511a18dec4a6d2379d6b3d3",
   "board": 9,
   "slot": 3,
-  "nativePixelsUnmodified": true
+  "nativePixelsUnmodified": true,
+  "frameBands": {
+    "y": [
+      170,
+      200
+    ]
+  },
+  "rigidColumn": 500
 }

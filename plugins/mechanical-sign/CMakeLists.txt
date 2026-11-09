@@ -5,7 +5,7 @@ add_library(cd_mechanical_sign_core STATIC Model.cpp Renderer.cpp Instance.cpp L
 target_include_directories(cd_mechanical_sign_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/../..")
 # ICU's Windows system API provides grapheme boundaries without bundling a second
 # Unicode engine or treating UTF-16 code units as complete characters.
-target_link_libraries(cd_mechanical_sign_core PUBLIC CyberDesktopSDK::SDK icu)
+target_link_libraries(cd_mechanical_sign_core PUBLIC CyberDesktopSDK::SDK icu PRIVATE cd_mechanical_art)
 add_library(cd_mechanical_sign MODULE Plugin.cpp)
 target_link_libraries(cd_mechanical_sign PRIVATE cd_mechanical_sign_core)
 target_compile_definitions(cd_mechanical_sign PRIVATE CD_PLUGIN_BUILD)

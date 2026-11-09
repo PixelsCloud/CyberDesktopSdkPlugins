@@ -57,11 +57,10 @@ std::wstring headerDigits(Date date) {
 
 Geometry arrange(double width, double height, unsigned weeks) {
     Geometry g;
-    g.scale = std::max(.001, std::min((width - 4) / 1544, (height - 4) / 870));
-    const double x = (width - 1544 * g.scale) / 2 - 34 * g.scale;
-    const double y = (height - 870 * g.scale) / 2 - 30 * g.scale;
+    g.stage = mechanicalart::fitFrame({3.5, 3.5, width - 7, height - 7}, {34, 30, 1544, 870}, {}, {450, 600});
+    g.scale = g.stage.scale;
     const auto map = [&](cybercanvas::Rect r) {
-        return cybercanvas::Rect{x + r.x * g.scale, y + r.y * g.scale, r.width * g.scale, r.height * g.scale};
+        return g.stage.map(r);
     };
     g.body = map({0, 0, 1600, 960});
     g.grid = map({193, 311, 1225, 453});

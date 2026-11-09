@@ -511,7 +511,14 @@ bool Renderer::render(Spec spec, const cdsdk::Settings& settings, const Snapshot
                 : settings.at("city").text.empty() ? std::wstring(english ? L"Custom location" : L"自定义位置")
                                                    : wide(settings.at("city").text);
             if (spec.mechanical) {
-                p.mechanical(spec, data, loading, width, height, city);
+                if (spec.rows == 1) {
+                    p.canvas.saved([&] {
+                        p.canvas.translate(4, 4);
+                        p.mechanical(spec, data, loading, width - 8, height - 8, city);
+                    });
+                } else {
+                    p.mechanical(spec, data, loading, width, height, city);
+                }
             } else {
                 if (cdsdk::modernAppearance(settings)) {
                     p.modern(spec, settings, data, loading, width, height, city);

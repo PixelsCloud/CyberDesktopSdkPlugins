@@ -90,6 +90,8 @@ void Instance::arrange() {
     const auto viewport = cybercanvas::sceneViewport(bounds, {width, kHeight});
     scale_ = viewport.scale;
     origin_ = viewport.origin;
+    renderer_.enclosure({(safe_.x + 3.5 - origin_.x) / scale_, (safe_.y + 3.5 - origin_.y) / scale_,
+                         (safe_.width - 7) / scale_, (safe_.height - 7) / scale_});
 }
 
 CdResult Instance::render(const CdFrame& frame) {

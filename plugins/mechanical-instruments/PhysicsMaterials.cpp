@@ -2,7 +2,7 @@
 
 namespace mechanicalart::physicsmaterials {
 Rect sceneBounds(double width, double height) {
-    const double margin = std::min(width, height) * .045;
+    const double margin = 3.5;
     return {margin, margin, std::max(1., width - margin * 2), std::max(1., height - margin * 2)};
 }
 
