@@ -44,7 +44,9 @@ public:
               double scale);
 
 private:
-    std::unique_ptr<ArtworkRenderer> artwork_;
+    // The pixel implementation shares this renderer contract without linking
+    // the mechanical artwork implementation. Keep deletion in its owner module.
+    std::unique_ptr<ArtworkRenderer, void (*)(ArtworkRenderer*)> artwork_{nullptr, nullptr};
     void stationary(cybercanvas::Canvas& canvas, const Model& model, Appearance appearance);
     cdsdk::Images images_;
     std::filesystem::path assetRoot_;

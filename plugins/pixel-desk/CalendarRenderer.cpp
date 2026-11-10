@@ -57,7 +57,7 @@ unsigned calendarButtonAt(const CalendarGeometry& geometry, cybercanvas::Point p
 
 namespace {
 void skin(Canvas& canvas, const cybercanvas::ImageData& body, Rect area) {
-    canvas.image(
+    canvas.imageAligned(
         body, area,
         {.fit = cybercanvas::ImageFit::Stretch, .clip = false, .sampling = cybercanvas::ImageSampling::Nearest});
 }
@@ -118,7 +118,7 @@ struct CalendarRenderer::Impl {
 
     void prepare(const CalendarMonth& month, const cdsdk::Settings& settings, double width, double height, double dpi) {
         const auto g = calendarGeometry(width, height, month.weeks);
-        const auto edge = uint32_t(std::clamp(std::ceil(g.body.width * dpi / 64) * 64, 64., 4096.));
+        const auto edge = uint32_t(std::clamp(std::ceil(g.body.width * dpi), 1., 4096.));
         pixeldesk::requestPixelImage(images, "body", path, 1, edge, dpi);
         images.poll();
         if (const auto next = images.get("body").image) {

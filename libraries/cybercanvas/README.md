@@ -17,6 +17,11 @@
 不增加纹理上传或额外缓存；旋转、反射或尺寸不匹配时使用普通平滑绘制。运动零件、照片和重复纹理保持原有绘制路径。
 Manifest解析使用nlohmann/json；编译依赖保持PRIVATE，仅构建时需要其头文件，安装包附带MIT许可。
 
+Pixels使用`plugins/common/tools/ExportPixelImages.py`，根据受限宿主追踪中的真实解码尺寸导出，
+通过`--traces <追踪目录> --report <报告> --requests <解码请求清单>`生成运行版本。
+原图保留，运行图使用`plugins/pixel-desk/assets/palette.json`的32色和透明色，采用最近邻、整数像素块与无抖动量化。
+每个文件声明`sampling: nearest`后，最近邻请求可选择其导出图；平滑请求沿用自身内容采样。
+
 `CyberCanvas/Mechanical.h` 提供可复用的机械仪表部件：银钢机框、铭牌、黄铜紧固件、
 带刻度的圆形表头、指针、凹入式读数窗、金属按钮、状态灯和进度滑轨。
 所有部件使用调用者的 Canvas 和实际 DPI，不依赖 Qt、插件 SDK 或大尺寸材质图片；

@@ -128,7 +128,7 @@ void part(Canvas& layer, const cybercanvas::ImageData& image, cybercanvas::Size 
     const double x = area.x + (area.width - crop.width * scale) / 2;
     const double y = area.y + (area.height - crop.height * scale) / 2;
     layer.clipped({x, y, crop.width * scale, crop.height * scale}, [&] {
-        layer.image(
+        layer.imageAligned(
             image, {x - crop.x * scale, y - crop.y * scale, source.width * scale, source.height * scale},
             {.fit = cybercanvas::ImageFit::Stretch, .clip = false, .sampling = cybercanvas::ImageSampling::Nearest});
     });
@@ -155,7 +155,7 @@ struct SpringRenderer::Impl {
         const double imageScale = std::max(beamWidth / spec->beamPart.width, 44 / spec->cardPart.width);
         pixeldesk::requestPixelImage(
             images, "body", path, 1,
-            uint32_t(std::clamp(std::ceil(spec->source.width * imageScale * density / 64) * 64, 64., 4096.)),
+            uint32_t(std::clamp(std::ceil(spec->source.width * imageScale * density), 1., 4096.)),
             canvas.devicePixelRatio());
         images.poll();
         body = images.get("body").image;

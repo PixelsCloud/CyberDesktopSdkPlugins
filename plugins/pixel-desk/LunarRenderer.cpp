@@ -241,8 +241,8 @@ struct LunarRenderer::Impl {
 
     void prepare(const cdsdk::Settings& settings, lunarplugin::View view, double width, double height, double dpi) {
         viewport = lunarViewport({0, 0, width, height}, spec);
-        const auto edge = uint32_t(std::clamp(
-            std::ceil(std::max(spec.source.width, spec.source.height) * viewport.scale * dpi / 64) * 64, 64., 4096.));
+        const auto edge = uint32_t(
+            std::clamp(std::ceil(std::max(spec.source.width, spec.source.height) * viewport.scale * dpi), 1., 4096.));
         pixeldesk::requestPixelImage(images, "body", path, 1, edge, dpi);
         images.poll();
         if (const auto next = images.get("body").image) {
@@ -273,10 +273,10 @@ struct LunarRenderer::Impl {
                     return viewport.map(r);
                 };
                 if (body) {
-                    layer.image(*body, map({0, 0, spec.source.width, spec.source.height}),
-                                {.fit = cybercanvas::ImageFit::Stretch,
-                                 .clip = false,
-                                 .sampling = cybercanvas::ImageSampling::Nearest});
+                    layer.imageAligned(*body, map({0, 0, spec.source.width, spec.source.height}),
+                                       {.fit = cybercanvas::ImageFit::Stretch,
+                                        .clip = false,
+                                        .sampling = cybercanvas::ImageSampling::Nearest});
                 } else {
                     stepped(layer, map(spec.visible), 15 * viewport.scale, kCream);
                 }

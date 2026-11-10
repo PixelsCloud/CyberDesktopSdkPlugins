@@ -1,0 +1,191 @@
+{
+  "format": "cyberdesktop-grid-images",
+  "version": 1,
+  "files": {
+    "body.png": {
+      "sourceSize": [
+        627,
+        627
+      ],
+      "sampling": "nearest",
+      "variants": [
+        {
+          "file": "grid-images/body/131x131.png",
+          "size": [
+            131,
+            131
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w72-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/body/149x149.png",
+          "size": [
+            149,
+            149
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w80-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/body/158x158.png",
+          "size": [
+            158,
+            158
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w72-dpi125"
+          ]
+        },
+        {
+          "file": "grid-images/body/167x167.png",
+          "size": [
+            167,
+            167
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w88-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/body/185x185.png",
+          "size": [
+            185,
+            185
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w80-dpi125"
+          ]
+        },
+        {
+          "file": "grid-images/body/196x196.png",
+          "size": [
+            196,
+            196
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w72-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/body/202x202.png",
+          "size": [
+            202,
+            202
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w88-dpi125"
+          ]
+        },
+        {
+          "file": "grid-images/body/223x223.png",
+          "size": [
+            223,
+            223
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w80-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/body/224x224.png",
+          "size": [
+            224,
+            224
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w72-dpi175"
+          ]
+        },
+        {
+          "file": "grid-images/body/250x250.png",
+          "size": [
+            250,
+            250
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w88-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/body/259x259.png",
+          "size": [
+            259,
+            259
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w80-dpi175"
+          ]
+        },
+        {
+          "file": "grid-images/body/262x262.png",
+          "size": [
+            262,
+            262
+          ],
+          "pixelUnit": 4,
+          "profiles": [
+            "w72-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/body/285x285.png",
+          "size": [
+            285,
+            285
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w88-dpi175"
+          ]
+        },
+        {
+          "file": "grid-images/body/297x297.png",
+          "size": [
+            297,
+            297
+          ],
+          "pixelUnit": 4,
+          "profiles": [
+            "w80-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/body/333x333.png",
+          "size": [
+            333,
+            333
+          ],
+          "pixelUnit": 4,
+          "profiles": [
+            "w88-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/body/627x627.png",
+          "size": [
+            627,
+            627
+          ],
+          "pixelUnit": 1,
+          "profiles": [
+            "native-fallback"
+          ]
+        }
+      ]
+    }
+  }
+}

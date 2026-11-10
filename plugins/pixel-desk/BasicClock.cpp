@@ -197,8 +197,7 @@ struct BasicFace::Impl {
         y = bounds.y - spec.visible.y * scale;
         pixeldesk::requestPixelImage(
             images, "body", path, 1,
-            uint32_t(std::clamp(std::ceil(std::max(spec.image.width, spec.image.height) * scale * dpi / 64) * 64, 64.,
-                                4096.)),
+            uint32_t(std::clamp(std::ceil(std::max(spec.image.width, spec.image.height) * scale * dpi), 64., 4096.)),
             dpi);
         images.poll();
         body = images.get("body").image;
@@ -216,10 +215,10 @@ struct BasicFace::Impl {
                         panelStrip(layer, *body, {0, 0, spec.image.width, spec.image.height},
                                    spec.image.width + extension, cut, cut);
                     } else {
-                        layer.image(*body, {0, 0, spec.image.width, spec.image.height},
-                                    {.fit = cybercanvas::ImageFit::Stretch,
-                                     .clip = false,
-                                     .sampling = cybercanvas::ImageSampling::Nearest});
+                        layer.imageAligned(*body, {0, 0, spec.image.width, spec.image.height},
+                                           {.fit = cybercanvas::ImageFit::Stretch,
+                                            .clip = false,
+                                            .sampling = cybercanvas::ImageSampling::Nearest});
                     }
                 }
                 if (spec.kind == BasicKind::Lcd) {

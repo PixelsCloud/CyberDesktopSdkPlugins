@@ -84,8 +84,8 @@ struct ContinuousSpectrum::Impl {
                 : spec.columns == 6 ? cybercanvas::Size{997, 185}
                                     : cybercanvas::Size{487, 131};
         view = cybercanvas::sceneViewport(fitBody(width, height, world.width, world.height), world);
-        const auto edge = uint32_t(std::clamp(
-            std::ceil(std::max(world.width + 4, world.height + 4) * view.scale * dpi / 64) * 64, 64., 4096.));
+        const auto edge =
+            uint32_t(std::clamp(std::ceil(std::max(world.width + 4, world.height + 4) * view.scale * dpi), 1., 4096.));
         pixeldesk::requestPixelImage(images, "body", path, 1, edge, dpi);
         images.poll();
         body = images.get("body").image;
@@ -105,10 +105,10 @@ struct ContinuousSpectrum::Impl {
                                layer.translate(view.origin.x, view.origin.y);
                                layer.scale(view.scale, view.scale);
                                if (body) {
-                                   layer.image(*body, artwork(),
-                                               {.fit = cybercanvas::ImageFit::Stretch,
-                                                .clip = false,
-                                                .sampling = cybercanvas::ImageSampling::Nearest});
+                                   layer.imageAligned(*body, artwork(),
+                                                      {.fit = cybercanvas::ImageFit::Stretch,
+                                                       .clip = false,
+                                                       .sampling = cybercanvas::ImageSampling::Nearest});
                                }
                                for (unsigned i = 0; i < bands(); ++i) {
                                    if (radial()) {

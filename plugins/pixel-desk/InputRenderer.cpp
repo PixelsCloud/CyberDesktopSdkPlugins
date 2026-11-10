@@ -64,7 +64,7 @@ struct InputRenderer::Impl {
         scale = bounds.width / 800;
         x = bounds.x;
         y = bounds.y;
-        const auto edge = uint32_t(std::clamp(std::ceil(806 * scale * dpi / 64) * 64, 64., 4096.));
+        const auto edge = uint32_t(std::clamp(std::ceil(806 * scale * dpi), 1., 4096.));
         pixeldesk::requestPixelImage(images, "body", path, 1, edge, dpi);
         images.poll();
         if (const auto next = images.get("body").image) {
@@ -82,10 +82,10 @@ struct InputRenderer::Impl {
                 layer.scale(scale, scale);
                 if (body) {
                     constexpr double assetScale = 800. / 531;
-                    layer.image(*body, {-2 * assetScale, -2 * assetScale, 535 * assetScale, 120 * assetScale},
-                                {.fit = cybercanvas::ImageFit::Stretch,
-                                 .clip = false,
-                                 .sampling = cybercanvas::ImageSampling::Nearest});
+                    layer.imageAligned(*body, {-2 * assetScale, -2 * assetScale, 535 * assetScale, 120 * assetScale},
+                                       {.fit = cybercanvas::ImageFit::Stretch,
+                                        .clip = false,
+                                        .sampling = cybercanvas::ImageSampling::Nearest});
                 }
                 // Retain equal five-digit panels even if the illustrative
                 // source has unequal numbers of blank windows.

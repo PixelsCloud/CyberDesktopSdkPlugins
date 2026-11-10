@@ -1,0 +1,211 @@
+{
+  "format": "cyberdesktop-grid-images",
+  "version": 1,
+  "files": {
+    "body.png": {
+      "sourceSize": [
+        804,
+        489
+      ],
+      "sampling": "nearest",
+      "variants": [
+        {
+          "file": "grid-images/body/275x167.png",
+          "size": [
+            275,
+            167
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w72-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/body/308x187.png",
+          "size": [
+            308,
+            187
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w80-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/body/334x203.png",
+          "size": [
+            334,
+            203
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w72-dpi125"
+          ]
+        },
+        {
+          "file": "grid-images/body/342x208.png",
+          "size": [
+            342,
+            208
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w88-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/body/384x234.png",
+          "size": [
+            384,
+            234
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w80-dpi125"
+          ]
+        },
+        {
+          "file": "grid-images/body/412x251.png",
+          "size": [
+            412,
+            251
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w72-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/body/418x254.png",
+          "size": [
+            418,
+            254
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w88-dpi125"
+          ]
+        },
+        {
+          "file": "grid-images/body/462x281.png",
+          "size": [
+            462,
+            281
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w80-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/body/471x286.png",
+          "size": [
+            471,
+            286
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w72-dpi175"
+          ]
+        },
+        {
+          "file": "grid-images/body/512x311.png",
+          "size": [
+            512,
+            311
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w88-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/body/538x327.png",
+          "size": [
+            538,
+            327
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w80-dpi175"
+          ]
+        },
+        {
+          "file": "grid-images/body/549x334.png",
+          "size": [
+            549,
+            334
+          ],
+          "pixelUnit": 4,
+          "profiles": [
+            "w72-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/body/588x358.png",
+          "size": [
+            588,
+            358
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w88-dpi175"
+          ]
+        },
+        {
+          "file": "grid-images/body/616x375.png",
+          "size": [
+            616,
+            375
+          ],
+          "pixelUnit": 4,
+          "profiles": [
+            "w80-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/body/683x415.png",
+          "size": [
+            683,
+            415
+          ],
+          "pixelUnit": 4,
+          "profiles": [
+            "w88-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/body/804x489.png",
+          "size": [
+            804,
+            489
+          ],
+          "pixelUnit": 1,
+          "profiles": [
+            "native-fallback"
+          ]
+        }
+      ]
+    },
+    "city.png": {
+      "sourceSize": [
+        1672,
+        941
+      ],
+      "sampling": "nearest",
+      "variants": [
+        {
+          "file": "grid-images/city/1672x941.png",
+          "size": [
+            1672,
+            941
+          ],
+          "pixelUnit": 1,
+          "profiles": [
+            "native-fallback"
+          ]
+        }
+      ]
+    }
+  }
+}

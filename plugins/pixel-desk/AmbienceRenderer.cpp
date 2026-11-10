@@ -151,18 +151,17 @@ struct AmbienceRenderer::Impl {
             foliage, std::to_string(slot),
             std::filesystem::u8path(context.plugin_directory) / "assets" / ("foliage-" + std::to_string(slot) + ".png"),
             1,
-            uint32_t(std::clamp(std::ceil(std::max(info.size.width, info.size.height) * scale * dpiScale / 32) * 32,
-                                32., 4096.)),
+            uint32_t(std::clamp(std::ceil(std::max(info.size.width, info.size.height) * scale * dpiScale), 1., 4096.)),
             pixelDpi);
         if (const auto image = foliage.get(std::to_string(slot)).image) {
             canvas.saved([&] {
                 canvas.translate(root.x, root.y);
                 canvas.rotate(rotation);
                 canvas.scale(scale, scale);
-                canvas.image(*image, {-info.root.x, -info.root.y, info.size.width, info.size.height},
-                             {.fit = cybercanvas::ImageFit::Stretch,
-                              .clip = false,
-                              .sampling = cybercanvas::ImageSampling::Nearest});
+                canvas.imageAligned(*image, {-info.root.x, -info.root.y, info.size.width, info.size.height},
+                                    {.fit = cybercanvas::ImageFit::Stretch,
+                                     .clip = false,
+                                     .sampling = cybercanvas::ImageSampling::Nearest});
             });
         }
     }

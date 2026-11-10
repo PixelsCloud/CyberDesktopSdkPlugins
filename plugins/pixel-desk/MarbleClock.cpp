@@ -126,7 +126,7 @@ void stationary(Canvas& canvas, const marbleclock::Geometry& shape, const Marble
     const auto bounds = caseBounds(spec);
     if (background && body) {
         const double scale = bounds.width / spec.visible.width;
-        canvas.image(
+        canvas.imageAligned(
             *body,
             {bounds.x - spec.visible.x * scale, bounds.y - spec.visible.y * scale, spec.source.width * scale,
              spec.source.height * scale},
@@ -179,7 +179,7 @@ struct MarbleRenderer::Impl {
 
     void prepare(Canvas& canvas, const marbleclock::Model& model, bool background, bool light, double density) {
         const auto bounds = caseBounds(spec);
-        const auto edge = uint32_t(std::clamp(std::ceil(bounds.width * density / 64) * 64, 64., 4096.));
+        const auto edge = uint32_t(std::clamp(std::ceil(bounds.width * density), 1., 4096.));
         pixeldesk::requestPixelImage(images, "body", path, 1, edge, canvas.devicePixelRatio());
         images.poll();
         body = images.get("body").image;

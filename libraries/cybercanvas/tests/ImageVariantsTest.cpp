@@ -42,8 +42,10 @@ void verifyExports(const std::filesystem::path& root, const std::filesystem::pat
             const std::filesystem::path relative{
                 std::u8string_view(reinterpret_cast<const char8_t*>(name.data()), name.size())};
             const auto& region = entry.at("region");
-            const auto result =
-                wait(store.request(root / relative, 0, entry.at("edge"), {region[0], region[1], region[2], region[3]}));
+            const auto sampling = entry.value("sampling", "smooth") == "nearest" ? cybercanvas::ImageSampling::Nearest
+                                                                                 : cybercanvas::ImageSampling::Smooth;
+            const auto result = wait(store.request(root / relative, 0, entry.at("edge"),
+                                                   {region[0], region[1], region[2], region[3]}, {}, sampling));
             const auto& size = entry.at("size");
             if (result.state != cybercanvas::ImageState::Ready || !result.image || result.image->width() != size[0] ||
                 result.image->height() != size[1]) {
@@ -164,6 +166,7 @@ int main(int argc, char** argv) try {
     check(argc == 2 || argc == 4, "fixed fixture output directory supplied");
     const auto directory = std::filesystem::absolute(argv[1]);
     writeImage(directory / "source.png", 64, 32, 0);
+    writeImage(directory / "pixel.png", 64, 32, 0);
     writeImage(directory / "missing.png", 64, 32, 0);
     writeImage(directory / "stale.png", 64, 32, 0);
     writeImage(directory / "grid-images/green.png", 32, 16, 1);
@@ -172,6 +175,8 @@ int main(int argc, char** argv) try {
     {
         std::ofstream manifest(directory / "grid-images.json");
         manifest << R"({"format":"cyberdesktop-grid-images","version":1,"files":{
+          "pixel.png":{"sourceSize":[64,32],"sampling":"nearest","variants":[
+            {"file":"grid-images/green.png","size":[32,16]}]},
           "source.png":{"sourceSize":[64,32],"variants":[
             {"file":"grid-images/green.png","size":[32,16]},
             {"file":"grid-images/blue.png","size":[16,8]},
@@ -193,6 +198,10 @@ int main(int argc, char** argv) try {
               "atlas coordinates and final integer crop dimensions survive variant selection");
         check(color(wait(store.request(source, 0, 16, {}, {}, ImageSampling::Nearest)), 2, 16, 8),
               "pixel art retains its original nearest-neighbor sampling");
+        const auto pixelSource = directory / "pixel.png";
+        check(color(wait(store.request(pixelSource, 0, 32, {}, {}, ImageSampling::Nearest)), 1, 32, 16) &&
+                  color(wait(store.request(pixelSource, 0, 32)), 2, 32, 16),
+              "nearest-only pixel exports never replace a smooth image request");
         check(color(wait(store.request(directory / "missing.png", 0, 16)), 2, 16, 8),
               "missing derivative recovers to the intact original");
         check(color(wait(store.request(directory / "stale.png", 0, 16)), 2, 16, 8),

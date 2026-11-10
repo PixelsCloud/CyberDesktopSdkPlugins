@@ -143,8 +143,7 @@ struct MonitorFace::Impl {
         scale = bounds.width / (g.width - 4);
         x = bounds.x - 2 * scale;
         y = bounds.y - 2 * scale;
-        const auto edge =
-            uint32_t(std::clamp(std::ceil(std::max(g.width, g.height) * scale * dpi / 64) * 64, 64., 4096.));
+        const auto edge = uint32_t(std::clamp(std::ceil(std::max(g.width, g.height) * scale * dpi), 1., 4096.));
         pixeldesk::requestPixelImage(images, "body", path, 1, edge, dpi);
         images.poll();
         if (const auto next = images.get("body").image) {
@@ -161,10 +160,10 @@ struct MonitorFace::Impl {
                                layer.translate(x, y);
                                layer.scale(scale, scale);
                                if (body) {
-                                   layer.image(*body, {0, 0, g.width, g.height},
-                                               {.fit = cybercanvas::ImageFit::Stretch,
-                                                .clip = false,
-                                                .sampling = cybercanvas::ImageSampling::Nearest});
+                                   layer.imageAligned(*body, {0, 0, g.width, g.height},
+                                                      {.fit = cybercanvas::ImageFit::Stretch,
+                                                       .clip = false,
+                                                       .sampling = cybercanvas::ImageSampling::Nearest});
                                }
                                for (unsigned i = 0; i < (spec.rows == 2 ? 4u : unsigned(spec.columns)); ++i) {
                                    layer.saved([&] {

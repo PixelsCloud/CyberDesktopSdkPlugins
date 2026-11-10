@@ -69,7 +69,8 @@ ImageVariants::ImageVariants() : impl_(std::make_unique<Impl>()) {}
 ImageVariants::~ImageVariants() = default;
 
 std::optional<PreparedImage> ImageVariants::resolve(const std::filesystem::path& source, uint32_t width,
-                                                    uint32_t height, ImageRegion region, uint32_t edge) {
+                                                    uint32_t height, ImageRegion region, uint32_t edge,
+                                                    ImageSampling sampling) {
     const auto& manifest = impl_->manifest(source.parent_path());
     const auto name = source.filename().u8string();
     const std::string key(reinterpret_cast<const char*>(name.data()), name.size());
@@ -77,6 +78,10 @@ std::optional<PreparedImage> ImageVariants::resolve(const std::filesystem::path&
         return {};
     }
     const auto& file = manifest["files"][key];
+    const auto expectedSampling = sampling == ImageSampling::Nearest ? "nearest" : "smooth";
+    if (file.value("sampling", "smooth") != expectedSampling) {
+        return {};
+    }
     if (file.at("sourceSize") != nlohmann::json::array({width, height})) {
         return {};  // A replaced original remains usable before derivatives are rebuilt.
     }

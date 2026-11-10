@@ -156,10 +156,10 @@ struct AirRenderer::Impl {
         const auto g = faceLayout(spec, english);
         const auto ink = dark ? kCream : kInk;
         if (body) {
-            layer.image(*body, {-spec.visible.x, -spec.visible.y, spec.source.width, spec.source.height},
-                        {.fit = cybercanvas::ImageFit::Stretch,
-                         .clip = false,
-                         .sampling = cybercanvas::ImageSampling::Nearest});
+            layer.imageAligned(*body, {-spec.visible.x, -spec.visible.y, spec.source.width, spec.source.height},
+                               {.fit = cybercanvas::ImageFit::Stretch,
+                                .clip = false,
+                                .sampling = cybercanvas::ImageSampling::Nearest});
         }
         if (!dark) {
             const Rect glass = spec.columns == 2 ? Rect{34, 35, 326, 184}
@@ -233,8 +233,8 @@ struct AirRenderer::Impl {
                  double height, double dpi) {
         const auto bounds = fitBody(width, height, spec.world.width, spec.world.height);
         const double scale = bounds.width / spec.world.width;
-        const auto edge = uint32_t(
-            std::clamp(std::ceil(std::max(spec.source.width, spec.source.height) * scale * dpi / 64) * 64, 64., 4096.));
+        const auto edge =
+            uint32_t(std::clamp(std::ceil(std::max(spec.source.width, spec.source.height) * scale * dpi), 1., 4096.));
         pixeldesk::requestPixelImage(images, "body", path, 1, edge, dpi);
         images.poll();
         body = images.get("body").image;

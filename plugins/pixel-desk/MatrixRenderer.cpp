@@ -121,8 +121,8 @@ struct MatrixRenderer::Impl {
         const auto art = artwork(spec);
         const double scale = g.artwork.height / art.visible.height;
         const double extension = g.artwork.width / scale - art.visible.width;
-        const auto edge = uint32_t(
-            std::clamp(std::ceil(std::max(art.source.width, art.source.height) * scale * dpi / 64) * 64, 64., 4096.));
+        const auto edge =
+            uint32_t(std::clamp(std::ceil(std::max(art.source.width, art.source.height) * scale * dpi), 1., 4096.));
         pixeldesk::requestPixelImage(images, "body", path, 1, edge, dpi);
         images.poll();
         body = images.get("body").image;
@@ -150,10 +150,11 @@ struct MatrixRenderer::Impl {
                                        {-art.visible.x, -art.visible.y, art.source.width, art.source.height},
                                        art.source.width + extension, art.source.width / 2, art.source.width / 2);
                         } else {
-                            layer.image(*body, {-art.visible.x, -art.visible.y, art.source.width, art.source.height},
-                                        {.fit = cybercanvas::ImageFit::Stretch,
-                                         .clip = false,
-                                         .sampling = cybercanvas::ImageSampling::Nearest});
+                            layer.imageAligned(*body,
+                                               {-art.visible.x, -art.visible.y, art.source.width, art.source.height},
+                                               {.fit = cybercanvas::ImageFit::Stretch,
+                                                .clip = false,
+                                                .sampling = cybercanvas::ImageSampling::Nearest});
                         }
                     }
                 });

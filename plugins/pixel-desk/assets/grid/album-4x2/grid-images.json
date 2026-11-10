@@ -1,0 +1,130 @@
+{
+  "format": "cyberdesktop-grid-images",
+  "version": 1,
+  "files": {
+    "body.png": {
+      "sourceSize": [
+        476,
+        284
+      ],
+      "sampling": "nearest",
+      "variants": [
+        {
+          "file": "grid-images/body/262x156.png",
+          "size": [
+            262,
+            156
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w72-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/body/296x177.png",
+          "size": [
+            296,
+            177
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w80-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/body/318x190.png",
+          "size": [
+            318,
+            190
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w72-dpi125"
+          ]
+        },
+        {
+          "file": "grid-images/body/329x196.png",
+          "size": [
+            329,
+            196
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w88-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/body/369x220.png",
+          "size": [
+            369,
+            220
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w80-dpi125"
+          ]
+        },
+        {
+          "file": "grid-images/body/393x234.png",
+          "size": [
+            393,
+            234
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w72-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/body/402x240.png",
+          "size": [
+            402,
+            240
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w88-dpi125"
+          ]
+        },
+        {
+          "file": "grid-images/body/444x265.png",
+          "size": [
+            444,
+            265
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w80-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/body/448x267.png",
+          "size": [
+            448,
+            267
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w72-dpi175"
+          ]
+        },
+        {
+          "file": "grid-images/body/476x284.png",
+          "size": [
+            476,
+            284
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w72-dpi200",
+            "w80-dpi175",
+            "w80-dpi200",
+            "w88-dpi150",
+            "w88-dpi175",
+            "w88-dpi200"
+          ]
+        }
+      ]
+    }
+  }
+}

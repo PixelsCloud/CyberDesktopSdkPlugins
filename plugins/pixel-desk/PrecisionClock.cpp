@@ -288,8 +288,8 @@ struct PrecisionRenderer::Impl {
     }
 
     void prepare(Canvas& canvas, const cdsdk::Settings& settings, double density) {
-        const auto edge = uint32_t(
-            std::clamp(std::ceil(std::max(spec.source.width, spec.source.height) * density / 64) * 64, 64., 4096.));
+        const auto edge =
+            uint32_t(std::clamp(std::ceil(std::max(spec.source.width, spec.source.height) * density), 1., 4096.));
         pixeldesk::requestPixelImage(images, "body", path, 1, edge, canvas.devicePixelRatio());
         images.poll();
         body = images.get("body").image;
@@ -307,10 +307,10 @@ struct PrecisionRenderer::Impl {
                                    layer.scale(density, density);
                                    const auto paint = [&] {
                                        if (body) {
-                                           layer.image(*body, {0, 0, spec.source.width, spec.source.height},
-                                                       {.fit = cybercanvas::ImageFit::Stretch,
-                                                        .clip = false,
-                                                        .sampling = cybercanvas::ImageSampling::Nearest});
+                                           layer.imageAligned(*body, {0, 0, spec.source.width, spec.source.height},
+                                                              {.fit = cybercanvas::ImageFit::Stretch,
+                                                               .clip = false,
+                                                               .sampling = cybercanvas::ImageSampling::Nearest});
                                        } else {
                                            pixelDisc(layer, spec.center.x, spec.center.y, spec.radius, kCream);
                                        }

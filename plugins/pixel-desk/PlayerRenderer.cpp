@@ -161,9 +161,8 @@ struct PlayerRenderer::Impl {
     void prepare(const cdsdk::Settings& settings, double width, double height, double dpi) {
         const auto view = playerView(spec, width, height);
         const auto edge = uint32_t(std::clamp(std::ceil(std::max(spec.source.width, spec.source.height) *
-                                                        spec.partHeight / spec.visible.height * view.scale * dpi / 64) *
-                                                  64,
-                                              64., 4096.));
+                                                        spec.partHeight / spec.visible.height * view.scale * dpi),
+                                              1., 4096.));
         pixeldesk::requestPixelImage(images, "body", path, 1, edge, dpi);
         images.poll();
         if (const auto next = images.get("body").image) {
@@ -186,10 +185,11 @@ struct PlayerRenderer::Impl {
                 layer.scale(view.scale, view.scale);
                 if (key->background) {
                     if (body) {
-                        layer.image(*body, {-spec.visible.x, -spec.visible.y, spec.source.width, spec.source.height},
-                                    {.fit = cybercanvas::ImageFit::Stretch,
-                                     .clip = false,
-                                     .sampling = cybercanvas::ImageSampling::Nearest});
+                        layer.imageAligned(*body,
+                                           {-spec.visible.x, -spec.visible.y, spec.source.width, spec.source.height},
+                                           {.fit = cybercanvas::ImageFit::Stretch,
+                                            .clip = false,
+                                            .sampling = cybercanvas::ImageSampling::Nearest});
                     }
                 }
                 const auto geometry = worldLayout(spec);

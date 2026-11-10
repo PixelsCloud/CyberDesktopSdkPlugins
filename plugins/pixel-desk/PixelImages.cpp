@@ -1,5 +1,11 @@
 #include "plugins/pixel-desk/PixelImages.h"
 
+#include <sdk/Images.h>
+
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+
 namespace pixeldesk {
 bool requestPixelImage(cdsdk::Images& images, const std::string& slot, const std::filesystem::path& path,
                        uint64_t revision, uint32_t actualEdge, double dpi) {

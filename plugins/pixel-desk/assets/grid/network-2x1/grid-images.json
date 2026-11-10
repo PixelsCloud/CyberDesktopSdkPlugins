@@ -1,0 +1,109 @@
+{
+  "format": "cyberdesktop-grid-images",
+  "version": 1,
+  "files": {
+    "body.png": {
+      "sourceSize": [
+        438,
+        238
+      ],
+      "sampling": "nearest",
+      "variants": [
+        {
+          "file": "grid-images/body/272x148.png",
+          "size": [
+            272,
+            148
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w72-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/body/309x168.png",
+          "size": [
+            309,
+            168
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w80-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/body/327x178.png",
+          "size": [
+            327,
+            178
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w72-dpi125"
+          ]
+        },
+        {
+          "file": "grid-images/body/346x188.png",
+          "size": [
+            346,
+            188
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w88-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/body/384x209.png",
+          "size": [
+            384,
+            209
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w80-dpi125"
+          ]
+        },
+        {
+          "file": "grid-images/body/408x222.png",
+          "size": [
+            408,
+            222
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w72-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/body/421x229.png",
+          "size": [
+            421,
+            229
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w88-dpi125"
+          ]
+        },
+        {
+          "file": "grid-images/body/438x238.png",
+          "size": [
+            438,
+            238
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w72-dpi200",
+            "w80-dpi150",
+            "w80-dpi175",
+            "w80-dpi200",
+            "w88-dpi150",
+            "w88-dpi175",
+            "w88-dpi200"
+          ]
+        }
+      ]
+    }
+  }
+}

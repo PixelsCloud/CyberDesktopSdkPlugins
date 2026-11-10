@@ -49,10 +49,10 @@ void Renderer::stationary(Canvas& canvas, bool background, Geometry g) {
             canvas.translate(31, 138);
             if (chassis_) {
                 constexpr double factor = 2107. / 521;
-                canvas.image(*chassis_, {-2 * factor, -2 * factor, 525 * factor, 118 * factor},
-                             {.fit = cybercanvas::ImageFit::Stretch,
-                              .clip = false,
-                              .sampling = cybercanvas::ImageSampling::Nearest});
+                canvas.imageAligned(*chassis_, {-2 * factor, -2 * factor, 525 * factor, 118 * factor},
+                                    {.fit = cybercanvas::ImageFit::Stretch,
+                                     .clip = false,
+                                     .sampling = cybercanvas::ImageSampling::Nearest});
             } else {
                 stepped(canvas, {0, 0, 2107, 459}, 25, kMint);
                 stepped(canvas, {35, 35, 2037, 389}, 16, kInk);
@@ -77,7 +77,7 @@ void Renderer::mechanism(Canvas& canvas, const Model& model, Geometry g) {
 }
 
 void Renderer::tile(Canvas& canvas, Rect r, const std::wstring& before, const std::wstring& after, double progress,
-                    const cybercanvas::TextStyle& style) {
+                    const cybercanvas::TextStyle& style, const mechanicalart::Stage&) {
     const double hinge = r.y + r.height / 2;
     const auto face = [&](const std::wstring& text) {
         stepped(canvas, r, 6, 0x233b4aff);
@@ -122,7 +122,7 @@ void Renderer::draw(Canvas& canvas, const Model& model, bool background, double 
     const auto g = geometry(format, aspect);
     const double dpi = canvas.devicePixelRatio();
     if (!assetsRoot_.empty()) {
-        const auto edge = uint32_t(std::clamp(std::ceil(g.width * scale * dpi / 64) * 64, 64., 4096.));
+        const auto edge = uint32_t(std::clamp(std::ceil(g.width * scale * dpi), 1., 4096.));
         pixeldesk::requestPixelImage(images_, "body", assetsRoot_ / "body.png", 1, edge, dpi);
     }
     poll();
@@ -159,7 +159,7 @@ void Renderer::draw(Canvas& canvas, const Model& model, bool background, double 
     }
     style.size *= std::min(1., (g.slot(0).width - 14) / widest);
     for (size_t i = 0; i < kSlots; ++i) {
-        tile(canvas, g.slot(i), model.before()[i], model.after()[i], model.progress(i), style);
+        tile(canvas, g.slot(i), model.before()[i], model.after()[i], model.progress(i), style, g.casing);
     }
 }
 }  // namespace mechanicalsign

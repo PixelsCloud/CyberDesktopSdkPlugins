@@ -1,0 +1,866 @@
+{
+  "format": "cyberdesktop-grid-images",
+  "version": 1,
+  "files": {
+    "body.png": {
+      "sourceSize": [
+        1197,
+        333
+      ],
+      "sampling": "nearest",
+      "variants": [
+        {
+          "file": "grid-images/body/252x70.png",
+          "size": [
+            252,
+            70
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w72-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/body/283x79.png",
+          "size": [
+            283,
+            79
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w80-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/body/306x85.png",
+          "size": [
+            306,
+            85
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w72-dpi125"
+          ]
+        },
+        {
+          "file": "grid-images/body/313x87.png",
+          "size": [
+            313,
+            87
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w88-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/body/352x98.png",
+          "size": [
+            352,
+            98
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w80-dpi125"
+          ]
+        },
+        {
+          "file": "grid-images/body/378x105.png",
+          "size": [
+            378,
+            105
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w72-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/body/383x107.png",
+          "size": [
+            383,
+            107
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w88-dpi125"
+          ]
+        },
+        {
+          "file": "grid-images/body/424x118.png",
+          "size": [
+            424,
+            118
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w80-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/body/432x120.png",
+          "size": [
+            432,
+            120
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w72-dpi175"
+          ]
+        },
+        {
+          "file": "grid-images/body/470x131.png",
+          "size": [
+            470,
+            131
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w88-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/body/493x137.png",
+          "size": [
+            493,
+            137
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w80-dpi175"
+          ]
+        },
+        {
+          "file": "grid-images/body/503x140.png",
+          "size": [
+            503,
+            140
+          ],
+          "pixelUnit": 4,
+          "profiles": [
+            "w72-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/body/539x150.png",
+          "size": [
+            539,
+            150
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w88-dpi175"
+          ]
+        },
+        {
+          "file": "grid-images/body/565x157.png",
+          "size": [
+            565,
+            157
+          ],
+          "pixelUnit": 4,
+          "profiles": [
+            "w80-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/body/626x174.png",
+          "size": [
+            626,
+            174
+          ],
+          "pixelUnit": 4,
+          "profiles": [
+            "w88-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/body/1197x333.png",
+          "size": [
+            1197,
+            333
+          ],
+          "pixelUnit": 1,
+          "profiles": [
+            "native-fallback"
+          ]
+        }
+      ]
+    },
+    "foliage-0.png": {
+      "sourceSize": [
+        244,
+        188
+      ],
+      "sampling": "nearest",
+      "variants": [
+        {
+          "file": "grid-images/foliage-0/244x188.png",
+          "size": [
+            244,
+            188
+          ],
+          "pixelUnit": 1,
+          "profiles": [
+            "native-fallback"
+          ]
+        }
+      ]
+    },
+    "foliage-1.png": {
+      "sourceSize": [
+        323,
+        272
+      ],
+      "sampling": "nearest",
+      "variants": [
+        {
+          "file": "grid-images/foliage-1/323x272.png",
+          "size": [
+            323,
+            272
+          ],
+          "pixelUnit": 1,
+          "profiles": [
+            "native-fallback"
+          ]
+        }
+      ]
+    },
+    "foliage-2.png": {
+      "sourceSize": [
+        355,
+        492
+      ],
+      "sampling": "nearest",
+      "variants": [
+        {
+          "file": "grid-images/foliage-2/62x86.png",
+          "size": [
+            62,
+            86
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w72-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-2/70x97.png",
+          "size": [
+            70,
+            97
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w80-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-2/76x105.png",
+          "size": [
+            76,
+            105
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w72-dpi125"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-2/77x107.png",
+          "size": [
+            77,
+            107
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w88-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-2/87x120.png",
+          "size": [
+            87,
+            120
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w80-dpi125"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-2/93x129.png",
+          "size": [
+            93,
+            129
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w72-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-2/95x131.png",
+          "size": [
+            95,
+            131
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w88-dpi125"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-2/105x145.png",
+          "size": [
+            105,
+            145
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w80-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-2/107x148.png",
+          "size": [
+            107,
+            148
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w72-dpi175"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-2/115x160.png",
+          "size": [
+            115,
+            160
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w88-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-2/122x169.png",
+          "size": [
+            122,
+            169
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w80-dpi175"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-2/124x172.png",
+          "size": [
+            124,
+            172
+          ],
+          "pixelUnit": 4,
+          "profiles": [
+            "w72-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-2/133x184.png",
+          "size": [
+            133,
+            184
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w88-dpi175"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-2/139x193.png",
+          "size": [
+            139,
+            193
+          ],
+          "pixelUnit": 4,
+          "profiles": [
+            "w80-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-2/154x214.png",
+          "size": [
+            154,
+            214
+          ],
+          "pixelUnit": 4,
+          "profiles": [
+            "w88-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-2/355x492.png",
+          "size": [
+            355,
+            492
+          ],
+          "pixelUnit": 1,
+          "profiles": [
+            "native-fallback"
+          ]
+        }
+      ]
+    },
+    "foliage-3.png": {
+      "sourceSize": [
+        197,
+        170
+      ],
+      "sampling": "nearest",
+      "variants": [
+        {
+          "file": "grid-images/foliage-3/197x170.png",
+          "size": [
+            197,
+            170
+          ],
+          "pixelUnit": 1,
+          "profiles": [
+            "native-fallback"
+          ]
+        }
+      ]
+    },
+    "foliage-4.png": {
+      "sourceSize": [
+        296,
+        226
+      ],
+      "sampling": "nearest",
+      "variants": [
+        {
+          "file": "grid-images/foliage-4/296x226.png",
+          "size": [
+            296,
+            226
+          ],
+          "pixelUnit": 1,
+          "profiles": [
+            "native-fallback"
+          ]
+        }
+      ]
+    },
+    "foliage-5.png": {
+      "sourceSize": [
+        355,
+        263
+      ],
+      "sampling": "nearest",
+      "variants": [
+        {
+          "file": "grid-images/foliage-5/49x36.png",
+          "size": [
+            49,
+            36
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w72-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-5/55x41.png",
+          "size": [
+            55,
+            41
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w80-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-5/59x44.png",
+          "size": [
+            59,
+            44
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w72-dpi125"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-5/60x44.png",
+          "size": [
+            60,
+            44
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w88-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-5/68x50.png",
+          "size": [
+            68,
+            50
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w80-dpi125"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-5/73x54.png",
+          "size": [
+            73,
+            54
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w72-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-5/74x55.png",
+          "size": [
+            74,
+            55
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w88-dpi125"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-5/82x61.png",
+          "size": [
+            82,
+            61
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w80-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-5/83x61.png",
+          "size": [
+            83,
+            61
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w72-dpi175"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-5/90x67.png",
+          "size": [
+            90,
+            67
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w88-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-5/95x70.png",
+          "size": [
+            95,
+            70
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w80-dpi175"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-5/97x72.png",
+          "size": [
+            97,
+            72
+          ],
+          "pixelUnit": 4,
+          "profiles": [
+            "w72-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-5/104x77.png",
+          "size": [
+            104,
+            77
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w88-dpi175"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-5/109x81.png",
+          "size": [
+            109,
+            81
+          ],
+          "pixelUnit": 4,
+          "profiles": [
+            "w80-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-5/120x89.png",
+          "size": [
+            120,
+            89
+          ],
+          "pixelUnit": 4,
+          "profiles": [
+            "w88-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-5/355x263.png",
+          "size": [
+            355,
+            263
+          ],
+          "pixelUnit": 1,
+          "profiles": [
+            "native-fallback"
+          ]
+        }
+      ]
+    },
+    "foliage-6.png": {
+      "sourceSize": [
+        214,
+        210
+      ],
+      "sampling": "nearest",
+      "variants": [
+        {
+          "file": "grid-images/foliage-6/214x210.png",
+          "size": [
+            214,
+            210
+          ],
+          "pixelUnit": 1,
+          "profiles": [
+            "native-fallback"
+          ]
+        }
+      ]
+    },
+    "foliage-7.png": {
+      "sourceSize": [
+        240,
+        250
+      ],
+      "sampling": "nearest",
+      "variants": [
+        {
+          "file": "grid-images/foliage-7/240x250.png",
+          "size": [
+            240,
+            250
+          ],
+          "pixelUnit": 1,
+          "profiles": [
+            "native-fallback"
+          ]
+        }
+      ]
+    },
+    "foliage-8.png": {
+      "sourceSize": [
+        364,
+        338
+      ],
+      "sampling": "nearest",
+      "variants": [
+        {
+          "file": "grid-images/foliage-8/58x54.png",
+          "size": [
+            58,
+            54
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w72-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-8/64x59.png",
+          "size": [
+            64,
+            59
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w80-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-8/70x65.png",
+          "size": [
+            70,
+            65
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w72-dpi125"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-8/71x66.png",
+          "size": [
+            71,
+            66
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w88-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-8/80x74.png",
+          "size": [
+            80,
+            74
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w80-dpi125"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-8/86x80.png",
+          "size": [
+            86,
+            80
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w72-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-8/87x81.png",
+          "size": [
+            87,
+            81
+          ],
+          "pixelUnit": 2,
+          "profiles": [
+            "w88-dpi125"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-8/96x89.png",
+          "size": [
+            96,
+            89
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w80-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-8/98x91.png",
+          "size": [
+            98,
+            91
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w72-dpi175"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-8/107x99.png",
+          "size": [
+            107,
+            99
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w88-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-8/112x104.png",
+          "size": [
+            112,
+            104
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w80-dpi175"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-8/115x107.png",
+          "size": [
+            115,
+            107
+          ],
+          "pixelUnit": 4,
+          "profiles": [
+            "w72-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-8/123x114.png",
+          "size": [
+            123,
+            114
+          ],
+          "pixelUnit": 3,
+          "profiles": [
+            "w88-dpi175"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-8/128x119.png",
+          "size": [
+            128,
+            119
+          ],
+          "pixelUnit": 4,
+          "profiles": [
+            "w80-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-8/142x132.png",
+          "size": [
+            142,
+            132
+          ],
+          "pixelUnit": 4,
+          "profiles": [
+            "w88-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/foliage-8/364x338.png",
+          "size": [
+            364,
+            338
+          ],
+          "pixelUnit": 1,
+          "profiles": [
+            "native-fallback"
+          ]
+        }
+      ]
+    }
+  }
+}

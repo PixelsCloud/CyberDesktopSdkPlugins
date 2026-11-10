@@ -34,13 +34,13 @@ void caseSkin(Canvas& canvas, const cybercanvas::ImageData& body, const WeatherS
             const double sx = (toX[x + 1] - toX[x]) / (fromX[x + 1] - fromX[x]),
                          sy = (toY[y + 1] - toY[y]) / (fromY[y + 1] - fromY[y]);
             canvas.clipped({toX[x], toY[y], toX[x + 1] - toX[x], toY[y + 1] - toY[y]}, [&] {
-                canvas.image(body,
-                             {toX[x] - (spec.visible.x * partScale + fromX[x]) * sx,
-                              toY[y] - (spec.visible.y * partScale + fromY[y]) * sy, spec.source.width * partScale * sx,
-                              spec.source.height * partScale * sy},
-                             {.fit = cybercanvas::ImageFit::Stretch,
-                              .clip = false,
-                              .sampling = cybercanvas::ImageSampling::Nearest});
+                canvas.imageAligned(body,
+                                    {toX[x] - (spec.visible.x * partScale + fromX[x]) * sx,
+                                     toY[y] - (spec.visible.y * partScale + fromY[y]) * sy,
+                                     spec.source.width * partScale * sx, spec.source.height * partScale * sy},
+                                    {.fit = cybercanvas::ImageFit::Stretch,
+                                     .clip = false,
+                                     .sampling = cybercanvas::ImageSampling::Nearest});
             });
         }
     }
@@ -135,10 +135,10 @@ struct WeatherRenderer::Impl {
         layer.clipped(area, [&] {
             layer.box(area.x, area.y, area.width, area.height, 0, sky);
             if (scene) {
-                layer.image(*scene, area,
-                            {.fit = cybercanvas::ImageFit::Cover,
-                             .clip = false,
-                             .sampling = cybercanvas::ImageSampling::Nearest});
+                layer.imageAligned(*scene, area,
+                                   {.fit = cybercanvas::ImageFit::Cover,
+                                    .clip = false,
+                                    .sampling = cybercanvas::ImageSampling::Nearest});
             }
             if (!value.day || wet || snow) {
                 layer.box(area.x, area.y, area.width, area.height, 0, !value.day ? 0x06152ca0 : 0x203b5360);
@@ -282,10 +282,10 @@ struct WeatherRenderer::Impl {
         }
         const bool english = key->language == "en", imperial = key->units == "imperial";
         if (body) {
-            layer.image(*body, {-spec.visible.x, -spec.visible.y, spec.source.width, spec.source.height},
-                        {.fit = cybercanvas::ImageFit::Stretch,
-                         .clip = false,
-                         .sampling = cybercanvas::ImageSampling::Nearest});
+            layer.imageAligned(*body, {-spec.visible.x, -spec.visible.y, spec.source.width, spec.source.height},
+                               {.fit = cybercanvas::ImageFit::Stretch,
+                                .clip = false,
+                                .sampling = cybercanvas::ImageSampling::Nearest});
         }
         const bool light = key->palette == "light";
         const uint32_t ink = light ? kInk : kCream;
@@ -345,10 +345,10 @@ struct WeatherRenderer::Impl {
                 panelStrip(layer, *body, {-spec.visible.x, -spec.visible.y, spec.source.width, spec.source.height},
                            spec.source.height + 74, 90, 90, true);
             } else {
-                layer.image(*body, {-spec.visible.x, -spec.visible.y, spec.source.width, spec.source.height},
-                            {.fit = cybercanvas::ImageFit::Stretch,
-                             .clip = false,
-                             .sampling = cybercanvas::ImageSampling::Nearest});
+                layer.imageAligned(*body, {-spec.visible.x, -spec.visible.y, spec.source.width, spec.source.height},
+                                   {.fit = cybercanvas::ImageFit::Stretch,
+                                    .clip = false,
+                                    .sampling = cybercanvas::ImageSampling::Nearest});
             }
         }
         if (!compact) {
@@ -419,12 +419,11 @@ struct WeatherRenderer::Impl {
         const double scale = bounds.width / spec.world.width;
         const auto edge =
             uint32_t(std::clamp(std::ceil(std::max(spec.source.width, spec.source.height) *
-                                          (spec.normalized ? 1 : 188 / spec.visible.height) * scale * dpi / 64) *
-                                    64,
-                                64., 4096.));
+                                          (spec.normalized ? 1 : 188 / spec.visible.height) * scale * dpi),
+                                1., 4096.));
         pixeldesk::requestPixelImage(images, "body", path, 1, edge, dpi);
         if (spec.rows > 1 && !spec.normalized) {
-            const auto pixels = uint32_t(std::clamp(std::ceil(400 * scale * dpi / 64) * 64, 64., 4096.));
+            const auto pixels = uint32_t(std::clamp(std::ceil(400 * scale * dpi), 1., 4096.));
             pixeldesk::requestPixelImage(images, "city", path.parent_path() / "city.png", 1, pixels, dpi);
         }
         images.poll();

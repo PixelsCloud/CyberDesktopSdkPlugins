@@ -62,6 +62,8 @@ Renderer::Renderer(const std::filesystem::path& assets, bool) : assetRoot_(asset
     }
 }
 
+Renderer::~Renderer() = default;
+
 bool Renderer::pollAssets() {
     return images_.poll();
 }
@@ -88,12 +90,12 @@ void Renderer::stationary(Canvas& layer, const Model& model, Appearance appearan
     if (appearance.background) {
         if (const auto image = images_.get("body").image) {
             const double unit = bounds.width / spec.visible.width;
-            layer.image(*image,
-                        {bounds.x - spec.visible.x * unit, bounds.y - spec.visible.y * unit, spec.source.width * unit,
-                         spec.source.height * unit},
-                        {.fit = cybercanvas::ImageFit::Stretch,
-                         .clip = false,
-                         .sampling = cybercanvas::ImageSampling::Nearest});
+            layer.imageAligned(*image,
+                               {bounds.x - spec.visible.x * unit, bounds.y - spec.visible.y * unit,
+                                spec.source.width * unit, spec.source.height * unit},
+                               {.fit = cybercanvas::ImageFit::Stretch,
+                                .clip = false,
+                                .sampling = cybercanvas::ImageSampling::Nearest});
         } else {
             stepped(layer, bounds, 16, kMint);
             stepped(layer, {30, 65, width - 60, 275}, 12, kInk);
@@ -129,12 +131,12 @@ void Renderer::draw(Canvas& layer, const Model& model, const Signal& signal, App
     const double dpi = layer.devicePixelRatio();
     const auto bounds = beatCase(model.compact());
     const auto& spec = kBeatCatalog[model.compact() ? 0 : 1];
-    const auto edge = uint32_t(std::clamp(std::ceil(spec.source.width * scale * dpi / 64) * 64, 64., 4096.));
+    const auto edge = uint32_t(std::clamp(std::ceil(spec.source.width * scale * dpi), 1., 4096.));
     if (!assetRoot_.empty()) {
         pixeldesk::requestPixelImage(images_, "body", assetRoot_ / "body.png", 1, edge, dpi);
         pixeldesk::requestPixelImage(
             images_, "parts", assetRoot_ / "parts.png", 1,
-            uint32_t(std::clamp(std::ceil(kBeatPartsSize.width * .25 * scale * dpi / 64) * 64, 64., 4096.)), dpi);
+            uint32_t(std::clamp(std::ceil(kBeatPartsSize.width * .25 * scale * dpi), 1., 4096.)), dpi);
     }
     pollAssets();
     const auto parts = images_.get("parts").image;

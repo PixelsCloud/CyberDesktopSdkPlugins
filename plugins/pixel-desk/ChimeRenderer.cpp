@@ -52,7 +52,7 @@ struct MechanicalRenderer::Impl {
     void prepare(Canvas& canvas, const Model& model, const Appearance& appearance, double scale) {
         const double density = scale * canvas.devicePixelRatio(), worldHeight = model.size().height;
         for (unsigned i = 0; i < kImageNames.size(); ++i) {
-            const auto edge = uint32_t(std::clamp(std::ceil((i == 0 ? 312 : 140) * density / 32) * 32, 64., 4096.));
+            const auto edge = uint32_t(std::clamp(std::ceil((i == 0 ? 312 : 140) * density), 1., 4096.));
             pixeldesk::requestPixelImage(images, kImageNames[i], directory / (std::string(kImageNames[i]) + ".png"), 1,
                                          edge, canvas.devicePixelRatio());
         }
@@ -69,12 +69,12 @@ struct MechanicalRenderer::Impl {
                                layer.scale(density, density);
                                layer.translate(46, 32);
                                if (artwork[0]) {
-                                   layer.image(*artwork[0],
-                                               worldHeight > 500 ? cybercanvas::Rect{0, 0, 313, 144}
-                                                                 : cybercanvas::Rect{-26, 11, 312, 90},
-                                               {.fit = cybercanvas::ImageFit::Contain,
-                                                .clip = false,
-                                                .sampling = cybercanvas::ImageSampling::Nearest});
+                                   layer.imageAligned(*artwork[0],
+                                                      worldHeight > 500 ? cybercanvas::Rect{0, 0, 313, 144}
+                                                                        : cybercanvas::Rect{-26, 11, 312, 90},
+                                                      {.fit = cybercanvas::ImageFit::Contain,
+                                                       .clip = false,
+                                                       .sampling = cybercanvas::ImageSampling::Nearest});
                                }
                                if (worldHeight > 500) {
                                    // This clean bird rail has two baked eyelets; register the left
@@ -100,10 +100,10 @@ struct MechanicalRenderer::Impl {
                 [&](Canvas& layer) {
                     layer.scale(density, density);
                     if (artwork[i + 1]) {
-                        layer.image(*artwork[i + 1], {0, 0, width, height},
-                                    {.fit = cybercanvas::ImageFit::Contain,
-                                     .clip = false,
-                                     .sampling = cybercanvas::ImageSampling::Nearest});
+                        layer.imageAligned(*artwork[i + 1], {0, 0, width, height},
+                                           {.fit = cybercanvas::ImageFit::Contain,
+                                            .clip = false,
+                                            .sampling = cybercanvas::ImageSampling::Nearest});
                         if (worldHeight < 500 && i % 2 && appearance.palette == "ocean") {
                             stepped(layer, {width / 2 - 7.2, height / 2 - 17.8, 14.4, 36}, 1.3, 0x6aa6c2ff);
                             layer.box(width / 2 - 6, height / 2 - 16.5, 1.4, 32, 0, 0xb8deecff);

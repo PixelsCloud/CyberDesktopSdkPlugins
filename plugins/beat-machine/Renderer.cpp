@@ -95,7 +95,10 @@ void Renderer::bind(const CdCreateContext& context) {
 
 Renderer::Renderer(const std::filesystem::path& assets, bool compact) : assetRoot_(assets) {
     if (!assets.empty() && std::filesystem::exists(assets / "skin.json")) {
-        artwork_ = std::make_unique<ArtworkRenderer>(assets);
+        auto artwork = std::make_unique<ArtworkRenderer>(assets);
+        artwork_ = {artwork.release(), [](ArtworkRenderer* value) {
+                        delete value;
+                    }};
         return;
     }
     images_.onChange([this] {

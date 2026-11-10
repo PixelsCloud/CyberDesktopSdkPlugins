@@ -67,8 +67,8 @@ struct DiskFace::Impl {
         scale = bounds.width / worldWidth;
         x = bounds.x - 2 * scale;
         y = bounds.y - 2 * scale;
-        const auto edge = uint32_t(
-            std::clamp(std::ceil(std::max(worldWidth + 4, worldHeight + 4) * scale * dpi / 64) * 64, 64., 2048.));
+        const auto edge =
+            uint32_t(std::clamp(std::ceil(std::max(worldWidth + 4, worldHeight + 4) * scale * dpi), 1., 2048.));
         pixeldesk::requestPixelImage(images, "body", path, 1, edge, dpi);
         images.poll();
         if (const auto next = images.get("body").image) {
@@ -85,10 +85,10 @@ struct DiskFace::Impl {
                                layer.translate(x, y);
                                layer.scale(scale, scale);
                                if (body) {
-                                   layer.image(*body, {0, 0, compact ? 434. : 369., compact ? 232. : 414.},
-                                               {.fit = cybercanvas::ImageFit::Stretch,
-                                                .clip = false,
-                                                .sampling = cybercanvas::ImageSampling::Nearest});
+                                   layer.imageAligned(*body, {0, 0, compact ? 434. : 369., compact ? 232. : 414.},
+                                                      {.fit = cybercanvas::ImageFit::Stretch,
+                                                       .clip = false,
+                                                       .sampling = cybercanvas::ImageSampling::Nearest});
                                }
                                for (double dash = compact ? 302 : 65; dash < 302; dash += 8) {
                                    layer.box(dash, 267, 4, 2, 0, 0xa2b0b8ff);

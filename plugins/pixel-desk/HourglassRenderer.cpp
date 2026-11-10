@@ -58,8 +58,8 @@ struct Renderer::Impl {
         const uint32_t sand = uint32_t(settings.at("sand_color").integer),
                        text = timer ? uint32_t(settings.at("text_color").integer) : 0;
         running = settings.at("running").integer != 0;
-        const auto edge = uint32_t(
-            std::clamp(std::ceil(std::max(geometry.body.width, geometry.body.height) * dpi / 64) * 64, 64., 4096.));
+        const auto edge =
+            uint32_t(std::clamp(std::ceil(std::max(geometry.body.width, geometry.body.height) * dpi), 1., 4096.));
         pixeldesk::requestPixelImage(images, "active", directory / "body.png", 1, edge, dpi);
         pixeldesk::requestPixelImage(images, "paused", directory / "paused.png", 1, edge, dpi);
         images.poll();
@@ -74,10 +74,10 @@ struct Renderer::Impl {
         canvas.renderLayer(background, {uint32_t(std::ceil(width * dpi)), uint32_t(std::ceil(height * dpi)), dpi},
                            [&](Canvas& layer) {
                                if (body) {
-                                   layer.image(*body, g.body,
-                                               {.fit = cybercanvas::ImageFit::Contain,
-                                                .clip = false,
-                                                .sampling = cybercanvas::ImageSampling::Nearest});
+                                   layer.imageAligned(*body, g.body,
+                                                      {.fit = cybercanvas::ImageFit::Contain,
+                                                       .clip = false,
+                                                       .sampling = cybercanvas::ImageSampling::Nearest});
                                }
                            });
         plate = background.snapshot();

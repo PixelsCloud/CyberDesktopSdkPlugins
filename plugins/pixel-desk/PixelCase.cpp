@@ -12,7 +12,7 @@ void pixelCase(cybercanvas::Canvas& canvas, const cybercanvas::ImageData& body, 
             const double sx = (toX[x + 1] - toX[x]) / (fromX[x + 1] - fromX[x]),
                          sy = (toY[y + 1] - toY[y]) / (fromY[y + 1] - fromY[y]);
             canvas.clipped({toX[x], toY[y], toX[x + 1] - toX[x], toY[y + 1] - toY[y]}, [&] {
-                canvas.image(
+                canvas.imageAligned(
                     body,
                     {toX[x] - (visible.x * scale + fromX[x]) * sx, toY[y] - (visible.y * scale + fromY[y]) * sy,
                      source.width * scale * sx, source.height * scale * sy},

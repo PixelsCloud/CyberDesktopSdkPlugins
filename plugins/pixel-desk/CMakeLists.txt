@@ -291,6 +291,18 @@ foreach(index RANGE 0 ${last})
     ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/objects/${folder}")
   set(input "${CMAKE_CURRENT_BINARY_DIR}/package-input/${id}")
   set(extra)
+  set(grid_root "${CMAKE_CURRENT_SOURCE_DIR}/assets/grid/${folder}")
+  file(GLOB_RECURSE grid_files CONFIGURE_DEPENDS RELATIVE "${grid_root}"
+    "${grid_root}/*.png" "${grid_root}/grid-images.json")
+  foreach(grid_file IN LISTS grid_files)
+    get_filename_component(grid_directory "${grid_file}" DIRECTORY)
+    list(APPEND art_dependencies "${grid_root}/${grid_file}")
+    list(APPEND extra COMMAND ${CMAKE_COMMAND} -E make_directory "${input}/assets/${grid_directory}"
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different "${grid_root}/${grid_file}" "${input}/assets/${grid_file}")
+  endforeach()
+  list(APPEND art_dependencies "${CMAKE_CURRENT_SOURCE_DIR}/assets/palette.json")
+  list(APPEND extra COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets/palette.json" "${input}/assets/pixel-palette.json")
   if(family STREQUAL "spring" OR family STREQUAL "chime")
     list(APPEND extra COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CD_PLUGIN_BOX2D_LICENSE}" "${input}/licenses/Box2D-MIT.txt")
     list(APPEND extra COMMAND ${CMAKE_COMMAND} -E copy_if_different

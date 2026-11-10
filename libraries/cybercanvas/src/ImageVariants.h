@@ -20,7 +20,7 @@ public:
     ImageVariants();
     ~ImageVariants();
     std::optional<PreparedImage> resolve(const std::filesystem::path& source, uint32_t width, uint32_t height,
-                                         ImageRegion region, uint32_t edge);
+                                         ImageRegion region, uint32_t edge, ImageSampling sampling);
 
 private:
     struct Impl;

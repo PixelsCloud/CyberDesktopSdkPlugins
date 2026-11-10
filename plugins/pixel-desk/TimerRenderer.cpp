@@ -71,7 +71,7 @@ struct TimerFace::Impl {
 
     void prepare(double width, double height, double dpi) {
         const auto g = timerGeometry(width, height, compact);
-        const auto edge = uint32_t(std::clamp(std::ceil(g.artwork.width * dpi / 64) * 64, 64., 4096.));
+        const auto edge = uint32_t(std::clamp(std::ceil(g.artwork.width * dpi), 1., 4096.));
         pixeldesk::requestPixelImage(images, "body", path, 1, edge, dpi);
         images.poll();
         body = images.get("body").image;
@@ -83,10 +83,10 @@ struct TimerFace::Impl {
         canvas.renderLayer(
             surface, {uint32_t(std::ceil(width * dpi)), uint32_t(std::ceil(height * dpi)), dpi}, [&](Canvas& layer) {
                 if (body) {
-                    layer.image(*body, g.artwork,
-                                {.fit = cybercanvas::ImageFit::Stretch,
-                                 .clip = false,
-                                 .sampling = cybercanvas::ImageSampling::Nearest});
+                    layer.imageAligned(*body, g.artwork,
+                                       {.fit = cybercanvas::ImageFit::Stretch,
+                                        .clip = false,
+                                        .sampling = cybercanvas::ImageSampling::Nearest});
                 }
                 if (!compact) {
                     layer.saved([&] {

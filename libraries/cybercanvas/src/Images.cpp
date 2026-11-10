@@ -380,8 +380,9 @@ struct ImageStore::Impl {
         const auto outputWidth = std::max(1u, UINT(std::lround(originalWidth * scale)));
         const auto outputHeight = std::max(1u, UINT(std::lround(originalHeight * scale)));
         std::filesystem::path preparedSource;
-        if (!record.oriented && record.palette.empty() && record.sampling == ImageSampling::Smooth) {
-            if (const auto prepared = variants.resolve(record.path, width, height, region, record.edge)) {
+        if (!record.oriented && record.palette.empty()) {
+            if (const auto prepared =
+                    variants.resolve(record.path, width, height, region, record.edge, record.sampling)) {
                 if (std::filesystem::file_size(prepared->path) > limits.fileBytes) {
                     throw std::runtime_error("Prepared image exceeds the size limit");
                 }

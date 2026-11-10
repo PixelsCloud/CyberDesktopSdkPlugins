@@ -26,7 +26,7 @@ void panelStrip(cybercanvas::Canvas& canvas, const cybercanvas::ImageData& image
         } scope{canvas.target.Get()};
         auto target = source;
         (vertical ? target.y : target.x) += to - from;
-        canvas.image(
+        canvas.imageAligned(
             image, target,
             {.fit = cybercanvas::ImageFit::Stretch, .clip = false, .sampling = cybercanvas::ImageSampling::Nearest});
     };

@@ -49,7 +49,7 @@ struct Renderer::Impl {
     void prepare(const cdsdk::Settings& settings, double width, double height, double dpi) {
         const bool seconds = settings.at("seconds").integer != 0;
         const auto nextGeometry = arrange(spec, width, height, dpi, seconds);
-        const auto edge = uint32_t(std::clamp(std::ceil(nextGeometry.artwork.width * dpi / 64) * 64, 64., 4096.));
+        const auto edge = uint32_t(std::clamp(std::ceil(nextGeometry.artwork.width * dpi), 1., 4096.));
         pixeldesk::requestPixelImage(images, "body", path, 1, edge, dpi);
         images.poll();
         body = images.get("body").image;
@@ -67,10 +67,10 @@ struct Renderer::Impl {
                 // the SDK's shared background image workers.
                 layer.box(g.aperture.x, g.aperture.y, g.aperture.width, g.aperture.height, 0, 0x14242eff);
                 if (body) {
-                    layer.image(*body, g.artwork,
-                                {.fit = cybercanvas::ImageFit::Stretch,
-                                 .clip = false,
-                                 .sampling = cybercanvas::ImageSampling::Nearest});
+                    layer.imageAligned(*body, g.artwork,
+                                       {.fit = cybercanvas::ImageFit::Stretch,
+                                        .clip = false,
+                                        .sampling = cybercanvas::ImageSampling::Nearest});
                 }
                 const double inset = (g.pitch - g.diameter) / 2;
                 for (unsigned row = 0; row < g.rows; ++row) {

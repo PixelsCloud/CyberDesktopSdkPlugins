@@ -160,7 +160,7 @@ struct NetworkFace::Impl {
         x = geometry.artwork.x;
         y = geometry.artwork.y;
         worldWidth = geometry.worldWidth;
-        const auto edge = uint32_t(std::clamp(std::ceil(1000 * scale * dpi / 64) * 64, 64., 4096.));
+        const auto edge = uint32_t(std::clamp(std::ceil(1000 * scale * dpi), 1., 4096.));
         pixeldesk::requestPixelImage(images, "body", path, 1, edge, dpi);
         images.poll();
         if (const auto next = images.get("body").image) {
@@ -180,10 +180,10 @@ struct NetworkFace::Impl {
                                    if (!compact) {
                                        panelStrip(layer, *body, {-2, -2, 956, 207}, 714, 194, 762);
                                    } else {
-                                       layer.image(*body, {-2, -2, 438, 238},
-                                                   {.fit = cybercanvas::ImageFit::Stretch,
-                                                    .clip = false,
-                                                    .sampling = cybercanvas::ImageSampling::Nearest});
+                                       layer.imageAligned(*body, {-2, -2, 438, 238},
+                                                          {.fit = cybercanvas::ImageFit::Stretch,
+                                                           .clip = false,
+                                                           .sampling = cybercanvas::ImageSampling::Nearest});
                                    }
                                }
                                if (!compact) {

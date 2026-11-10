@@ -1,13 +1,16 @@
 #pragma once
 
-#include <sdk/Images.h>
+#include <cstdint>
+#include <filesystem>
+#include <string>
 
-#include <algorithm>
-#include <cmath>
+namespace cdsdk {
+class Images;
+}
 
 namespace pixeldesk {
-// Preserve the artwork's original colors and alpha. Decode to the requested
-// physical size without palette replacement or an artificial coarse grid.
+// Official bundles provide palette-normalized pixel variants. Decode on the
+// image worker at the requested physical size and preserve nearest sampling.
 bool requestPixelImage(cdsdk::Images& images, const std::string& slot, const std::filesystem::path& path,
                        uint64_t revision, uint32_t actualEdge, double dpi = 1);
 }  // namespace pixeldesk
