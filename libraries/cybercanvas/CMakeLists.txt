@@ -165,7 +165,8 @@ if(CYBERCANVAS_BUILD_PHYSICS)
   set_target_properties(cybercanvas_physics_scene_tests PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
     MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
-add_library(cybercanvas_resources STATIC src/Images.cpp)
+find_package(nlohmann_json CONFIG REQUIRED)
+add_library(cybercanvas_resources STATIC src/Images.cpp src/ImageVariants.cpp)
 add_library(cybercanvas_animated_images STATIC src/AnimatedImages.cpp src/RasterAnimation.cpp)
 add_library(CyberCanvas::AnimatedImages ALIAS cybercanvas_animated_images)
 if(CYBERCANVAS_BUILD_VECTOR)
@@ -226,7 +227,18 @@ endif()
 add_library(CyberCanvas::Resources ALIAS cybercanvas_resources)
 set_target_properties(cybercanvas_resources PROPERTIES EXPORT_NAME Resources AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
   MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-target_link_libraries(cybercanvas_resources PUBLIC CyberCanvas::CyberCanvas)
+target_link_libraries(cybercanvas_resources PUBLIC CyberCanvas::CyberCanvas
+  PRIVATE $<BUILD_INTERFACE:nlohmann_json::nlohmann_json>)
+install(FILES "third_party/nlohmann-json/LICENSE"
+  DESTINATION ${CMAKE_INSTALL_DATADIR}/cybercanvas/third_party/nlohmann-json)
+
+add_executable(cybercanvas_image_variant_tests EXCLUDE_FROM_ALL tests/ImageVariantsTest.cpp)
+target_link_libraries(cybercanvas_image_variant_tests PRIVATE CyberCanvas::Resources nlohmann_json::nlohmann_json)
+set_target_properties(cybercanvas_image_variant_tests PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
+  MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+if(PROJECT_IS_TOP_LEVEL)
+  add_test(NAME cybercanvas_image_variants COMMAND cybercanvas_image_variant_tests "${CMAKE_BINARY_DIR}/Testing/image-variants")
+endif()
 target_compile_options(cybercanvas_resources PRIVATE /W4)
 if(CYBERCANVAS_BUILD_EFFECTS)
   add_library(cybercanvas_effects STATIC src/Effects.cpp src/EffectsDrawing.cpp)
@@ -302,6 +314,14 @@ target_link_libraries(cybercanvas_scene_tests PRIVATE CyberCanvas::Layout)
 target_link_libraries(cybercanvas_list_tests PRIVATE CyberCanvas::Layout)
 target_link_libraries(cybercanvas_list_demo PRIVATE CyberCanvas::Layout)
 target_link_libraries(cybercanvas_scene_demo PRIVATE CyberCanvas::Layout)
+
+add_executable(cybercanvas_gpu_interop_tests EXCLUDE_FROM_ALL tests/GpuInteropTest.cpp)
+target_link_libraries(cybercanvas_gpu_interop_tests PRIVATE CyberCanvas::CyberCanvas d3d11)
+set_target_properties(cybercanvas_gpu_interop_tests PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
+  MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+if(PROJECT_IS_TOP_LEVEL)
+  add_test(NAME cybercanvas_gpu_interop COMMAND cybercanvas_gpu_interop_tests)
+endif()
 
 target_link_libraries(cybercanvas_dynamic_demo PRIVATE CyberCanvas::Layout)
 target_link_libraries(cybercanvas_widgets_demo PRIVATE user32 gdi32 CyberCanvas::Layout)

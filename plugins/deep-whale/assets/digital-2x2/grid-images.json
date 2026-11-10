@@ -1,0 +1,161 @@
+{
+  "format": "cyberdesktop-grid-images",
+  "version": 1,
+  "files": {
+    "art-0.png": {
+      "sourceSize": [
+        324,
+        391
+      ],
+      "variants": [
+        {
+          "file": "grid-images/art-0/r0-0-324-391/118x143.png",
+          "size": [
+            118,
+            143
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            324,
+            391
+          ],
+          "profiles": [
+            "w72-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/art-0/r0-0-324-391/134x162.png",
+          "size": [
+            134,
+            162
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            324,
+            391
+          ],
+          "profiles": [
+            "w80-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/art-0/r0-0-324-391/150x181.png",
+          "size": [
+            150,
+            181
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            324,
+            391
+          ],
+          "profiles": [
+            "w88-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/art-0/r0-0-324-391/177x214.png",
+          "size": [
+            177,
+            214
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            324,
+            391
+          ],
+          "profiles": [
+            "w72-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/art-0/r0-0-324-391/201x243.png",
+          "size": [
+            201,
+            243
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            324,
+            391
+          ],
+          "profiles": [
+            "w80-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/art-0/r0-0-324-391/225x272.png",
+          "size": [
+            225,
+            272
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            324,
+            391
+          ],
+          "profiles": [
+            "w88-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/art-0/r0-0-324-391/236x285.png",
+          "size": [
+            236,
+            285
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            324,
+            391
+          ],
+          "profiles": [
+            "w72-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/art-0/r0-0-324-391/268x324.png",
+          "size": [
+            268,
+            324
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            324,
+            391
+          ],
+          "profiles": [
+            "w80-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/art-0/r0-0-324-391/300x362.png",
+          "size": [
+            300,
+            362
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            324,
+            391
+          ],
+          "profiles": [
+            "w88-dpi200"
+          ]
+        }
+      ],
+      "roles": [
+        "layer"
+      ]
+    }
+  }
+}

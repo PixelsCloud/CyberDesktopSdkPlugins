@@ -1074,6 +1074,44 @@ void Canvas::image(const ImageData& image, Rect area, ImagePlacement placement) 
     }
 }
 
+void Canvas::imageAligned(const ImageData& resource, Rect area, ImagePlacement placement) {
+    active();
+    D2D1_MATRIX_3X2_F transform;
+    target->GetTransform(&transform);
+    if (area.width <= 0 || area.height <= 0 || !placement.cells || placement.cell >= placement.cells ||
+        placement.cells > resource.width() || !resource.height() || resource.width() % placement.cells ||
+        transform._11 <= 0 || transform._22 <= 0 || std::abs(transform._12) > .000001 ||
+        std::abs(transform._21) > .000001 || placement.fit == ImageFit::Cover ||
+        static_cast<unsigned>(placement.fit) > static_cast<unsigned>(ImageFit::Stretch)) {
+        image(resource, area, placement);
+        return;
+    }
+    float dpiX = 96, dpiY = 96;
+    target->GetDpi(&dpiX, &dpiY);
+    if (dpiX <= 0 || dpiY <= 0) {
+        image(resource, area, placement);
+        return;
+    }
+    const double sx = transform._11 * dpiX / 96., sy = transform._22 * dpiY / 96.;
+    const double nativeWidth = resource.width() / placement.cells, nativeHeight = resource.height();
+    double width = area.width, height = area.height;
+    if (placement.fit == ImageFit::Contain) {
+        const double scale = std::min(width / nativeWidth, height / nativeHeight);
+        width = nativeWidth * scale;
+        height = nativeHeight * scale;
+    }
+    if (std::abs(width * sx - nativeWidth) > 1.01 || std::abs(height * sy - nativeHeight) > 1.01) {
+        image(resource, area, placement);
+        return;
+    }
+    const double centerX = (transform._11 * (area.x + area.width * .5) + transform._31) * dpiX / 96.;
+    const double centerY = (transform._22 * (area.y + area.height * .5) + transform._32) * dpiY / 96.;
+    const double left = (std::round(centerX - nativeWidth * .5) * 96. / dpiX - transform._31) / transform._11;
+    const double top = (std::round(centerY - nativeHeight * .5) * 96. / dpiY - transform._32) / transform._22;
+    placement.fit = ImageFit::Stretch;
+    image(resource, {left, top, nativeWidth / sx, nativeHeight / sy}, placement);
+}
+
 uint64_t Canvas::imageUploadBytes() const {
     return impl_->uploadedBytes_;
 }

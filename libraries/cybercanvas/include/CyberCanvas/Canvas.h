@@ -260,6 +260,10 @@ public:
     // Decoded resources upload on this Canvas's thread; no file I/O or decoding.
     void image(const ImageData& image, Rect area, ImagePlacement placement = {});
 
+    // Static artwork with a matching decoded size snaps to whole physical pixels.
+    // Rotation, reflection and deliberate scaling retain normal smooth placement.
+    void imageAligned(const ImageData& image, Rect area, ImagePlacement placement = {});
+
     uint64_t imageUploadBytes() const;
 
     CanvasStats stats() const;

@@ -59,8 +59,8 @@ void Skin::load(const std::filesystem::path& assets) {
     folder_ = config.at("folder").get<std::string>();
     columns_ = config.at("columns").get<unsigned>();
     rows_ = config.at("rows").get<unsigned>();
-    // The host already reserves 3px on each side of the occupied brick area.
-    // Keep another 3.5px here, independent of the selected grid preset.
+    // The host reserves the outer 6px margin. This inset belongs to the authored
+    // frame composition and stays independent of the selected density.
     inset_ = std::clamp(config.value("inset", 3.5), 3.5, 9.);
     const auto frameBands = config.value("frameBands", nlohmann::json::object());
     xBands_ = bands(frameBands, "x", crop_.width);
@@ -229,8 +229,7 @@ void Skin::request(Canvas& canvas, const std::string& name, const Part& part, Re
         retries_[name] = now + 2000;
     }
     const uint32_t edge = uint32_t(std::clamp(
-        std::ceil(std::max(destination.width, destination.height) * scale_ * canvas.devicePixelRatio() / 16) * 16, 16.,
-        4096.));
+        std::ceil(std::max(destination.width, destination.height) * scale_ * canvas.devicePixelRatio()), 1., 4096.));
     const auto r = part.source;
     images_.set(name, assets_ / part.file, 1, edge,
                 {uint32_t(r.x), uint32_t(r.y), uint32_t(r.width), uint32_t(r.height)});
@@ -252,7 +251,11 @@ void Skin::part(Canvas& canvas, std::string_view name, Rect destination) {
         if (authored && (extra.width > .001 || extra.height > .001)) {
             frame(canvas, *image, found->second.destination);
         } else {
-            canvas.image(*image, destination, {.fit = cybercanvas::ImageFit::Stretch, .clip = false});
+            if (name == "body") {
+                canvas.imageAligned(*image, destination, {.fit = cybercanvas::ImageFit::Stretch, .clip = false});
+            } else {
+                canvas.image(*image, destination, {.fit = cybercanvas::ImageFit::Stretch, .clip = false});
+            }
         }
     }
 }

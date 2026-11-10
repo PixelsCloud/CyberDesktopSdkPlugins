@@ -11,6 +11,8 @@ namespace cybercanvas {
 // Finish pending Canvas commands before entering an external D3D pass.
 bool finishDrawingDevice(ID3D11Device* device) noexcept;
 
+// Begin, finish and destroy on the same render thread. Pending targets are
+// borrowed only within that thread's synchronous draw batch.
 class GpuBatch final {
 public:
     GpuBatch(ID3D11Device* device, ID3D11DeviceContext* context) noexcept;
@@ -22,6 +24,9 @@ private:
     std::unique_ptr<State> state_;
 };
 
+// Render-thread-affine: render, reset, retirement and destruction must be
+// serialized on the owning render thread. Paint callbacks run synchronously;
+// their borrowed target must not escape the callback/batch lifetime.
 class GpuSurface {
 public:
     GpuSurface();

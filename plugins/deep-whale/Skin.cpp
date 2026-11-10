@@ -170,9 +170,7 @@ struct Skin::Impl {
                     }
                 });
             } else {
-                // The registration retains the original ROI aspect. Restore it after
-                // the background worker rounds the decoded pixel dimensions.
-                c.image(*image, l.destination, {.fit = fit, .clip = false});
+                c.imageAligned(*image, l.destination, {.fit = fit, .clip = false});
             }
         };
         if (l.clip.empty()) {

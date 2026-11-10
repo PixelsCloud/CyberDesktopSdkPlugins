@@ -1,0 +1,626 @@
+{
+  "format": "cyberdesktop-grid-images",
+  "version": 1,
+  "files": {
+    "art-0.png": {
+      "sourceSize": [
+        676,
+        394
+      ],
+      "variants": [
+        {
+          "file": "grid-images/art-0/r0-0-676-394/254x148.png",
+          "size": [
+            254,
+            148
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            676,
+            394
+          ],
+          "profiles": [
+            "w72-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/art-0/r0-0-676-394/287x167.png",
+          "size": [
+            287,
+            167
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            676,
+            394
+          ],
+          "profiles": [
+            "w80-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/art-0/r0-0-676-394/320x187.png",
+          "size": [
+            320,
+            187
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            676,
+            394
+          ],
+          "profiles": [
+            "w88-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/art-0/r0-0-676-394/381x222.png",
+          "size": [
+            381,
+            222
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            676,
+            394
+          ],
+          "profiles": [
+            "w72-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/art-0/r0-0-676-394/430x251.png",
+          "size": [
+            430,
+            251
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            676,
+            394
+          ],
+          "profiles": [
+            "w80-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/art-0/r0-0-676-394/479x279.png",
+          "size": [
+            479,
+            279
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            676,
+            394
+          ],
+          "profiles": [
+            "w88-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/art-0/r0-0-676-394/507x296.png",
+          "size": [
+            507,
+            296
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            676,
+            394
+          ],
+          "profiles": [
+            "w72-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/art-0/r0-0-676-394/573x334.png",
+          "size": [
+            573,
+            334
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            676,
+            394
+          ],
+          "profiles": [
+            "w80-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/art-0/r0-0-676-394/639x372.png",
+          "size": [
+            639,
+            372
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            676,
+            394
+          ],
+          "profiles": [
+            "w88-dpi200"
+          ]
+        }
+      ],
+      "roles": [
+        "layer"
+      ]
+    },
+    "fish-0.png": {
+      "sourceSize": [
+        1234,
+        494
+      ],
+      "variants": [
+        {
+          "file": "grid-images/fish-0/r260-98-705-297/276x116.png",
+          "size": [
+            276,
+            116
+          ],
+          "sourceRegion": [
+            260,
+            98,
+            705,
+            297
+          ],
+          "profiles": [
+            "w72-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/fish-0/r260-98-705-297/308x130.png",
+          "size": [
+            308,
+            130
+          ],
+          "sourceRegion": [
+            260,
+            98,
+            705,
+            297
+          ],
+          "profiles": [
+            "w80-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/fish-0/r260-98-705-297/340x143.png",
+          "size": [
+            340,
+            143
+          ],
+          "sourceRegion": [
+            260,
+            98,
+            705,
+            297
+          ],
+          "profiles": [
+            "w88-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/fish-0/r260-98-705-297/414x174.png",
+          "size": [
+            414,
+            174
+          ],
+          "sourceRegion": [
+            260,
+            98,
+            705,
+            297
+          ],
+          "profiles": [
+            "w72-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/fish-0/r260-98-705-297/462x195.png",
+          "size": [
+            462,
+            195
+          ],
+          "sourceRegion": [
+            260,
+            98,
+            705,
+            297
+          ],
+          "profiles": [
+            "w80-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/fish-0/r260-98-705-297/510x215.png",
+          "size": [
+            510,
+            215
+          ],
+          "sourceRegion": [
+            260,
+            98,
+            705,
+            297
+          ],
+          "profiles": [
+            "w88-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/fish-0/r260-98-705-297/552x233.png",
+          "size": [
+            552,
+            233
+          ],
+          "sourceRegion": [
+            260,
+            98,
+            705,
+            297
+          ],
+          "profiles": [
+            "w72-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/fish-0/r260-98-705-297/616x260.png",
+          "size": [
+            616,
+            260
+          ],
+          "sourceRegion": [
+            260,
+            98,
+            705,
+            297
+          ],
+          "profiles": [
+            "w80-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/fish-0/r260-98-705-297/680x286.png",
+          "size": [
+            680,
+            286
+          ],
+          "sourceRegion": [
+            260,
+            98,
+            705,
+            297
+          ],
+          "profiles": [
+            "w88-dpi200"
+          ]
+        }
+      ],
+      "roles": [
+        "motion-headroom"
+      ]
+    },
+    "fish-1.png": {
+      "sourceSize": [
+        1360,
+        544
+      ],
+      "variants": [
+        {
+          "file": "grid-images/fish-1/r314-106-705-332/276x130.png",
+          "size": [
+            276,
+            130
+          ],
+          "sourceRegion": [
+            314,
+            106,
+            705,
+            332
+          ],
+          "profiles": [
+            "w72-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/fish-1/r314-106-705-332/308x145.png",
+          "size": [
+            308,
+            145
+          ],
+          "sourceRegion": [
+            314,
+            106,
+            705,
+            332
+          ],
+          "profiles": [
+            "w80-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/fish-1/r314-106-705-332/340x160.png",
+          "size": [
+            340,
+            160
+          ],
+          "sourceRegion": [
+            314,
+            106,
+            705,
+            332
+          ],
+          "profiles": [
+            "w88-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/fish-1/r314-106-705-332/414x195.png",
+          "size": [
+            414,
+            195
+          ],
+          "sourceRegion": [
+            314,
+            106,
+            705,
+            332
+          ],
+          "profiles": [
+            "w72-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/fish-1/r314-106-705-332/462x218.png",
+          "size": [
+            462,
+            218
+          ],
+          "sourceRegion": [
+            314,
+            106,
+            705,
+            332
+          ],
+          "profiles": [
+            "w80-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/fish-1/r314-106-705-332/510x240.png",
+          "size": [
+            510,
+            240
+          ],
+          "sourceRegion": [
+            314,
+            106,
+            705,
+            332
+          ],
+          "profiles": [
+            "w88-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/fish-1/r314-106-705-332/552x260.png",
+          "size": [
+            552,
+            260
+          ],
+          "sourceRegion": [
+            314,
+            106,
+            705,
+            332
+          ],
+          "profiles": [
+            "w72-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/fish-1/r314-106-705-332/616x290.png",
+          "size": [
+            616,
+            290
+          ],
+          "sourceRegion": [
+            314,
+            106,
+            705,
+            332
+          ],
+          "profiles": [
+            "w80-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/fish-1/r314-106-705-332/680x320.png",
+          "size": [
+            680,
+            320
+          ],
+          "sourceRegion": [
+            314,
+            106,
+            705,
+            332
+          ],
+          "profiles": [
+            "w88-dpi200"
+          ]
+        }
+      ],
+      "roles": [
+        "motion-headroom"
+      ]
+    },
+    "fish-2.png": {
+      "sourceSize": [
+        1236,
+        495
+      ],
+      "variants": [
+        {
+          "file": "grid-images/fish-2/r259-106-705-289/276x113.png",
+          "size": [
+            276,
+            113
+          ],
+          "sourceRegion": [
+            259,
+            106,
+            705,
+            289
+          ],
+          "profiles": [
+            "w72-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/fish-2/r259-106-705-289/308x126.png",
+          "size": [
+            308,
+            126
+          ],
+          "sourceRegion": [
+            259,
+            106,
+            705,
+            289
+          ],
+          "profiles": [
+            "w80-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/fish-2/r259-106-705-289/340x139.png",
+          "size": [
+            340,
+            139
+          ],
+          "sourceRegion": [
+            259,
+            106,
+            705,
+            289
+          ],
+          "profiles": [
+            "w88-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/fish-2/r259-106-705-289/414x170.png",
+          "size": [
+            414,
+            170
+          ],
+          "sourceRegion": [
+            259,
+            106,
+            705,
+            289
+          ],
+          "profiles": [
+            "w72-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/fish-2/r259-106-705-289/462x189.png",
+          "size": [
+            462,
+            189
+          ],
+          "sourceRegion": [
+            259,
+            106,
+            705,
+            289
+          ],
+          "profiles": [
+            "w80-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/fish-2/r259-106-705-289/510x209.png",
+          "size": [
+            510,
+            209
+          ],
+          "sourceRegion": [
+            259,
+            106,
+            705,
+            289
+          ],
+          "profiles": [
+            "w88-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/fish-2/r259-106-705-289/552x226.png",
+          "size": [
+            552,
+            226
+          ],
+          "sourceRegion": [
+            259,
+            106,
+            705,
+            289
+          ],
+          "profiles": [
+            "w72-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/fish-2/r259-106-705-289/616x253.png",
+          "size": [
+            616,
+            253
+          ],
+          "sourceRegion": [
+            259,
+            106,
+            705,
+            289
+          ],
+          "profiles": [
+            "w80-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/fish-2/r259-106-705-289/680x279.png",
+          "size": [
+            680,
+            279
+          ],
+          "sourceRegion": [
+            259,
+            106,
+            705,
+            289
+          ],
+          "profiles": [
+            "w88-dpi200"
+          ]
+        }
+      ],
+      "roles": [
+        "motion-headroom"
+      ]
+    }
+  }
+}

@@ -213,7 +213,7 @@ struct Skin::Impl {
                     }
                 });
             } else {
-                c.image(*image, l.destination, {.fit = cybercanvas::ImageFit::Contain, .clip = false});
+                c.imageAligned(*image, l.destination, {.fit = cybercanvas::ImageFit::Contain, .clip = false});
             }
         };
         const auto clipped = [&] {

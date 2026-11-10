@@ -1,0 +1,76 @@
+{
+  "format": "cyberdesktop-grid-images",
+  "version": 1,
+  "files": {
+    "backdrop.png": {
+      "sourceSize": [
+        704,
+        432
+      ],
+      "variants": [
+        {
+          "file": "grid-images/backdrop/r0-0-704-432/704x432.png",
+          "size": [
+            704,
+            432
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            704,
+            432
+          ],
+          "profiles": [
+            "w72-dpi100",
+            "w72-dpi150",
+            "w72-dpi200",
+            "w80-dpi100",
+            "w80-dpi150",
+            "w80-dpi200",
+            "w88-dpi100",
+            "w88-dpi150",
+            "w88-dpi200"
+          ]
+        }
+      ],
+      "roles": [
+        "native-animation"
+      ]
+    },
+    "body.png": {
+      "sourceSize": [
+        704,
+        440
+      ],
+      "variants": [
+        {
+          "file": "grid-images/body/r0-0-704-440/704x440.png",
+          "size": [
+            704,
+            440
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            704,
+            440
+          ],
+          "profiles": [
+            "w72-dpi100",
+            "w72-dpi150",
+            "w72-dpi200",
+            "w80-dpi100",
+            "w80-dpi150",
+            "w80-dpi200",
+            "w88-dpi100",
+            "w88-dpi150",
+            "w88-dpi200"
+          ]
+        }
+      ],
+      "roles": [
+        "native-animation"
+      ]
+    }
+  }
+}

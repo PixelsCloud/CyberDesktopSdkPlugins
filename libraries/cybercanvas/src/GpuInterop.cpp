@@ -31,10 +31,15 @@ struct DrawingDevice {
         finish();
     }
 
-    ID2D1DeviceContext* begin(ID2D1Bitmap1* target, ID3D11DeviceContext* context) {
+    ID2D1DeviceContext* commandContext() {
         if (!commands) {
             require(d2d->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &commands));
         }
+        return commands.Get();
+    }
+
+    ID2D1DeviceContext* begin(ID2D1Bitmap1* target, ID3D11DeviceContext* context) {
+        commandContext();
         if (!immediate) {
             require(context->QueryInterface(IID_PPV_ARGS(&immediate)));
             ComPtr<ID3D11Device1> device1;
@@ -106,7 +111,7 @@ std::shared_ptr<DrawingDevice> drawingDevice(ID3D11Device* device, bool create =
     require(device->QueryInterface(IID_PPV_ARGS(&dxgi)));
     require(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, result->factory.GetAddressOf()));
     require(result->factory->CreateDevice(dxgi.Get(), &result->d2d));
-    require(result->d2d->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &result->commands));
+    result->commandContext();
     devices.push_back(result);
     return result;
 }
@@ -201,7 +206,10 @@ public:
                 const auto properties = D2D1::BitmapProperties1(
                     D2D1_BITMAP_OPTIONS_TARGET | D2D1_BITMAP_OPTIONS_CANNOT_DRAW,
                     D2D1::PixelFormat(description.Format, D2D1_ALPHA_MODE_PREMULTIPLIED), 96, 96);
-                require(domain_->commands->CreateBitmapFromDxgiSurface(surface.Get(), &properties, &target_));
+                // A sibling reset or idle retirement can release the shared context
+                // while retaining this device and its output textures. Restore it
+                // before creating the target, rather than waiting for begin().
+                require(domain_->commandContext()->CreateBitmapFromDxgiSurface(surface.Get(), &properties, &target_));
                 retainTextureLease(target_.Get(), accounting.Get());
                 width_ = width;
                 height_ = height;

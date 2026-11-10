@@ -17,6 +17,8 @@
 #include <thread>
 #include <tuple>
 
+#include "src/ImageVariants.h"
+
 namespace cybercanvas {
 namespace {
 
@@ -188,6 +190,7 @@ struct ImageStore::Impl {
     std::deque<std::shared_ptr<Record>> queue;
     uint64_t clock = 0, decodes = 0, hits = 0, failures = 0, decodeNanoseconds = 0, evictions = 0;
     bool stopping = false;
+    ImageVariants variants;
     // Declared last so the worker joins before any state is destroyed.
     std::jthread worker;
 
@@ -368,9 +371,34 @@ struct ImageStore::Impl {
             }
         }
         ComPtr<IWICBitmapClipper> clipper;
-        const auto region = record.region.width && !record.oriented
-                                ? reducedImageRegion(*frame.Get(), record.region, width, height)
-                                : record.region;
+        auto region = record.region.width && !record.oriented
+                          ? reducedImageRegion(*frame.Get(), record.region, width, height)
+                          : record.region;
+        const auto originalWidth = region.width ? region.width : width;
+        const auto originalHeight = region.height ? region.height : height;
+        const double scale = std::min(1., double(record.edge) / std::max(originalWidth, originalHeight));
+        const auto outputWidth = std::max(1u, UINT(std::lround(originalWidth * scale)));
+        const auto outputHeight = std::max(1u, UINT(std::lround(originalHeight * scale)));
+        std::filesystem::path preparedSource;
+        if (!record.oriented && record.palette.empty() && record.sampling == ImageSampling::Smooth) {
+            if (const auto prepared = variants.resolve(record.path, width, height, region, record.edge)) {
+                if (std::filesystem::file_size(prepared->path) > limits.fileBytes) {
+                    throw std::runtime_error("Prepared image exceeds the size limit");
+                }
+                ComPtr<IWICBitmapDecoder> alternate;
+                require(factory->CreateDecoderFromFilename(prepared->path.c_str(), nullptr, GENERIC_READ,
+                                                           WICDecodeMetadataCacheOnLoad, &alternate));
+                require(alternate->GetFrame(0, &frame));
+                require(frame->GetSize(&width, &height));
+                if (width != prepared->width || height != prepared->height) {
+                    throw std::invalid_argument("Prepared image dimensions do not match the manifest");
+                }
+                decoder = alternate;
+                source = frame;
+                region = prepared->region;
+                preparedSource = prepared->path;
+            }
+        }
         if (region.width) {
             if (uint64_t(region.x) + region.width > width || uint64_t(region.y) + region.height > height) {
                 throw std::invalid_argument("Image region exceeds source bounds");
@@ -382,10 +410,9 @@ struct ImageStore::Impl {
             width = region.width;
             height = region.height;
         }
-        const double scale = std::min(1., double(record.edge) / std::max(width, height));
-        width = std::max(1u, UINT(std::lround(width * scale)));
-        height = std::max(1u, UINT(std::lround(height * scale)));
-        auto result = allocate(width, height, record.path);
+        width = outputWidth;
+        height = outputHeight;
+        auto result = allocate(width, height, preparedSource.empty() ? record.path : preparedSource);
         ComPtr<IWICBitmapScaler> scaler;
         require(factory->CreateBitmapScaler(scaler.GetAddressOf()));
         require(scaler->Initialize(source.Get(), width, height,
