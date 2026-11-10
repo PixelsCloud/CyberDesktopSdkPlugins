@@ -441,7 +441,7 @@ settings_page {
         }
     }
 }
-content_padding: 6.0
+content_padding: 0
 required_services { id: "render.live2d" version: 1 }
 required_services { id: "render.composition" version: 1 }
 tags: "二次元"

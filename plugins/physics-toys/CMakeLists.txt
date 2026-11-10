@@ -54,14 +54,20 @@ foreach(variant chime-2x2 chime-3x2 clock-2x4 clock-1x4 mechanical-chime-2x2 mec
       COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${CMAKE_CURRENT_SOURCE_DIR}/assets/mechanical/${base_variant}" "${input}/assets/mechanical")
   endif()
+  set(previews)
+  if(NOT mechanical)
+    foreach(appearance light dark color)
+      list(APPEND previews COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${CMAKE_CURRENT_SOURCE_DIR}/packages/${variant}/preview-${appearance}.png"
+        "${input}/preview-${appearance}.png")
+    endforeach()
+  endif()
   cd_asset_target(${target}_package ALL
     COMMAND ${CMAKE_COMMAND} -E make_directory "${input}/licenses" "${CMAKE_BINARY_DIR}/physics-toys-packages"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:${target}>" "${input}/plugin.dll"
     COMMAND $<TARGET_FILE:${TOYS_TOOL}> descriptor "${CMAKE_CURRENT_SOURCE_DIR}/packages/${variant}/plugin.textproto" "${input}/descriptor.pb"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/packages/${variant}/preview.png" "${input}/preview.png"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/packages/${variant}/preview-light.png" "${input}/preview-light.png"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/packages/${variant}/preview-dark.png" "${input}/preview-dark.png"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/packages/${variant}/preview-color.png" "${input}/preview-color.png"
+    ${previews}
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/README.txt" "${input}/README.txt"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${TOYS_LICENSE}" "${input}/licenses/CyberDesktopSDK-MIT.txt"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${TOYS_BOX_LICENSE}" "${input}/licenses/Box2D-MIT.txt"

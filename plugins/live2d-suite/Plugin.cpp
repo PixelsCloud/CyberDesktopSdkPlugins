@@ -7,11 +7,19 @@
 #include <sdk/services/Interaction.h>
 #include <sdk/services/Live2D.h>
 
+#include <algorithm>
+#include <cstring>
 #include <filesystem>
+#include <stdexcept>
+#include <utility>
 
 #include "plugins/live2d-suite/StatusPresentation.h"
 
 namespace {
+// Desktop reserves 3 logical pixels around the plugin content. The remaining
+// 3 pixels keep the background and model 6 pixels from each occupied grid edge.
+constexpr double kContentInset = 3;
+
 class Live2DPlugin {
 public:
     cdsdk::Settings settings{
@@ -102,7 +110,8 @@ public:
     void layoutChanged(const CdLayout& layout) {
         width_ = std::max(1., layout.logical_width);
         height_ = std::max(1., layout.logical_height);
-        modelBounds_ = {6, 6, std::max(1., width_ - 12), std::max(1., height_ - 12)};
+        modelBounds_ = {kContentInset, kContentInset, std::max(1., width_ - kContentInset * 2),
+                        std::max(1., height_ - kContentInset * 2)};
         if (composition_.configure) {
             composition_.configure(context_, &modelBounds_, 1);
         }
@@ -152,7 +161,8 @@ public:
                 const auto pass = composition_.current_pass ? composition_.current_pass(context_) : CD_COMPOSITION_ALL;
                 if (pass != CD_COMPOSITION_FOREGROUND) {
                     cdsdk::widgetBackground(draw, appearance,
-                                            {6, 6, std::max(0., area.width - 12), std::max(0., area.height - 12)});
+                                            {kContentInset, kContentInset, std::max(0., area.width - kContentInset * 2),
+                                             std::max(0., area.height - kContentInset * 2)});
                 }
                 if (pass == CD_COMPOSITION_BACKGROUND) {
                     return;
@@ -180,7 +190,7 @@ private:
     cdsdk::Canvas canvas_;
     CdLive2DApi api_{};
     CdCompositionApi composition_{};
-    CdRect modelBounds_{6, 6, 1, 1};
+    CdRect modelBounds_{kContentInset, kContentInset, 1, 1};
     void* context_ = nullptr;
     std::filesystem::path pluginDirectory_;
     double width_ = 1, height_ = 1;
