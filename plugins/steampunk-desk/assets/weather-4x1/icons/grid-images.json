@@ -1,0 +1,636 @@
+{
+  "format": "cyberdesktop-grid-images",
+  "version": 1,
+  "files": {
+    "clear-day.png": {
+      "sourceSize": [
+        82,
+        82
+      ],
+      "variants": [
+        {
+          "file": "grid-images/clear-day/r0-0-82-82/82x82.png",
+          "size": [
+            82,
+            82
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            82,
+            82
+          ],
+          "profiles": [
+            "w72-dpi100",
+            "w72-dpi150",
+            "w72-dpi200",
+            "w80-dpi100",
+            "w80-dpi150",
+            "w80-dpi200",
+            "w88-dpi100",
+            "w88-dpi150",
+            "w88-dpi200"
+          ]
+        }
+      ],
+      "roles": [
+        "native-animation"
+      ]
+    },
+    "clear-night.png": {
+      "sourceSize": [
+        82,
+        82
+      ],
+      "variants": [
+        {
+          "file": "grid-images/clear-night/r0-0-82-82/82x82.png",
+          "size": [
+            82,
+            82
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            82,
+            82
+          ],
+          "profiles": [
+            "w72-dpi100",
+            "w72-dpi150",
+            "w72-dpi200",
+            "w80-dpi100",
+            "w80-dpi150",
+            "w80-dpi200",
+            "w88-dpi100",
+            "w88-dpi150",
+            "w88-dpi200"
+          ]
+        }
+      ],
+      "roles": [
+        "native-animation"
+      ]
+    },
+    "drizzle.png": {
+      "sourceSize": [
+        82,
+        63
+      ],
+      "variants": [
+        {
+          "file": "grid-images/drizzle/r0-0-82-63/82x63.png",
+          "size": [
+            82,
+            63
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            82,
+            63
+          ],
+          "profiles": [
+            "w72-dpi100",
+            "w72-dpi150",
+            "w72-dpi200",
+            "w80-dpi100",
+            "w80-dpi150",
+            "w80-dpi200",
+            "w88-dpi100",
+            "w88-dpi150",
+            "w88-dpi200"
+          ]
+        }
+      ],
+      "roles": [
+        "native-animation"
+      ]
+    },
+    "fog.png": {
+      "sourceSize": [
+        82,
+        67
+      ],
+      "variants": [
+        {
+          "file": "grid-images/fog/r0-0-82-67/82x67.png",
+          "size": [
+            82,
+            67
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            82,
+            67
+          ],
+          "profiles": [
+            "w72-dpi100",
+            "w72-dpi150",
+            "w72-dpi200",
+            "w80-dpi100",
+            "w80-dpi150",
+            "w80-dpi200",
+            "w88-dpi100",
+            "w88-dpi150",
+            "w88-dpi200"
+          ]
+        }
+      ],
+      "roles": [
+        "native-animation"
+      ]
+    },
+    "mostly-clear-day.png": {
+      "sourceSize": [
+        82,
+        53
+      ],
+      "variants": [
+        {
+          "file": "grid-images/mostly-clear-day/r0-0-82-53/82x53.png",
+          "size": [
+            82,
+            53
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            82,
+            53
+          ],
+          "profiles": [
+            "w72-dpi100",
+            "w72-dpi150",
+            "w72-dpi200",
+            "w80-dpi100",
+            "w80-dpi150",
+            "w80-dpi200",
+            "w88-dpi100",
+            "w88-dpi150",
+            "w88-dpi200"
+          ]
+        }
+      ],
+      "roles": [
+        "native-animation"
+      ]
+    },
+    "mostly-clear-night.png": {
+      "sourceSize": [
+        82,
+        53
+      ],
+      "variants": [
+        {
+          "file": "grid-images/mostly-clear-night/r0-0-82-53/82x53.png",
+          "size": [
+            82,
+            53
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            82,
+            53
+          ],
+          "profiles": [
+            "w72-dpi100",
+            "w72-dpi150",
+            "w72-dpi200",
+            "w80-dpi100",
+            "w80-dpi150",
+            "w80-dpi200",
+            "w88-dpi100",
+            "w88-dpi150",
+            "w88-dpi200"
+          ]
+        }
+      ],
+      "roles": [
+        "native-animation"
+      ]
+    },
+    "not-available.png": {
+      "sourceSize": [
+        82,
+        31
+      ],
+      "variants": [
+        {
+          "file": "grid-images/not-available/r0-0-82-31/82x31.png",
+          "size": [
+            82,
+            31
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            82,
+            31
+          ],
+          "profiles": [
+            "w72-dpi100",
+            "w72-dpi150",
+            "w72-dpi200",
+            "w80-dpi100",
+            "w80-dpi150",
+            "w80-dpi200",
+            "w88-dpi100",
+            "w88-dpi150",
+            "w88-dpi200"
+          ]
+        }
+      ],
+      "roles": [
+        "native-animation"
+      ]
+    },
+    "overcast.png": {
+      "sourceSize": [
+        82,
+        52
+      ],
+      "variants": [
+        {
+          "file": "grid-images/overcast/r0-0-82-52/82x52.png",
+          "size": [
+            82,
+            52
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            82,
+            52
+          ],
+          "profiles": [
+            "w72-dpi100",
+            "w72-dpi150",
+            "w72-dpi200",
+            "w80-dpi100",
+            "w80-dpi150",
+            "w80-dpi200",
+            "w88-dpi100",
+            "w88-dpi150",
+            "w88-dpi200"
+          ]
+        }
+      ],
+      "roles": [
+        "native-animation"
+      ]
+    },
+    "partly-cloudy-day.png": {
+      "sourceSize": [
+        82,
+        52
+      ],
+      "variants": [
+        {
+          "file": "grid-images/partly-cloudy-day/r0-0-82-52/82x52.png",
+          "size": [
+            82,
+            52
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            82,
+            52
+          ],
+          "profiles": [
+            "w72-dpi100",
+            "w72-dpi150",
+            "w72-dpi200",
+            "w80-dpi100",
+            "w80-dpi150",
+            "w80-dpi200",
+            "w88-dpi100",
+            "w88-dpi150",
+            "w88-dpi200"
+          ]
+        }
+      ],
+      "roles": [
+        "native-animation"
+      ]
+    },
+    "partly-cloudy-night.png": {
+      "sourceSize": [
+        82,
+        52
+      ],
+      "variants": [
+        {
+          "file": "grid-images/partly-cloudy-night/r0-0-82-52/82x52.png",
+          "size": [
+            82,
+            52
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            82,
+            52
+          ],
+          "profiles": [
+            "w72-dpi100",
+            "w72-dpi150",
+            "w72-dpi200",
+            "w80-dpi100",
+            "w80-dpi150",
+            "w80-dpi200",
+            "w88-dpi100",
+            "w88-dpi150",
+            "w88-dpi200"
+          ]
+        }
+      ],
+      "roles": [
+        "native-animation"
+      ]
+    },
+    "rain.png": {
+      "sourceSize": [
+        82,
+        68
+      ],
+      "variants": [
+        {
+          "file": "grid-images/rain/r0-0-82-68/82x68.png",
+          "size": [
+            82,
+            68
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            82,
+            68
+          ],
+          "profiles": [
+            "w72-dpi100",
+            "w72-dpi150",
+            "w72-dpi200",
+            "w80-dpi100",
+            "w80-dpi150",
+            "w80-dpi200",
+            "w88-dpi100",
+            "w88-dpi150",
+            "w88-dpi200"
+          ]
+        }
+      ],
+      "roles": [
+        "native-animation"
+      ]
+    },
+    "sleet.png": {
+      "sourceSize": [
+        82,
+        73
+      ],
+      "variants": [
+        {
+          "file": "grid-images/sleet/r0-0-82-73/82x73.png",
+          "size": [
+            82,
+            73
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            82,
+            73
+          ],
+          "profiles": [
+            "w72-dpi100",
+            "w72-dpi150",
+            "w72-dpi200",
+            "w80-dpi100",
+            "w80-dpi150",
+            "w80-dpi200",
+            "w88-dpi100",
+            "w88-dpi150",
+            "w88-dpi200"
+          ]
+        }
+      ],
+      "roles": [
+        "native-animation"
+      ]
+    },
+    "snow.png": {
+      "sourceSize": [
+        82,
+        65
+      ],
+      "variants": [
+        {
+          "file": "grid-images/snow/r0-0-82-65/82x65.png",
+          "size": [
+            82,
+            65
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            82,
+            65
+          ],
+          "profiles": [
+            "w72-dpi100",
+            "w72-dpi150",
+            "w72-dpi200",
+            "w80-dpi100",
+            "w80-dpi150",
+            "w80-dpi200",
+            "w88-dpi100",
+            "w88-dpi150",
+            "w88-dpi200"
+          ]
+        }
+      ],
+      "roles": [
+        "native-animation"
+      ]
+    },
+    "snowflake.png": {
+      "sourceSize": [
+        74,
+        82
+      ],
+      "variants": [
+        {
+          "file": "grid-images/snowflake/r0-0-74-82/74x82.png",
+          "size": [
+            74,
+            82
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            74,
+            82
+          ],
+          "profiles": [
+            "w72-dpi100",
+            "w72-dpi150",
+            "w72-dpi200",
+            "w80-dpi100",
+            "w80-dpi150",
+            "w80-dpi200",
+            "w88-dpi100",
+            "w88-dpi150",
+            "w88-dpi200"
+          ]
+        }
+      ],
+      "roles": [
+        "native-animation"
+      ]
+    },
+    "thunderstorms-day-rain.png": {
+      "sourceSize": [
+        82,
+        73
+      ],
+      "variants": [
+        {
+          "file": "grid-images/thunderstorms-day-rain/r0-0-82-73/82x73.png",
+          "size": [
+            82,
+            73
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            82,
+            73
+          ],
+          "profiles": [
+            "w72-dpi100",
+            "w72-dpi150",
+            "w72-dpi200",
+            "w80-dpi100",
+            "w80-dpi150",
+            "w80-dpi200",
+            "w88-dpi100",
+            "w88-dpi150",
+            "w88-dpi200"
+          ]
+        }
+      ],
+      "roles": [
+        "native-animation"
+      ]
+    },
+    "thunderstorms-day.png": {
+      "sourceSize": [
+        82,
+        73
+      ],
+      "variants": [
+        {
+          "file": "grid-images/thunderstorms-day/r0-0-82-73/82x73.png",
+          "size": [
+            82,
+            73
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            82,
+            73
+          ],
+          "profiles": [
+            "w72-dpi100",
+            "w72-dpi150",
+            "w72-dpi200",
+            "w80-dpi100",
+            "w80-dpi150",
+            "w80-dpi200",
+            "w88-dpi100",
+            "w88-dpi150",
+            "w88-dpi200"
+          ]
+        }
+      ],
+      "roles": [
+        "native-animation"
+      ]
+    },
+    "thunderstorms-night-rain.png": {
+      "sourceSize": [
+        82,
+        73
+      ],
+      "variants": [
+        {
+          "file": "grid-images/thunderstorms-night-rain/r0-0-82-73/82x73.png",
+          "size": [
+            82,
+            73
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            82,
+            73
+          ],
+          "profiles": [
+            "w72-dpi100",
+            "w72-dpi150",
+            "w72-dpi200",
+            "w80-dpi100",
+            "w80-dpi150",
+            "w80-dpi200",
+            "w88-dpi100",
+            "w88-dpi150",
+            "w88-dpi200"
+          ]
+        }
+      ],
+      "roles": [
+        "native-animation"
+      ]
+    },
+    "thunderstorms-night.png": {
+      "sourceSize": [
+        82,
+        73
+      ],
+      "variants": [
+        {
+          "file": "grid-images/thunderstorms-night/r0-0-82-73/82x73.png",
+          "size": [
+            82,
+            73
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            82,
+            73
+          ],
+          "profiles": [
+            "w72-dpi100",
+            "w72-dpi150",
+            "w72-dpi200",
+            "w80-dpi100",
+            "w80-dpi150",
+            "w80-dpi200",
+            "w88-dpi100",
+            "w88-dpi150",
+            "w88-dpi200"
+          ]
+        }
+      ],
+      "roles": [
+        "native-animation"
+      ]
+    }
+  }
+}

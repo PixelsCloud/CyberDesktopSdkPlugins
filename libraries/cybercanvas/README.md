@@ -7,7 +7,7 @@
 清单缓存最多128个目录、合计512KiB原始JSON，图片内容继续受`ImageLimits`限制。
 原图缺少对应导出版本时仍可正常解码；源文件尺寸变更会忽略旧清单，避免错误坐标。
 
-`plugins/common/tools/ExportGridImages.py`使用Pillow，从现有机械、机甲、Deep鲸素材生成
+`plugins/common/tools/ExportGridImages.py`使用Pillow，从现有机械、机甲、Deep鲸、蒸汽、Redline、Streetlink素材生成
 72/80/88三档在100%/150%/200% DPI下的实际图层版本；使用`--apply --report <报告路径>`写入，
 `--requests <请求清单路径>`生成可复现的解码专项输入。原图、图层注册、物理模型和交互区域均保留。
 导出先裁剪实际图层，再进行预乘Alpha的Lanczos采样，避免大图集常驻以及透明边缘混入白色。

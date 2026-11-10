@@ -14,7 +14,7 @@ from PIL import Image, PngImagePlugin
 
 
 SDK = Path(__file__).resolve().parents[3]
-FAMILIES = ("mechanical-desk", "mecha-desk", "deep-whale")
+FAMILIES = ("mechanical-desk", "mecha-desk", "deep-whale", "steampunk-desk", "redline-desk", "streetlink-desk")
 PROFILES = [(width, dpi) for dpi in (1, 1.5, 2) for width in (72, 80, 88)]
 
 
@@ -31,6 +31,39 @@ def canvas(width, dpi, columns, rows):
 
 def profile_name(width, dpi):
     return f"w{width}-dpi{round(dpi * 100)}"
+
+
+def steam_native(item, directory, safe_w, safe_h, dpi, profile, originals, reference):
+    family = item["family"]
+    if family not in ("clock", "spring", "marble"):
+        return False
+
+    def full(filename, edge, role):
+        path = (directory / filename).resolve()
+        aw, ah, ox, oy = originals[path]["canvas"]
+        reference(path, (ox, oy, aw, ah), math.ceil(edge), profile, role)
+
+    if family == "clock":
+        margin = max(6.75 * dpi, min(safe_w, safe_h) * .025)
+        density = min((safe_w - 2 * margin) / 2150, (safe_h - 2 * margin) / 460)
+        full("body.png", max(1, min(672, math.ceil(2150 * density))), "body")
+    elif family == "spring":
+        compact = item["rows"] == 1
+        height = 120 if compact else 264
+        margin = max(6.75 * dpi, min(safe_w, safe_h) * (.025 if compact else .045))
+        density = min((safe_w - 2 * margin) / 404, (safe_h - 2 * margin) / height)
+        full("body.png", max(1, min(660 if compact else 580, math.ceil(404 * density))), "body")
+        full("plate.png", max(1, min(118 if compact else 168, math.ceil((72 if compact else 124) * density))),
+             "moving-card")
+    else:
+        compact = item["columns"] == 4
+        width = 752 if compact else 1112
+        margin = max(6.75 * dpi, min(safe_w, safe_h) * .025)
+        density = min((safe_w - 2 * margin) / width, (safe_h - 2 * margin) / 416)
+        full("body.png", max(1, min(660 if compact else 1012, math.ceil(width * density))), "body")
+        full("precision-gear.png", max(1, min(64, math.ceil(66 * density))), "rotating-gear")
+        full("clock-window.png", max(1, min(324, math.ceil(354 * density))), "clock")
+    return True
 
 
 def main():
@@ -78,11 +111,11 @@ def main():
             roles[path].add(role)
 
         for item in catalog:
-            directory = assets / item["folder"]
+            asset_folder = item.get("art", item["folder"]) if family == "steampunk-desk" else item["folder"]
+            directory = assets / asset_folder
             config_file = directory / "skin.json"
-            if not config_file.exists():
-                continue
-            config = load(config_file)
+            scene_file = directory / "scene.json"
+            config = load(config_file) if config_file.exists() else None
             columns, rows = item["columns"], item["rows"]
 
             def resolve(filename):
@@ -91,7 +124,31 @@ def main():
             for width, dpi in PROFILES:
                 profile = profile_name(width, dpi)
                 safe_w, safe_h = canvas(width, dpi, columns, rows)
-                if family == "mechanical-desk":
+                if family == "steampunk-desk" and steam_native(item, directory, safe_w, safe_h, dpi, profile,
+                                                              originals, reference):
+                    continue
+                if config is None:
+                    if not scene_file.exists():
+                        raise ValueError(f"Missing image layout: {directory}")
+                    bounds = load(scene_file)["bounds"]
+                    density = min(max(1, safe_w - 14 * dpi) / bounds[2],
+                                  max(1, safe_h - 14 * dpi) / bounds[3])
+                    # The native housing extends its middle rail without scaling
+                    # either end; match its bounded source request, not that extension.
+                    edge = math.ceil(max(safe_w - 14 * dpi, bounds[3] * density))
+                    reference(directory / "body.png", bounds, edge, profile, "segmented-housing")
+                elif family == "redline-desk":
+                    crop = config["crop"]
+                    inset = max(6, config.get("renderInset", 7))
+                    density = max(.001 * dpi, min(max(0, safe_w - 2 * inset * dpi) / crop[2],
+                                                  max(0, safe_h - 2 * inset * dpi) / crop[3]))
+                    reference(directory / "body.png", crop, math.ceil(max(crop[2:]) * density), profile, "body")
+                    if "plateSha256" in config:
+                        reference(directory / "plate.png", crop, math.ceil(max(crop[2:]) * density), profile, "plate")
+                    for part in config.get("hardware", {}).values():
+                        reference(directory / "hardware.png", part, math.ceil(max(part[2:]) * density),
+                                  profile, "moving-part")
+                elif family == "mechanical-desk":
                     crop = config["crop"]
                     inset = max(3.5, min(9, config.get("inset", 3.5)))
                     density = min(max(1, safe_w - 2 * inset * dpi) / crop[2],
@@ -155,8 +212,12 @@ def main():
                     aw, ah, ox, oy = entry["canvas"]
                     left, top = math.ceil(x * aw / iw), math.ceil(y * ah / ih)
                     right, bottom = math.floor((x + w) * aw / iw), math.floor((y + h) * ah / ih)
+                    # Whole-image callers do not interpret authored ROI metadata;
+                    # some retained Steamworks sources exceed their logical canvas.
+                    decode_region = ([0, 0, 0, 0] if region == (0, 0, iw, ih) else
+                                     [left + ox, top + oy, right - left, bottom - top])
                     decode_requests.append({"source": path.relative_to(SDK).as_posix(),
-                                            "region": [left + ox, top + oy, right - left, bottom - top],
+                                            "region": decode_region,
                                             "edge": max(size), "size": list(size)})
                     generated += 1
             manifests[path.parent][path.name] = {"sourceSize": list(entry["size"]), "variants": records,

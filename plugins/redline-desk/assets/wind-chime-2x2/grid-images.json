@@ -1,0 +1,292 @@
+{
+  "format": "cyberdesktop-grid-images",
+  "version": 1,
+  "files": {
+    "body.png": {
+      "sourceSize": [
+        334,
+        405
+      ],
+      "variants": [
+        {
+          "file": "grid-images/body/r0-0-334-405/120x145.png",
+          "size": [
+            120,
+            145
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            334,
+            405
+          ],
+          "profiles": [
+            "w72-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/body/r0-0-334-405/136x165.png",
+          "size": [
+            136,
+            165
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            334,
+            405
+          ],
+          "profiles": [
+            "w80-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/body/r0-0-334-405/152x184.png",
+          "size": [
+            152,
+            184
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            334,
+            405
+          ],
+          "profiles": [
+            "w88-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/body/r0-0-334-405/180x218.png",
+          "size": [
+            180,
+            218
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            334,
+            405
+          ],
+          "profiles": [
+            "w72-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/body/r0-0-334-405/204x247.png",
+          "size": [
+            204,
+            247
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            334,
+            405
+          ],
+          "profiles": [
+            "w80-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/body/r0-0-334-405/228x276.png",
+          "size": [
+            228,
+            276
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            334,
+            405
+          ],
+          "profiles": [
+            "w88-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/body/r0-0-334-405/239x290.png",
+          "size": [
+            239,
+            290
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            334,
+            405
+          ],
+          "profiles": [
+            "w72-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/body/r0-0-334-405/271x329.png",
+          "size": [
+            271,
+            329
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            334,
+            405
+          ],
+          "profiles": [
+            "w80-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/body/r0-0-334-405/303x368.png",
+          "size": [
+            303,
+            368
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            334,
+            405
+          ],
+          "profiles": [
+            "w88-dpi200"
+          ]
+        }
+      ],
+      "roles": [
+        "body"
+      ]
+    },
+    "hardware.png": {
+      "sourceSize": [
+        352,
+        264
+      ],
+      "variants": [
+        {
+          "file": "grid-images/hardware/r21-179-63-75/63x75.png",
+          "size": [
+            63,
+            75
+          ],
+          "sourceRegion": [
+            21,
+            179,
+            63,
+            75
+          ],
+          "profiles": [
+            "w72-dpi100",
+            "w72-dpi150",
+            "w72-dpi200",
+            "w80-dpi100",
+            "w80-dpi150",
+            "w80-dpi200",
+            "w88-dpi100",
+            "w88-dpi150",
+            "w88-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/hardware/r114-185-56-67/56x67.png",
+          "size": [
+            56,
+            67
+          ],
+          "sourceRegion": [
+            114,
+            185,
+            56,
+            67
+          ],
+          "profiles": [
+            "w72-dpi100",
+            "w72-dpi150",
+            "w72-dpi200",
+            "w80-dpi100",
+            "w80-dpi150",
+            "w80-dpi200",
+            "w88-dpi100",
+            "w88-dpi150",
+            "w88-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/hardware/r198-181-62-73/62x73.png",
+          "size": [
+            62,
+            73
+          ],
+          "sourceRegion": [
+            198,
+            181,
+            62,
+            73
+          ],
+          "profiles": [
+            "w72-dpi100",
+            "w72-dpi150",
+            "w72-dpi200",
+            "w80-dpi100",
+            "w80-dpi150",
+            "w80-dpi200",
+            "w88-dpi100",
+            "w88-dpi150",
+            "w88-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/hardware/r300-182-25-72/25x72.png",
+          "size": [
+            25,
+            72
+          ],
+          "sourceRegion": [
+            300,
+            182,
+            25,
+            72
+          ],
+          "profiles": [
+            "w72-dpi100",
+            "w72-dpi150",
+            "w72-dpi200",
+            "w80-dpi100",
+            "w80-dpi150",
+            "w80-dpi200",
+            "w88-dpi100",
+            "w88-dpi150",
+            "w88-dpi200"
+          ]
+        },
+        {
+          "file": "grid-images/hardware/r306-98-14-79/14x79.png",
+          "size": [
+            14,
+            79
+          ],
+          "sourceRegion": [
+            306,
+            98,
+            14,
+            79
+          ],
+          "profiles": [
+            "w72-dpi100",
+            "w72-dpi150",
+            "w72-dpi200",
+            "w80-dpi100",
+            "w80-dpi150",
+            "w80-dpi200",
+            "w88-dpi100",
+            "w88-dpi150",
+            "w88-dpi200"
+          ]
+        }
+      ],
+      "roles": [
+        "moving-part"
+      ]
+    }
+  }
+}

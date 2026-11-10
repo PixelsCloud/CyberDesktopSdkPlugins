@@ -94,7 +94,7 @@ void stationary(Canvas& canvas, const marbleclock::Geometry& shape,
     const Rect bounds{-16, -12, shape.width + 32, 416};
     if (background) {
         if (body) {
-            canvas.image(*body, bounds, {.fit = cybercanvas::ImageFit::Contain});
+            canvas.imageAligned(*body, bounds, {.fit = cybercanvas::ImageFit::Contain});
         } else {
             stepped(canvas, bounds, 16, kCream);
             stepped(canvas, {-6, -2, shape.width + 12, 380}, 12, kMint);
@@ -171,6 +171,7 @@ struct MarbleRenderer::Impl {
         diagnostics.onSample([this] {
             cdsdk::InstanceStats stats;
             stats.images = images.stats();
+            stats.sharedImages = images.sharedStoreStats();
             return stats;
         });
         diagnostics.bind(context);

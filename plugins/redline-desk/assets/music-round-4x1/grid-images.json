@@ -1,0 +1,131 @@
+{
+  "format": "cyberdesktop-grid-images",
+  "version": 1,
+  "files": {
+    "body.png": {
+      "sourceSize": [
+        510,
+        126
+      ],
+      "variants": [
+        {
+          "file": "grid-images/body/r0-0-510-126/264x65.png",
+          "size": [
+            264,
+            65
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            510,
+            126
+          ],
+          "profiles": [
+            "w72-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/body/r0-0-510-126/296x73.png",
+          "size": [
+            296,
+            73
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            510,
+            126
+          ],
+          "profiles": [
+            "w80-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/body/r0-0-510-126/328x81.png",
+          "size": [
+            328,
+            81
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            510,
+            126
+          ],
+          "profiles": [
+            "w88-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/body/r0-0-510-126/396x98.png",
+          "size": [
+            396,
+            98
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            510,
+            126
+          ],
+          "profiles": [
+            "w72-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/body/r0-0-510-126/444x110.png",
+          "size": [
+            444,
+            110
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            510,
+            126
+          ],
+          "profiles": [
+            "w80-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/body/r0-0-510-126/492x122.png",
+          "size": [
+            492,
+            122
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            510,
+            126
+          ],
+          "profiles": [
+            "w88-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/body/r0-0-510-126/510x126.png",
+          "size": [
+            510,
+            126
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            510,
+            126
+          ],
+          "profiles": [
+            "w72-dpi200",
+            "w80-dpi200",
+            "w88-dpi200"
+          ]
+        }
+      ],
+      "roles": [
+        "body"
+      ]
+    }
+  }
+}

@@ -43,6 +43,7 @@ struct Renderer::Impl {
         diagnostics.onSample([this] {
             cdsdk::InstanceStats stats;
             stats.images = images.stats();
+            stats.sharedImages = images.sharedStoreStats();
             return stats;
         });
         diagnostics.bind(context);
@@ -70,7 +71,7 @@ struct Renderer::Impl {
                 // the SDK's shared background image workers.
                 layer.box(g.aperture.x, g.aperture.y, g.aperture.width, g.aperture.height, 0, 0x100f0dff);
                 if (body) {
-                    layer.image(*body, g.artwork, {.fit = cybercanvas::ImageFit::Contain});
+                    layer.imageAligned(*body, g.artwork, {.fit = cybercanvas::ImageFit::Contain});
                 }
                 const double inset = (g.pitch - g.diameter) / 2;
                 for (unsigned row = 0; row < g.rows; ++row) {

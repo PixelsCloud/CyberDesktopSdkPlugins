@@ -20,6 +20,7 @@ layouts {
 }
 footprint_rules { min_cells: 8 max_cells: 8 max_columns: 4 max_rows: 2 }
 capabilities: AUDIO_FFT
+capabilities: BACKGROUND_COMPUTE
 description: "CyberDesktop 蒸汽工坊；做旧黄铜、铜管、铸铁与搪瓷，保留实时服务和原有物理交互。"
 settings_page {
     title: "蒸汽朋克节拍弹珠台"
@@ -115,6 +116,7 @@ settings_page {
 content_padding: 0.0
 preview: "preview.png"
 required_services { id: "audio.spectrum" version: 1 }
+required_services { id: "host.background" version: 1 }
 tags: "蒸汽朋克"
 tags: "音乐"
 tags: "互动"

@@ -62,6 +62,8 @@ settings_page {
     }
 }
 preview: "preview.png"
+capabilities: BACKGROUND_COMPUTE
+required_services { id: "host.background" version: 1 }
 tags: "蒸汽朋克"
 tags: "沙漏"
 tags: "计时"

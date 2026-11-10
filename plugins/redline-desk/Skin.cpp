@@ -74,8 +74,8 @@ void Skin::requestImages(double dpi) {
             images_.erase(slot);
             retryAfter_[slot] = now + 2000;
         }
-        const auto edge = uint32_t(
-            std::clamp(std::ceil(std::max(bounds.width, bounds.height) * artView_.scale * dpi / 64) * 64, 64., 4096.));
+        const auto edge =
+            uint32_t(std::clamp(std::ceil(std::max(bounds.width, bounds.height) * artView_.scale * dpi), 1., 4096.));
         const cybercanvas::ImageRegion region{uint32_t(bounds.x), uint32_t(bounds.y), uint32_t(bounds.width),
                                               uint32_t(bounds.height)};
         images_.set(slot, assets_ / (filename ? std::string(filename) : std::string(slot) + ".png"), 1, edge, region);
@@ -339,7 +339,8 @@ void Skin::backdrop(Canvas& canvas) {
         maskWithPlate_ = bool(plate_);
     }
     canvas.masked(backdropMask_.Get(), [&] {
-        canvas.image(*art_, {0, 0, crop_.width, crop_.height}, {.fit = cybercanvas::ImageFit::Stretch, .clip = false});
+        canvas.imageAligned(*art_, {0, 0, crop_.width, crop_.height},
+                            {.fit = cybercanvas::ImageFit::Stretch, .clip = false});
     });
     if (!plate_) {
         for (const auto& [name, surface] : regions_) {
@@ -355,8 +356,8 @@ void Skin::backdrop(Canvas& canvas) {
                     continue;
                 }
                 const auto patch = [&] {
-                    canvas.image(*plate_, {0, 0, crop_.width, crop_.height},
-                                 {.fit = cybercanvas::ImageFit::Stretch, .clip = false});
+                    canvas.imageAligned(*plate_, {0, 0, crop_.width, crop_.height},
+                                        {.fit = cybercanvas::ImageFit::Stretch, .clip = false});
                 };
                 if (name.ends_with("Circle")) {
                     auto mask = canvas.path();

@@ -130,6 +130,7 @@ struct SpringRenderer::Impl {
         diagnostics.onSample([this] {
             cdsdk::InstanceStats stats;
             stats.images = images.stats();
+            stats.sharedImages = images.sharedStoreStats();
             return stats;
         });
         diagnostics.bind(context);
@@ -162,26 +163,27 @@ struct SpringRenderer::Impl {
         cybercanvas::OffscreenSurface rail;
         const auto bounds = springFrameBounds(model);
         const double worldHeight = bounds.height;
-        canvas.renderLayer(rail, {uint32_t(std::ceil(404 * density)), uint32_t(std::ceil(worldHeight * density)), 1},
-                           [&](Canvas& layer) {
-                               layer.scale(density, density);
-                               if (!artwork) {
-                                   layer.translate(-bounds.x, -bounds.y);
-                                   steamdesk::beam(layer, accent);
-                                   return;
-                               }
-                               layer.image(*artwork, {0, 0, 404, worldHeight}, {.fit = cybercanvas::ImageFit::Contain});
-                               // Fixed mounting stems connect the cosmetic beam to
-                               // the unchanged six Box2D anchors at y = 27.
-                               for (const auto& piece : model.pieces()) {
-                                   const auto anchor = model.anchor(piece);
-                                   const double x = anchor.x * 100 - bounds.x, y = anchor.y * 100 - bounds.y;
-                                   const double start = compact ? 11 : 25;
-                                   layer.line(x, start, x, y, 0x50351eff, 3.8);
-                                   layer.line(x - .5, start, x - .5, y, 0xcfaa70ff, 1.4);
-                                   layer.oval(x, y, 2.6, 2.6, 0x9d703dff, 1.4);
-                               }
-                           });
+        canvas.renderLayer(
+            rail, {uint32_t(std::ceil(404 * density)), uint32_t(std::ceil(worldHeight * density)), 1},
+            [&](Canvas& layer) {
+                layer.scale(density, density);
+                if (!artwork) {
+                    layer.translate(-bounds.x, -bounds.y);
+                    steamdesk::beam(layer, accent);
+                    return;
+                }
+                layer.imageAligned(*artwork, {0, 0, 404, worldHeight}, {.fit = cybercanvas::ImageFit::Contain});
+                // Fixed mounting stems connect the cosmetic beam to
+                // the unchanged six Box2D anchors at y = 27.
+                for (const auto& piece : model.pieces()) {
+                    const auto anchor = model.anchor(piece);
+                    const double x = anchor.x * 100 - bounds.x, y = anchor.y * 100 - bounds.y;
+                    const double start = compact ? 11 : 25;
+                    layer.line(x, start, x, y, 0x50351eff, 3.8);
+                    layer.line(x - .5, start, x - .5, y, 0xcfaa70ff, 1.4);
+                    layer.oval(x, y, 2.6, 2.6, 0x9d703dff, 1.4);
+                }
+            });
         beam = rail.snapshot();
         for (unsigned i = 0; i < cards.size(); ++i) {
             cybercanvas::OffscreenSurface tile;
@@ -191,8 +193,8 @@ struct SpringRenderer::Impl {
                     layer.scale(density, density);
                     layer.translate(24, height / 2 + 16);
                     if (plate) {
-                        layer.image(*plate, {-22, -height / 2 - eyelet, 44, height + eyelet},
-                                    {.fit = cybercanvas::ImageFit::Contain});
+                        layer.imageAligned(*plate, {-22, -height / 2 - eyelet, 44, height + eyelet},
+                                           {.fit = cybercanvas::ImageFit::Contain});
                         cybercanvas::TextStyle style;
                         style.family = L"Georgia";
                         style.size = compact ? 50 : 75;

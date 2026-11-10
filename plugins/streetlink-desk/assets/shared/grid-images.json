@@ -1,0 +1,41 @@
+{
+  "format": "cyberdesktop-grid-images",
+  "version": 1,
+  "files": {
+    "taskbar.png": {
+      "sourceSize": [
+        1056,
+        420
+      ],
+      "variants": [
+        {
+          "file": "grid-images/taskbar/r0-0-1056-420/1056x420.png",
+          "size": [
+            1056,
+            420
+          ],
+          "sourceRegion": [
+            0,
+            0,
+            1056,
+            420
+          ],
+          "profiles": [
+            "w72-dpi100",
+            "w72-dpi150",
+            "w72-dpi200",
+            "w80-dpi100",
+            "w80-dpi150",
+            "w80-dpi200",
+            "w88-dpi100",
+            "w88-dpi150",
+            "w88-dpi200"
+          ]
+        }
+      ],
+      "roles": [
+        "native-animation"
+      ]
+    }
+  }
+}

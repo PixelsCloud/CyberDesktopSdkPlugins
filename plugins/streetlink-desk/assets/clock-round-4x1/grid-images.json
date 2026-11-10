@@ -1,0 +1,131 @@
+{
+  "format": "cyberdesktop-grid-images",
+  "version": 1,
+  "files": {
+    "body.png": {
+      "sourceSize": [
+        554,
+        221
+      ],
+      "variants": [
+        {
+          "file": "grid-images/body/r23-50-518-121/262x61.png",
+          "size": [
+            262,
+            61
+          ],
+          "sourceRegion": [
+            23,
+            50,
+            518,
+            121
+          ],
+          "profiles": [
+            "w72-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/body/r23-50-518-121/294x69.png",
+          "size": [
+            294,
+            69
+          ],
+          "sourceRegion": [
+            23,
+            50,
+            518,
+            121
+          ],
+          "profiles": [
+            "w80-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/body/r23-50-518-121/326x76.png",
+          "size": [
+            326,
+            76
+          ],
+          "sourceRegion": [
+            23,
+            50,
+            518,
+            121
+          ],
+          "profiles": [
+            "w88-dpi100"
+          ]
+        },
+        {
+          "file": "grid-images/body/r23-50-518-121/393x92.png",
+          "size": [
+            393,
+            92
+          ],
+          "sourceRegion": [
+            23,
+            50,
+            518,
+            121
+          ],
+          "profiles": [
+            "w72-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/body/r23-50-518-121/441x103.png",
+          "size": [
+            441,
+            103
+          ],
+          "sourceRegion": [
+            23,
+            50,
+            518,
+            121
+          ],
+          "profiles": [
+            "w80-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/body/r23-50-518-121/489x114.png",
+          "size": [
+            489,
+            114
+          ],
+          "sourceRegion": [
+            23,
+            50,
+            518,
+            121
+          ],
+          "profiles": [
+            "w88-dpi150"
+          ]
+        },
+        {
+          "file": "grid-images/body/r23-50-518-121/518x121.png",
+          "size": [
+            518,
+            121
+          ],
+          "sourceRegion": [
+            23,
+            50,
+            518,
+            121
+          ],
+          "profiles": [
+            "w72-dpi200",
+            "w80-dpi200",
+            "w88-dpi200"
+          ]
+        }
+      ],
+      "roles": [
+        "segmented-housing"
+      ]
+    }
+  }
+}
