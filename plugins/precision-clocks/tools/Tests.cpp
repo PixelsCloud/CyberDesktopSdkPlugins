@@ -3,25 +3,12 @@
 #include <cmath>
 #include <iostream>
 #include <limits>
-#include <map>
 #include <thread>
 
 #include "plugins/precision-clocks/Clock.h"
 #include "plugins/precision-clocks/tools/TestHost.h"
 
 namespace {
-// SDK Canvas keeps a separate 3s idle cache-retirement subscription. These
-// assertions count functional animation/data timers; destruction checks below
-// still require every subscription, including retirement, to be released.
-template <class H>
-auto functionalTimers(const H& host) {
-    auto result = host.timers;
-    std::erase_if(result, [](const auto& item) {
-        return item.second.interval == 3000;
-    });
-    return result;
-}
-
 using namespace precisionclock;
 unsigned checks = 0;
 bool passed = true;
@@ -180,7 +167,7 @@ void lifecycleTests() {
                 host.advance(33);
                 instance.render(frame);
             }
-            check(functionalTimers(host).size() == 1 && functionalTimers(host).begin()->second.interval > 33,
+            check(host.timers.size() == 1 && host.timers.begin()->second.interval > 33,
                   "quiet clocks keep one low-frequency wake without redundant frame timers");
             const auto image = bytes;
             instance.render(frame);
@@ -188,11 +175,11 @@ void lifecycleTests() {
             instance.setPaused(true);
             const auto redraws = host.redraws;
             host.advance(25 * 3600000ull);
-            check(functionalTimers(host).empty() && host.redraws == redraws,
+            check(host.timers.empty() && host.redraws == redraws,
                   "hidden instances have no callbacks or redraw requests");
             instance.setPaused(false);
             instance.render(frame);
-            check(functionalTimers(host).size() == 1 && bytes != image,
+            check(host.timers.size() == 1 && bytes != image,
                   "resume jumps directly to the current system date and time");
             const CdSettingValue start{sizeof(CdSettingValue), CD_SETTING_TOGGLE, "animation", 1};
             host.allowTimers = false;
@@ -215,9 +202,9 @@ void lifecycleTests() {
         first.setPaused(true);
         const CdSettingValue hide{sizeof(CdSettingValue), CD_SETTING_TOGGLE, "seconds", 0};
         first.applySettings(&hide, 1);
-        check(functionalTimers(shared).size() == 1 && second.settings.at("seconds").integer &&
-                  !first.settings.at("seconds").integer,
-              "pausing or editing one instance never changes another instance's timer or settings");
+        check(
+            shared.timers.size() == 1 && second.settings.at("seconds").integer && !first.settings.at("seconds").integer,
+            "pausing or editing one instance never changes another instance's timer or settings");
         std::vector<uint8_t> pixels(400 * 400 * 4);
         const CdFrame frame{sizeof(CdFrame), 400, 400, 1600, pixels.size(), pixels.data(), 2};
         CdLayout layout{};
@@ -361,7 +348,7 @@ void spacingTests() {
         Host host(kind);
         Instance instance(host.context(kind));
         bool margins = true, visible = true;
-        for (unsigned cell : {72u, 80u, 88u}) {
+        for (unsigned cell : {80u, 96u, 112u, 128u, 160u}) {
             for (double dpi : {1., 1.5, 2.}) {
                 const unsigned logicalWidth = cell * 2 - 6;
                 const unsigned logicalHeight = cell * 5 / 2 - 6;
@@ -381,26 +368,18 @@ void spacingTests() {
                     std::this_thread::sleep_for(std::chrono::milliseconds(3));
                 }
                 size_t ink = 0;
-                unsigned left = width, top = height, right = 0, bottom = 0;
                 for (unsigned y = 0; y < height; ++y) {
                     for (unsigned x = 0; x < width; ++x) {
                         if (bytes[(size_t(y) * width + x) * 4 + 3] > 32) {
                             ++ink;
-                            left = std::min(left, x);
-                            top = std::min(top, y);
-                            right = std::max(right, x + 1);
-                            bottom = std::max(bottom, y + 1);
+                            margins &= x >= width * .04 && x < width * .96 && y >= height * .08 && y < height * .92;
                         }
                     }
                 }
-                for (double inset : {left / dpi, top / dpi, (width - right) / dpi, (height - bottom) / dpi}) {
-                    margins &= inset >= 3 && inset <= 9;
-                }
-                // The new bracelet belongs to the complete watch silhouette.
-                visible &= ink > size_t(width) * height * .25 && ink < size_t(width) * height * .78;
+                visible &= ink > size_t(width) * height * .25 && ink < size_t(width) * height * .65;
             }
         }
-        check(margins, "complete watch and bracelet keep 6-12px outer margins in all three grid sizes and DPIs");
+        check(margins, "watch silhouette leaves visible gaps in all five grid sizes and three DPIs");
         check(visible, "complete watch remains readable without filling the tile or collapsing into a tiny dial");
     }
 }

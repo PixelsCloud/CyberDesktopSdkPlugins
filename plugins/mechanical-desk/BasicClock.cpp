@@ -133,17 +133,6 @@ double BasicFace::panelExtension() const {
     return 0;
 }
 
-Rect BasicFace::readout(unsigned index) const {
-    const auto area = impl_->skin.reflow(impl_->skin.absolute(impl_->spec.readouts.at(index)));
-    return {area.x + impl_->spec.visible.x, area.y + impl_->spec.visible.y, area.width, area.height};
-}
-
-Rect BasicFace::bounds(CdRect safe) {
-    impl_->skin.arrange(safe);
-    const auto size = impl_->skin.size();
-    return impl_->skin.display(impl_->skin.reflow({0, 0, size.width, size.height}), safe);
-}
-
 bool BasicFace::save(const std::filesystem::path& path, const CdFrame& frame) {
     return impl_->skin.save(path, frame);
 }
@@ -204,7 +193,7 @@ bool BasicFace::render(const cdsdk::Settings& settings, clockplugin::Time time, 
                 if (channel == 2 && !options.seconds) {
                     continue;
                 }
-                const auto area = inset(readout(i), options.sizePercent / 100);
+                const auto area = inset(spec.readouts[i], options.sizePercent / 100);
                 const auto& value = pose.values[channel];
                 const auto glyph = [&](int number) {
                     return std::wstring(1, wchar_t(L'0' + (i % 2 ? number % 10 : number / 10)));
@@ -240,7 +229,7 @@ bool BasicFace::render(const cdsdk::Settings& settings, clockplugin::Time time, 
             }
             return;
         }
-        auto area = inset(readout(0), options.sizePercent / 100);
+        auto area = inset(spec.readouts[0], options.sizePercent / 100);
         const auto caption = clockplugin::dateCaption(time, options, spec.columns < 4);
         if (!caption.empty()) {
             const double h = area.height * .22;

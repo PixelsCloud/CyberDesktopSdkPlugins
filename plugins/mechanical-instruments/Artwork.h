@@ -14,7 +14,6 @@ namespace mechanicalart {
 using cybercanvas::Canvas;
 using cybercanvas::Point;
 using cybercanvas::Rect;
-using cybercanvas::Size;
 inline constexpr uint32_t kIvory = 0xf1e8d0ff;
 inline constexpr uint32_t kBrass = 0xd9b46cff;
 
@@ -23,17 +22,8 @@ enum class Kind { Timer, Disk, Player, Weather };
 struct Stage {
     double scale = 1;
     Point origin;
-    Point horizontalBand{}, verticalBand{};
-    Size expansion{};
-    double rigidColumn = 0;
-    Point verticalBand2{};
-    Rect available{};
-    Rect visible{};
 
     Rect map(Rect r) const;
-    Rect place(Rect r) const;
-    Rect local(Rect r) const;
-    void frame(Canvas& canvas, const cybercanvas::ImageData& image, Rect source) const;
 
     template <class Paint>
     void draw(Canvas& canvas, Paint&& paint) const {
@@ -48,12 +38,6 @@ struct Stage {
 private:
     void drawImpl(Canvas& canvas, void* context, void (*paint)(void*)) const;
 };
-
-Stage fitFrame(Rect available, Rect visible, Point horizontalBand = {}, Point verticalBand = {},
-               double rigidColumn = 0);
-
-enum class Mount { Instrument, Fan, Weather, Counter };
-void mounting(Canvas& canvas, const Stage& stage, Rect device, Rect available, Mount kind = Mount::Instrument);
 
 Stage arrange(Kind kind, double width, double height);
 

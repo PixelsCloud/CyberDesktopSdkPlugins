@@ -220,11 +220,11 @@ void Renderer::syncInput(Spec spec, const cdsdk::Settings& settings, View view, 
                      {3, layout.stage.map(layout.header), "Today"}};
             if (spec.rows >= 4) {
                 const auto month = monthGrid(view.selected, settings.at("week_start").text == "monday");
-                const cybercanvas::CalendarGrid grid{layout.stage.local(layout.dates), size_t(month.rows)};
+                const cybercanvas::CalendarGrid grid{layout.dates, size_t(month.rows)};
                 for (size_t i = 0; i < size_t(month.rows * 7); ++i) {
                     const auto day = month.dates[i];
                     if (valid(day) && (day.month == view.selected.month || settings.at("adjacent_days").integer)) {
-                        items.push_back({uint32_t(100 + i), layout.stage.place(grid.cell(i)),
+                        items.push_back({uint32_t(100 + i), layout.stage.map(grid.cell(i)),
                                          std::to_string(day.year) + "-" + std::to_string(day.month) + "-" +
                                              std::to_string(day.day)});
                     }

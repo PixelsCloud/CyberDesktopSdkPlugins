@@ -31,7 +31,7 @@ void glyph(cybercanvas::Canvas& canvas, int digit, double reveal = 1) {
 bool drawMechanicalBrick(BasicFace& face, const brickclock::Model& model, const cdsdk::Settings&, const CdFrame& frame,
                          CdRect safe) {
     return face.renderContent(frame, safe, [&](cybercanvas::Canvas& canvas) {
-        const auto r = face.readout(0);
+        const auto r = kMechanicalBrick.readouts[0];
         const double s = std::min(r.width / 730, r.height / 146);
         const double x = r.x + (r.width - 730 * s) / 2 - 154 * s;
         const double y = r.y + (r.height - 146 * s) / 2 - 46 * s;

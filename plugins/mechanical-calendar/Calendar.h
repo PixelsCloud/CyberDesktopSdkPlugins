@@ -13,7 +13,6 @@
 #include <memory>
 #include <span>
 
-#include "plugins/mechanical-instruments/Artwork.h"
 #include "plugins/widget-suite/Widget.h"
 
 namespace mechanicalcalendar {
@@ -40,7 +39,6 @@ Month month(Date today, int offset, bool monday);
 std::wstring headerDigits(Date date);
 
 struct Geometry {
-    mechanicalart::Stage stage;
     cybercanvas::Rect body, grid, yearLabel, monthLabel;
     std::array<cybercanvas::Rect, 6> wheels;
     std::array<cybercanvas::Rect, 2> buttons;

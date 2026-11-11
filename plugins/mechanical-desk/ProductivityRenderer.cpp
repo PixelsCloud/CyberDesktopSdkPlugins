@@ -30,7 +30,6 @@ void Renderer::pause(bool paused) {
 }
 
 void Renderer::syncInput(Spec spec, const cdsdk::Settings&, const Data&, CdRect safe) {
-    skin_->arrange(safe);
     std::vector<cdsdk::Controls::Item> items;
     if (spec.kind == Kind::Timer) {
         items.push_back({1, skin_->region("start"), "Start or pause timer"});

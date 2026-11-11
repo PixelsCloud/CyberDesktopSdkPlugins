@@ -44,14 +44,12 @@ public:
               double scale);
 
 private:
-    // The pixel implementation shares this renderer contract without linking
-    // the mechanical artwork implementation. Keep deletion in its owner module.
+    // Keep destruction in the mechanical renderer module.
     std::unique_ptr<ArtworkRenderer, void (*)(ArtworkRenderer*)> artwork_{nullptr, nullptr};
     void stationary(cybercanvas::Canvas& canvas, const Model& model, Appearance appearance);
     cdsdk::Images images_;
     std::filesystem::path assetRoot_;
     cybercanvas::OffscreenSurface backdrop_;
-    cybercanvas::Rect enclosure_{};
     Microsoft::WRL::ComPtr<ID2D1RenderTarget> owner_;
     uint32_t width_ = 0, height_ = 0;
     double dpi_ = 0, scale_ = 0;

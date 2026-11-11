@@ -66,7 +66,6 @@ public:
     void pause(bool paused);
     cdsdk::ImageSlotStats assets() const;
     void draw(cybercanvas::Canvas& canvas, const State& state, const Options& options, double scale);
-    void bracelet(cybercanvas::Canvas& canvas, double top, double bottom, double scale);
 
 private:
     void base(cybercanvas::Canvas& canvas, const Options& options);
@@ -79,8 +78,6 @@ private:
     cdsdk::Images images_;
     std::shared_ptr<const cybercanvas::ImageData> face_, brass_;
     cybercanvas::OffscreenSurface backdrop_;
-    cybercanvas::OffscreenSurface bracelet_;
-    double braceletTop_ = 0, braceletBottom_ = 0, braceletScale_ = 0;
     std::array<cybercanvas::OffscreenSurface, 6> wheels_;
     uint64_t revision_ = 0, cachedRevision_ = 0;
     uint32_t edge_ = 0, pixels_ = 0;

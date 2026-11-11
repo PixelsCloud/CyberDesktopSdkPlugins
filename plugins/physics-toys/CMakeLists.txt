@@ -16,7 +16,7 @@ target_link_libraries(cd_physics_toys_core PUBLIC CyberDesktopSDK::SDK CyberCanv
 target_include_directories(cd_physics_toys_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/../..")
 target_compile_options(cd_physics_toys_core PRIVATE /utf-8 /W4)
 set_target_properties(cd_physics_toys_core PROPERTIES MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
-foreach(variant chime-2x2 chime-3x2 clock-2x4 clock-1x4 mechanical-chime-2x2 mechanical-clock-2x4 mechanical-clock-1x4)
+foreach(variant chime-2x2 chime-3x2 clock-1x4 mechanical-chime-2x2 mechanical-clock-1x4)
   set(base_variant "${variant}")
   set(mechanical 0)
   set(style "")

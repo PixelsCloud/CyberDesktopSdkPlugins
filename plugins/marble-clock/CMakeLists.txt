@@ -17,7 +17,7 @@ target_link_libraries(cd_marble_clock_core PUBLIC CyberDesktopSDK::SDK CyberCanv
 add_custom_target(cd_marble_clock_package)
 add_custom_target(cd_marble_clock_assets)
 set(marble_targets cd_marble_clock_core)
-foreach(layout 6x2 4x2)
+foreach(layout 4x2)
   set(target "cd_marble_clock_${layout}")
   set(id "com.cyberdesktop.clock.marble.${layout}")
   add_library(${target} MODULE Plugin.cpp)

@@ -142,7 +142,7 @@ Geometry arrange(Kind kind, double width, double height, double dpi, bool second
         throw std::invalid_argument("Invalid mechanical pixel geometry");
     }
     const auto plate = housing(kind);
-    const double margin = 3.5;
+    const double margin = std::min(width, height) * .025;
     auto view = cybercanvas::sceneViewport({margin, margin, width - margin * 2, height - margin * 2},
                                            {plate.visible.width, plate.visible.height});
     if (!isClock(kind)) {
@@ -153,9 +153,7 @@ Geometry arrange(Kind kind, double width, double height, double dpi, bool second
         view.origin = {(width - plate.visible.width * view.scale) / 2,
                        (height - plate.visible.height * view.scale) / 2};
     }
-    // Both clock and spectrum faces have a quiet, straight display section.
-    // Extend that section while the machined ends, screws and feet stay uniform.
-    const double extension = width - margin * 2 - plate.visible.width * view.scale;
+    const double extension = isClock(kind) ? 0 : width - margin * 2 - plate.visible.width * view.scale;
     const auto map = [&](cybercanvas::Rect source) {
         return cybercanvas::Rect{view.origin.x - extension / 2 + (source.x - plate.visible.x) * view.scale,
                                  view.origin.y + (source.y - plate.visible.y) * view.scale, source.width * view.scale,

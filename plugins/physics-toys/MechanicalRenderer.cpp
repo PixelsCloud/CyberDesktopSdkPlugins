@@ -44,45 +44,6 @@ void spring(Canvas& canvas, Point a, Point b) {
 
 struct MechanicalRenderer::Impl {
     mechanicalart::Artwork art;
-    Rect frame;
-
-    void stand(Canvas& canvas, const Model& model, double scale) {
-        const double unit = 1 / scale;
-        const double right = frame.x + frame.width, bottom = frame.y + frame.height;
-        for (bool left : {true, false}) {
-            const double x = left ? frame.x + 3 * unit : right - 3 * unit;
-            const double top = left ? x + 2 * unit : x - 2 * unit;
-            canvas.line(top, frame.y + 2 * unit, x, bottom - 3 * unit, 0x354347ff, 3 * unit);
-            canvas.line(top - .4 * unit, frame.y + 2 * unit, x - .4 * unit, bottom - 3 * unit, 0xc3cdcbff, 1.25 * unit);
-            canvas.gradientBox({left ? frame.x : right - 12 * unit, bottom - 4 * unit, 12 * unit, 4 * unit}, unit,
-                               0xbcc7c4ff, 0x465257ff);
-        }
-        if (model.kind() == Kind::Chime) {
-            canvas.gradientBox({frame.x, frame.y, frame.width, 6 * unit}, 1.5 * unit, 0xc5cfcdff, 0x465052ff);
-            canvas.gradientBox({frame.x + 7 * unit, frame.y + 2 * unit, frame.width - 14 * unit, 2 * unit}, unit,
-                               0x364247ff, 0x182528ff);
-            for (double x : {frame.x + 3 * unit, right - 3 * unit}) {
-                canvas.oval(x, frame.y + 3 * unit, 1.1 * unit, 1.1 * unit, mechanicalart::kBrass);
-            }
-            cord(canvas, {130, frame.y + 6 * unit}, {130, 5}, 1.4);
-        } else {
-            for (const auto& piece : model.pieces()) {
-                const auto anchor = model.anchor(piece);
-                cord(canvas, {anchor.x * 100, frame.y + 29}, {anchor.x * 100, anchor.y * 100}, 1.2);
-            }
-        }
-    }
-
-    void beam(Canvas& canvas, double sceneScale) {
-        const auto source = hangingPart("spring-beam");
-        const auto stage = mechanicalart::fitFrame({frame.x, frame.y, frame.width, 30}, source.visible, {900, 1200});
-        const auto image = art.material(canvas, "beam", source.size.width * stage.scale * sceneScale);
-        if (image) {
-            stage.draw(canvas, [&] {
-                stage.frame(canvas, *image, {0, 0, source.size.width, source.size.height});
-            });
-        }
-    }
 
     void sprite(Canvas& canvas, const char* slot, const char* part, Rect bounds, double sceneScale) {
         const auto source = hangingPart(part);
@@ -127,15 +88,10 @@ struct MechanicalRenderer::Impl {
                 style.tabularFigures = true;
                 style.wrap = false;
                 const auto digits = model.digits().empty() ? L"000000" : model.digits();
-                const auto fitted =
-                    canvas.fitTextInk(std::wstring(1, digits[i]), style, {-17, faceCenter - 45, 34, 90});
-                canvas.brush->SetColor(cybercanvas::color(mechanicalart::kIvory));
-                canvas.brush->SetOpacity(1);
-                canvas.target->DrawTextLayout(D2D1::Point2F(float(fitted.origin.x), float(fitted.origin.y)),
-                                              fitted.layout.Get(), canvas.brush.Get());
+                canvas.text(std::wstring(1, digits[i]), style, {-17, faceCenter - 45, 34, 90}, mechanicalart::kIvory);
             });
         }
-        beam(canvas, sceneScale);
+        sprite(canvas, "beam", "spring-beam", {5, 0, 350, 30}, sceneScale);
         const double y = compact ? 79 : 152;
         for (double x : {120.5, 232.5}) {
             for (double offset : {-6., 6.}) {
@@ -206,18 +162,7 @@ bool MechanicalRenderer::pending() const {
     return impl_->art.pending();
 }
 
-cybercanvas::SceneViewport MechanicalRenderer::viewport(CdRect safe, Size world) {
-    constexpr double clearance = 24;
-    const auto view = cybercanvas::sceneViewport({safe.x + 3.5, safe.y + 3.5, safe.width - 7, safe.height - 7},
-                                                 {world.width + clearance * 2, world.height + clearance * 2});
-    const Point origin{view.origin.x + clearance * view.scale, view.origin.y + clearance * view.scale};
-    impl_->frame = {(safe.x + 3.5 - origin.x) / view.scale, (safe.y + 3.5 - origin.y) / view.scale,
-                    (safe.width - 7) / view.scale, (safe.height - 7) / view.scale};
-    return {{origin.x, origin.y, world.width * view.scale, world.height * view.scale}, origin, view.scale};
-}
-
 void MechanicalRenderer::draw(Canvas& canvas, const Model& model, const Appearance& appearance, double scale) {
-    impl_->stand(canvas, model, scale);
     if (model.kind() == Kind::Clock) {
         impl_->clock(canvas, model, appearance, scale);
     } else {

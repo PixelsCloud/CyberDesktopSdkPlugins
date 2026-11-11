@@ -5,11 +5,14 @@
 
 #include <CubismModelSettingJson.hpp>
 #include <Model/CubismUserModel.hpp>
+#include <QHash>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QString>
 #include <QStringList>
 #include <array>
 #include <functional>
+#include <map>
 #include <memory>
 #include <vector>
 
@@ -32,11 +35,17 @@ public:
     QJsonObject animation() const;
 
 private:
+    struct MotionDeleter {
+        void operator()(Csm::ACubismMotion* motion) const;
+    };
+
+    using Motion = std::unique_ptr<Csm::ACubismMotion, MotionDeleter>;
+
     void startMotion(const QString& name, int priority);
     std::unique_ptr<Csm::CubismModelSettingJson> settings_;
     std::vector<Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>> textures_;
-    QHash<QString, Csm::ACubismMotion*> motions_;
-    QHash<QString, Csm::ACubismMotion*> expressions_;
+    std::map<QString, Motion> motions_;
+    std::map<QString, Motion> expressions_;
     QHash<QString, std::vector<bool>> motionParameters_;
     QHash<QString, bool> motionOpacity_;
     QJsonObject options_;

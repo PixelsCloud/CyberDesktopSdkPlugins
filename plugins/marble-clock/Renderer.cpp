@@ -252,19 +252,10 @@ cdsdk::ImageSlotStats Renderer::assetStats() const {
     return images_.stats();
 }
 
-void Renderer::enclosure(Rect bounds) {
-    if (bounds.x != enclosure_.x || bounds.y != enclosure_.y || bounds.width != enclosure_.width ||
-        bounds.height != enclosure_.height) {
-        enclosure_ = bounds;
-        backdrop_.reset();
-    }
-}
-
 void Renderer::stationary(Canvas& c, const Geometry& shape, Appearance appearance) {
     if (appearance.background) {
-        if (mechanicalart::physicsmaterials::plate(
-                c, images_, true,
-                shape.width<1000, enclosure_.width> 0 ? enclosure_ : Rect{0, 0, shape.width, kHeight})) {
+        if (mechanicalart::physicsmaterials::plate(c, images_, true, shape.width < 1000,
+                                                   {0, 0, shape.width, kHeight})) {
             if (appearance.light) {
                 c.box(28, 47, shape.width - 56, 275, 12, 0xd6e0df22);
             }
@@ -336,12 +327,11 @@ void Renderer::stationary(Canvas& c, const Geometry& shape, Appearance appearanc
 
 void Renderer::draw(Canvas& c, const Model& model, Appearance appearance, double scale) {
     const auto& shape = model.shape();
-    const auto cacheBounds = enclosure_.width > 0 ? enclosure_ : Rect{0, 0, shape.width, kHeight};
     const double dpi = c.devicePixelRatio();
     mechanicalart::physicsmaterials::requestPlate(images_, assetRoot_, shape.width < 1000, shape.width * scale * dpi);
     pollAssets();
-    const auto width = uint32_t(std::clamp(std::ceil(cacheBounds.width * scale * dpi), 1., 4096.));
-    const auto height = uint32_t(std::clamp(std::ceil(cacheBounds.height * scale * dpi), 1., 4096.));
+    const auto width = uint32_t(std::clamp(std::ceil(shape.width * scale * dpi), 1., 4096.));
+    const auto height = uint32_t(std::clamp(std::ceil(kHeight * scale * dpi), 1., 4096.));
     if (uint64_t(width) * height <= 2 * 1024 * 1024) {
         const cybercanvas::SurfaceSize size{width, height, dpi};
         if (!backdrop_.matches(c.target.Get(), size) || scale != scale_ || appearance.light != appearance_.light ||
@@ -349,18 +339,14 @@ void Renderer::draw(Canvas& c, const Model& model, Appearance appearance, double
             cachedAssetRevision_ != assetRevision_) {
             c.renderLayer(backdrop_, size, [&](auto& cached) {
                 cached.scale(scale, scale);
-                cached.translate(-cacheBounds.x, -cacheBounds.y);
                 stationary(cached, shape, appearance);
             });
             scale_ = scale;
             appearance_ = appearance;
             cachedAssetRevision_ = assetRevision_;
         }
-        c.target->DrawBitmap(
-            backdrop_.bitmap(),
-            D2D1::RectF(float(cacheBounds.x), float(cacheBounds.y), float(cacheBounds.x + cacheBounds.width),
-                        float(cacheBounds.y + cacheBounds.height)),
-            1, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+        c.target->DrawBitmap(backdrop_.bitmap(), D2D1::RectF(0, 0, float(shape.width), float(kHeight)), 1,
+                             D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
     } else {
         backdrop_.reset();
         stationary(c, shape, appearance);

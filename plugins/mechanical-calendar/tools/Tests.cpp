@@ -8,7 +8,6 @@
 #include <filesystem>
 #include <iostream>
 #include <limits>
-#include <map>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -20,18 +19,6 @@
 #include "plugins/mechanical-calendar/tools/TestHost.h"
 
 namespace {
-// SDK Canvas keeps a separate 3s idle cache-retirement subscription. These
-// assertions count functional animation/data timers; destruction checks below
-// still require every subscription, including retirement, to be released.
-template <class H>
-auto functionalTimers(const H& host) {
-    auto result = host.timers;
-    std::erase_if(result, [](const auto& item) {
-        return item.second.interval == 3000;
-    });
-    return result;
-}
-
 using namespace mechanicalcalendar;
 using testing::Host;
 
@@ -104,19 +91,19 @@ void lifecycle() {
     {
         const auto context = host.context(".");
         Instance a(context), b(context);
-        check(functionalTimers(host).size() == 2 && a.displayed().today == Date{2026, 10, 13},
+        check(host.timers.size() == 2 && a.displayed().today == Date{2026, 10, 13},
               "Instances start with independent minute watchers and real host dates");
         check(a.navigate(1) == CD_OK && a.offset() == 1 && a.rolling() && b.offset() == 0,
               "Navigation changes only this instance and starts the wheel transition");
         host.advance(250);
-        check(!a.rolling() && functionalTimers(host).size() == 2,
+        check(!a.rolling() && host.timers.size() == 2,
               "Wheel transition finishes and releases its fast update cadence");
         const auto calls = host.callbacks;
         host.advance(120000);
         check(host.callbacks - calls <= 6,
               "Idle calendar checks the date at minute cadence rather than animation rate");
         host.allowTimers = false;
-        check(a.navigate(2) != CD_OK && a.offset() == 1 && !a.rolling() && functionalTimers(host).size() == 2,
+        check(a.navigate(2) != CD_OK && a.offset() == 1 && !a.rolling() && host.timers.size() == 2,
               "Failed animation timer preserves the existing month and watcher");
         host.allowTimers = true;
         check(a.navigate(14) == CD_OK, "Calendar accepts a later month within the supported range");
@@ -152,10 +139,10 @@ void lifecycle() {
         const auto hidden = a.displayed();
         host.unixMs += 86400000;
         host.advance(60000);
-        check(a.displayed() == hidden && functionalTimers(host).size() == 1,
+        check(a.displayed() == hidden && host.timers.size() == 1,
               "Hidden calendar stops all polling and keeps its state");
         a.setPaused(false);
-        check(a.displayed().today.day == 14 && a.offset() == -1 && functionalTimers(host).size() == 2,
+        check(a.displayed().today.day == 14 && a.offset() == -1 && host.timers.size() == 2,
               "Resume refreshes the actual local date and preserves the viewed month offset");
         CdLayout layout{};
         layout.struct_size = sizeof(layout);

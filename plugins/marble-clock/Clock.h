@@ -37,7 +37,6 @@ public:
     bool pendingAssets() const;
     void pauseAssets(bool paused);
     cdsdk::ImageSlotStats assetStats() const;
-    void enclosure(cybercanvas::Rect bounds);
     void draw(cybercanvas::Canvas& canvas, const Model& model, Appearance appearance, double scale);
 
 private:
@@ -50,7 +49,6 @@ private:
     uint64_t assetRevision_ = 0, cachedAssetRevision_ = 0;
     double scale_ = 0;
     Appearance appearance_;
-    cybercanvas::Rect enclosure_{};
 };
 
 class Instance {

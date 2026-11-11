@@ -36,18 +36,6 @@
     "rows": 1
   },
   {
-    "id": "com.cyberdesktop.steamdesk.clock.spring.4x2",
-    "folder": "clock-spring-4x2",
-    "art": "spring-4x2",
-    "order": 4,
-    "family": "spring",
-    "name": "蒸汽朋克弹簧数字时钟 4×2",
-    "sourceId": "com.cyberdesktop.physics.springclock.mechanical.2x4",
-    "source": "plugins/physics-toys/packages/mechanical-clock-2x4/plugin.textproto",
-    "columns": 4,
-    "rows": 2
-  },
-  {
     "id": "com.cyberdesktop.steamdesk.clock.marble.4x2",
     "folder": "clock-marble-4x2",
     "art": "marble-clock-4x2",
@@ -57,18 +45,6 @@
     "sourceId": "com.cyberdesktop.clock.marble.4x2",
     "source": "plugins/marble-clock/packages/4x2/plugin.textproto",
     "columns": 4,
-    "rows": 2
-  },
-  {
-    "id": "com.cyberdesktop.steamdesk.clock.marble.6x2",
-    "folder": "clock-marble-6x2",
-    "art": "marble-clock-6x2",
-    "order": 6,
-    "family": "marble",
-    "name": "蒸汽朋克滚珠轨道时钟 6×2",
-    "sourceId": "com.cyberdesktop.clock.marble.6x2",
-    "source": "plugins/marble-clock/packages/6x2/plugin.textproto",
-    "columns": 6,
     "rows": 2
   },
   {
@@ -177,36 +153,6 @@
     "renderer": "artwork"
   },
   {
-    "id": "com.cyberdesktop.steamdesk.weather.2x1",
-    "folder": "weather-2x1",
-    "name": "蒸汽朋克天气 2×1",
-    "art": "weather-2x1",
-    "order": 14,
-    "family": "weather",
-    "sourceId": "com.cyberdesktop.weather.mechanical.1x2",
-    "source": "plugins/mechanical-instruments/packages/weather-1x2/plugin.textproto",
-    "columns": 2,
-    "rows": 1,
-    "runtimeFamily": "weather",
-    "runtimeKind": 0,
-    "renderer": "artwork"
-  },
-  {
-    "id": "com.cyberdesktop.steamdesk.weather.4x1",
-    "folder": "weather-4x1",
-    "name": "蒸汽朋克天气 4×1",
-    "art": "weather-4x1",
-    "order": 15,
-    "family": "weather",
-    "sourceId": "com.cyberdesktop.weather.mechanical.1x4",
-    "source": "plugins/mechanical-instruments/packages/weather-1x4/plugin.textproto",
-    "columns": 4,
-    "rows": 1,
-    "runtimeFamily": "weather",
-    "runtimeKind": 0,
-    "renderer": "artwork"
-  },
-  {
     "id": "com.cyberdesktop.steamdesk.weather.4x2",
     "folder": "weather-4x2",
     "name": "蒸汽朋克天气 4×2",
@@ -265,21 +211,6 @@
     "rows": 2,
     "runtimeFamily": "air",
     "runtimeKind": 0,
-    "renderer": "artwork"
-  },
-  {
-    "id": "com.cyberdesktop.steamdesk.monitor.1x1",
-    "folder": "monitor-1x1",
-    "order": 20,
-    "family": "monitor",
-    "name": "蒸汽朋克系统监控 1×1",
-    "sourceId": "com.cyberdesktop.systeminfo.mechanical.1x1",
-    "source": "plugins/mechanical-instruments/packages/monitor-1x1/plugin.textproto",
-    "columns": 1,
-    "rows": 1,
-    "runtimeFamily": "monitor",
-    "runtimeKind": 0,
-    "art": "monitor-1x1",
     "renderer": "artwork"
   },
   {
@@ -568,21 +499,6 @@
     "renderer": "artwork"
   },
   {
-    "id": "com.cyberdesktop.steamdesk.beat-machine.6x2",
-    "folder": "beat-machine-6x2",
-    "name": "蒸汽朋克节拍弹珠台 6×2",
-    "art": "beat-machine-6x2",
-    "order": 40,
-    "family": "beat",
-    "sourceId": "com.cyberdesktop.music.beat-machine.6x2",
-    "source": "plugins/beat-machine/packages/6x2/plugin.textproto",
-    "columns": 6,
-    "rows": 2,
-    "runtimeFamily": "beat",
-    "runtimeKind": 0,
-    "renderer": "artwork"
-  },
-  {
     "id": "com.cyberdesktop.steamdesk.windchime.2x2",
     "folder": "windchime-2x2",
     "name": "蒸汽朋克风铃 2×2",
@@ -610,21 +526,6 @@
     "rows": 1,
     "runtimeFamily": "sign",
     "runtimeKind": 0,
-    "renderer": "artwork"
-  },
-  {
-    "id": "com.cyberdesktop.steamdesk.hourglass.1x1",
-    "folder": "hourglass-1x1",
-    "order": 43,
-    "family": "hourglass",
-    "name": "蒸汽朋克沙漏 1×1",
-    "sourceId": "com.cyberdesktop.hourglass.mechanical.1x1",
-    "source": "plugins/mechanical-hourglass/packages/1x1/plugin.textproto",
-    "columns": 1,
-    "rows": 1,
-    "runtimeFamily": "hourglass",
-    "runtimeKind": 0,
-    "art": "hourglass-1x1",
     "renderer": "artwork"
   },
   {

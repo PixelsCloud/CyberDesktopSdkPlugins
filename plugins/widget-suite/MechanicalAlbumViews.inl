@@ -38,14 +38,11 @@ void mechanicalAlbum(const cdsdk::Settings& settings, const Photo& photo, const 
             // The matte follows the authored outer silhouette, excluding the tiny
             // isolated alpha/color fringes around the generated PNG cutout.
             ComPtr<ID2D1RoundedRectangleGeometry> casing;
-            const auto outer = layout.stage.local({28, 41, 944, 539});
-            require(factory->CreateRoundedRectangleGeometry(
-                D2D1::RoundedRect(D2D1::RectF(float(outer.x), float(outer.y), float(outer.x + outer.width),
-                                              float(outer.y + outer.height)),
-                                  58, 58),
-                casing.GetAddressOf()));
+            require(factory->CreateRoundedRectangleGeometry(D2D1::RoundedRect(D2D1::RectF(28, 41, 972, 580), 58, 58),
+                                                            casing.GetAddressOf()));
             canvas.masked(casing.Get(), [&] {
-                layout.stage.frame(canvas, *body, {0, 0, 1000, 992000. / 1586});
+                canvas.image(*body, {0, 0, 1000, 992000. / 1586},
+                             {.fit = cybercanvas::ImageFit::Stretch, .clip = false});
             });
         });
     }

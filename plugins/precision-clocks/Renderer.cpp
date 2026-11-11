@@ -437,44 +437,6 @@ void Renderer::hands(Canvas& c, const State& state, const Options& value) {
     c.oval(p.x - 2, p.y - 2, 6, 6, metalTop);
 }
 
-void Renderer::bracelet(Canvas& c, double top, double bottom, double scale) {
-    const auto bounds = spec_.artworkBounds;
-    const double width = bounds.width * .35;
-    const double left = spec_.center.x - width / 2;
-    const bool gold = spec_.kind == Kind::Dress;
-    const double dpi = c.devicePixelRatio();
-    const cybercanvas::SurfaceSize size{uint32_t(std::ceil(width * scale * dpi)),
-                                        uint32_t(std::ceil((bottom - top) * scale * dpi)), dpi};
-    if (!bracelet_.matches(c.target.Get(), size) || top != braceletTop_ || bottom != braceletBottom_ ||
-        scale != braceletScale_) {
-        c.renderLayer(bracelet_, size, [&](Canvas& layer) {
-            layer.scale(scale, scale);
-            layer.translate(-left, -top);
-            const auto links = [&](double start, double end) {
-                const unsigned count = std::max(1u, unsigned(std::ceil((end - start) / 57)));
-                const double pitch = (end - start) / count;
-                for (unsigned i = 0; i < count; ++i) {
-                    const double y = start + i * pitch;
-                    layer.gradientBox({left, y, width, pitch - 2}, 5, gold ? 0xd8bc8aff : 0xbec6c8ff,
-                                      gold ? 0x645039ff : 0x3b454aff);
-                    layer.gradientBox({left + width * .23, y + 2, width * .54, pitch - 6}, 3,
-                                      gold ? 0xf1dbb2ff : 0xe0e5e4ff, gold ? 0x9f7c51ff : 0x7a8589ff);
-                    layer.line(left + 4, y + 2, left + width - 4, y + 2, 0xffffff65, 1.5);
-                    layer.line(left + width * .22, y + 3, left + width * .22, y + pitch - 4, 0x172024bb, 1.8);
-                    layer.line(left + width * .78, y + 3, left + width * .78, y + pitch - 4, 0x172024bb, 1.8);
-                }
-            };
-            links(top, bounds.y + 130);
-            links(bounds.y + bounds.height - 130, bottom);
-        });
-        braceletTop_ = top;
-        braceletBottom_ = bottom;
-        braceletScale_ = scale;
-    }
-    c.target->DrawBitmap(bracelet_.bitmap(), D2D1::RectF(float(left), float(top), float(left + width), float(bottom)),
-                         1, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
-}
-
 void Renderer::draw(Canvas& c, const State& state, const Options& value, double scale) {
     prepare(c, value, scale);
     const auto paint = [&] {

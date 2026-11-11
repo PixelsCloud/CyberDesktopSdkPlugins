@@ -85,9 +85,11 @@ void BrickInstance::input(const CdInput& input) {
     if (safe_.width <= 12 || safe_.height <= 12) {
         return;
     }
-    const auto bounds = renderer_.bounds(safe_);
-    if (!std::isfinite(input.x) || !std::isfinite(input.y) || input.x < bounds.x || input.y < bounds.y ||
-        input.x > bounds.x + bounds.width || input.y > bounds.y + bounds.height) {
+    const auto bounds = cybercanvas::sceneViewport({6.25, 6.25, safe_.width - 12.5, safe_.height - 12.5},
+                                                   {kMechanicalBrick.visible.width, kMechanicalBrick.visible.height})
+                            .bounds;
+    const double x = input.x - safe_.x, y = input.y - safe_.y;
+    if (x < bounds.x || y < bounds.y || x > bounds.x + bounds.width || y > bounds.y + bounds.height) {
         return;
     }
     if (!frozen() && input.kind == CD_INPUT_DOUBLE_CLICK && (input.buttons & CD_BUTTON_LEFT)) {

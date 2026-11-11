@@ -121,10 +121,12 @@ void drawMechanicalAir(cybercanvas::Canvas& canvas, mechanicalart::Artwork& artw
     const auto plate = mechanicalPlate(spec);
     const wchar_t* indexLabel = data.cached ? (english ? L"AQI · Cached" : L"AQI · 缓存") : L"AQI";
     const auto area = mechanicalart::physicsmaterials::sceneBounds(width, height);
-    const auto stage = mechanicalart::fitFrame(area, plate.source.visible);
+    const auto view = cybercanvas::sceneViewport(area, {plate.source.visible.width, plate.source.visible.height});
+    const mechanicalart::Stage stage{
+        view.scale,
+        {view.origin.x - plate.source.visible.x * view.scale, view.origin.y - plate.source.visible.y * view.scale}};
     const auto body = artwork.material(canvas, "body", plate.source.size.width * stage.scale);
     stage.draw(canvas, [&] {
-        mechanicalart::mounting(canvas, stage, plate.source.visible, area);
         if (body) {
             drawAirPlate(canvas, *body, spec, plate.source.size);
         } else {
@@ -147,13 +149,13 @@ void drawMechanicalAir(cybercanvas::Canvas& canvas, mechanicalart::Artwork& artw
             }
             if (i == 0) {
                 if (spec.rows == 1) {
-                    mechanicalart::text(canvas, city, {center.x - r * .48, center.y - r * .40, r * .96, r * .25},
-                                        r * .20, mechanicalart::kIvory, false);
+                    mechanicalart::text(canvas, city, {center.x - r * .62, center.y - r * .64, r * 1.24, r * .32},
+                                        r * .24, mechanicalart::kIvory, false);
                 } else {
-                    mechanicalart::text(canvas, city, {center.x - r * .48, center.y - r * .44, r * .96, r * .19},
-                                        r * .16, mechanicalart::kIvory, false);
-                    mechanicalart::text(canvas, indexLabel, {center.x - r * .48, center.y - r * .23, r * .96, r * .15},
-                                        r * .11, mechanicalart::kIvory, false);
+                    mechanicalart::text(canvas, city, {center.x - r * .52, center.y - r * .65, r * 1.04, r * .22},
+                                        r * .17, mechanicalart::kIvory, false);
+                    mechanicalart::text(canvas, indexLabel, {center.x - r * .55, center.y - r * .42, r * 1.1, r * .18},
+                                        r * .125, mechanicalart::kIvory, false);
                 }
             } else {
                 const double labelSize = spec.rows == 1 ? .25 : .19;

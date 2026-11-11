@@ -5,8 +5,10 @@ void drawMechanicalInputCounter(cybercanvas::Canvas& canvas, mechanicalart::Artw
                                 const CounterDrums* drums, double width, double height, uint64_t now) {
     // One uniform transform preserves the round badges, screws and curved drums.
     const cybercanvas::Rect visible{7, 172, 2116, 403};
-    const cybercanvas::Rect available{3.5, 3.5, width - 7, height - 7};
-    const auto stage = mechanicalart::fitFrame(available, visible);
+    const auto view = cybercanvas::sceneViewport({width * .055, height * .08, width * .89, height * .84},
+                                                 {visible.width, visible.height});
+    const mechanicalart::Stage stage{view.scale,
+                                     {view.origin.x - visible.x * view.scale, view.origin.y - visible.y * view.scale}};
     const auto body = artwork.material(canvas, "body", 2137 * stage.scale);
     const auto keyboard = counterDigits(stats.keyboard_today), mouse = counterDigits(stats.mouse_today);
     CounterDrums::Positions positions{};
@@ -18,7 +20,6 @@ void drawMechanicalInputCounter(cybercanvas::Canvas& canvas, mechanicalart::Artw
         positions = drums->sample(now);
     }
     stage.draw(canvas, [&] {
-        mechanicalart::mounting(canvas, stage, visible, available, mechanicalart::Mount::Counter);
         canvas.clipped(visible, [&] {
             if (body) {
                 canvas.image(*body, {0, 0, 2137, 736}, {.fit = cybercanvas::ImageFit::Stretch, .clip = false});

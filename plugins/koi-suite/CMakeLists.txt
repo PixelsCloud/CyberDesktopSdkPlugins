@@ -24,7 +24,7 @@ target_compile_definitions(cd_koi_core PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN UNICO
 target_compile_options(cd_koi_core PRIVATE /utf-8 /W4)
 set_target_properties(cd_koi_core PROPERTIES MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
 
-foreach(size IN ITEMS 2x4 4x4 3x6)
+foreach(size IN ITEMS 2x4)
   string(SUBSTRING ${size} 0 1 rows)
   string(SUBSTRING ${size} 2 1 columns)
   if(size STREQUAL "2x4")

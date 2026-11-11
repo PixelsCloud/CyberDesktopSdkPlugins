@@ -21,24 +21,10 @@
     "family": "spring"
   },
   {
-    "id": "com.cyberdesktop.pixeldesk.clock.spring.4x2",
-    "folder": "clock-spring-4x2",
-    "art": "spring-tall-parts",
-    "order": 4,
-    "family": "spring"
-  },
-  {
     "id": "com.cyberdesktop.pixeldesk.clock.marble.4x2",
     "folder": "clock-marble-4x2",
     "art": "marble-4x2-normalized",
     "order": 5,
-    "family": "marble"
-  },
-  {
-    "id": "com.cyberdesktop.pixeldesk.clock.marble.6x2",
-    "folder": "clock-marble-6x2",
-    "art": "marble-6x2-normalized",
-    "order": 6,
     "family": "marble"
   },
   {
@@ -96,22 +82,6 @@
     "art": "lunar-month-normalized",
     "order": 13,
     "family": "lunar"
-  },
-  {
-    "id": "com.cyberdesktop.pixeldesk.weather.2x1",
-    "folder": "weather-2x1",
-    "name": "像素天气 2×1",
-    "art": "weather-compact-normalized",
-    "order": 14,
-    "family": "weather"
-  },
-  {
-    "id": "com.cyberdesktop.pixeldesk.weather.4x1",
-    "folder": "weather-4x1",
-    "name": "像素天气 4×1",
-    "art": "weather-wide-normalized",
-    "order": 15,
-    "family": "weather"
   },
   {
     "id": "com.cyberdesktop.pixeldesk.weather.4x2",
@@ -302,18 +272,6 @@
     }
   },
   {
-    "id": "com.cyberdesktop.pixeldesk.beat-machine.6x2",
-    "folder": "beat-machine-6x2",
-    "name": "像素节拍弹珠台 6×2",
-    "art": "beat-6x2-normalized",
-    "order": 40,
-    "family": "beat",
-    "runtimeAssets": {
-      "parts.png": "beat-moving-parts/body.png",
-      "parts.provenance.json": "beat-moving-parts/provenance.json"
-    }
-  },
-  {
     "id": "com.cyberdesktop.pixeldesk.windchime.2x2",
     "folder": "windchime-2x2",
     "name": "像素风铃 2×2",
@@ -366,30 +324,6 @@
     "art": "timer-normalized",
     "order": 45,
     "family": "timer"
-  },
-  {
-    "id": "com.cyberdesktop.pixeldesk.timer.2x1",
-    "folder": "timer-2x1",
-    "art": "timer-compact-normalized",
-    "order": 46,
-    "family": "timer",
-    "name": "像素番茄钟 2×1"
-  },
-  {
-    "id": "com.cyberdesktop.pixeldesk.network.2x1",
-    "folder": "network-2x1",
-    "art": "network-compact-normalized",
-    "order": 47,
-    "family": "productivity",
-    "name": "像素网速 2×1"
-  },
-  {
-    "id": "com.cyberdesktop.pixeldesk.disk.2x1",
-    "folder": "disk-2x1",
-    "art": "disk-compact-normalized",
-    "order": 48,
-    "family": "disk",
-    "name": "像素磁盘 2×1"
   },
   {
     "id": "com.cyberdesktop.pixeldesk.spectrum.6x1",
@@ -552,22 +486,6 @@
     "name": "像素锦鲤池 4×2"
   },
   {
-    "id": "com.cyberdesktop.pixeldesk.koi.4x4",
-    "folder": "koi-4x4",
-    "art": "koi-4x4-normalized",
-    "family": "koi",
-    "order": 70,
-    "name": "像素锦鲤池 4×4"
-  },
-  {
-    "id": "com.cyberdesktop.pixeldesk.koi.6x3",
-    "folder": "koi-6x3",
-    "art": "koi-6x3-normalized",
-    "family": "koi",
-    "order": 71,
-    "name": "像素锦鲤池 6×3"
-  },
-  {
     "id": "com.cyberdesktop.pixeldesk.plant.2x2",
     "folder": "plant-2x2",
     "art": "plant-2x2-normalized",
@@ -622,21 +540,5 @@
       "foliage-8.png": "plant-foliage-pixel-8/body.png",
       "foliage-8.provenance.json": "plant-foliage-pixel-8/provenance.json"
     }
-  },
-  {
-    "id": "com.cyberdesktop.pixeldesk.noise.2x1",
-    "folder": "noise-2x1",
-    "art": "noise-2x1-normalized",
-    "family": "noise",
-    "order": 74,
-    "name": "像素白噪音 2×1"
-  },
-  {
-    "id": "com.cyberdesktop.pixeldesk.noise.4x2",
-    "folder": "noise-4x2",
-    "art": "noise-4x2-normalized",
-    "family": "noise",
-    "order": 75,
-    "name": "像素白噪音 4×2"
   }
 ]

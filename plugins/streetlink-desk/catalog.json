@@ -36,18 +36,6 @@
     "nativePhysics": false
   },
   {
-    "id": "com.cyberdesktop.streetlink.clock.spring.4x2",
-    "folder": "clock-spring-4x2",
-    "name": "磁浮时序阵列",
-    "columns": 4,
-    "rows": 2,
-    "family": "spring",
-    "sourceId": "com.cyberdesktop.physics.springclock.mechanical.2x4",
-    "kind": 0,
-    "nativeClock": false,
-    "nativePhysics": false
-  },
-  {
     "id": "com.cyberdesktop.streetlink.clock.marble.4x2",
     "folder": "clock-marble-4x2",
     "name": "粒子时序回路",
@@ -55,18 +43,6 @@
     "rows": 2,
     "family": "basic",
     "sourceId": "com.cyberdesktop.clock.marble.4x2",
-    "kind": 1,
-    "nativeClock": false,
-    "nativePhysics": true
-  },
-  {
-    "id": "com.cyberdesktop.streetlink.clock.marble.6x2",
-    "folder": "clock-marble-6x2",
-    "name": "城市同步中枢",
-    "columns": 6,
-    "rows": 2,
-    "family": "basic",
-    "sourceId": "com.cyberdesktop.clock.marble.6x2",
     "kind": 1,
     "nativeClock": false,
     "nativePhysics": true
@@ -151,30 +127,6 @@
     "rows": 4,
     "family": "lunar",
     "sourceId": "com.cyberdesktop.calendar.lunar.mechanical.4x4",
-    "kind": 0,
-    "nativeClock": false,
-    "nativePhysics": false
-  },
-  {
-    "id": "com.cyberdesktop.streetlink.weather.2x1",
-    "folder": "weather-2x1",
-    "name": "微型气象探针",
-    "columns": 2,
-    "rows": 1,
-    "family": "weather",
-    "sourceId": "com.cyberdesktop.weather.mechanical.1x2",
-    "kind": 0,
-    "nativeClock": false,
-    "nativePhysics": false
-  },
-  {
-    "id": "com.cyberdesktop.streetlink.weather.4x1",
-    "folder": "weather-4x1",
-    "name": "气象接入条",
-    "columns": 4,
-    "rows": 1,
-    "family": "weather",
-    "sourceId": "com.cyberdesktop.weather.mechanical.1x4",
     "kind": 0,
     "nativeClock": false,
     "nativePhysics": false
@@ -456,18 +408,6 @@
     "nativePhysics": true
   },
   {
-    "id": "com.cyberdesktop.streetlink.beat-machine.6x2",
-    "folder": "beat-machine-6x2",
-    "name": "多通道声波工作站",
-    "columns": 6,
-    "rows": 2,
-    "family": "armour",
-    "sourceId": "com.cyberdesktop.music.beat-machine.6x2",
-    "kind": 0,
-    "nativeClock": false,
-    "nativePhysics": true
-  },
-  {
     "id": "com.cyberdesktop.streetlink.windchime.2x2",
     "folder": "windchime-2x2",
     "name": "磁浮共振节点",
@@ -512,42 +452,6 @@
     "family": "productivity",
     "sourceId": "com.cyberdesktop.timer.mechanical.2x2",
     "kind": 0,
-    "nativeClock": false,
-    "nativePhysics": false
-  },
-  {
-    "id": "com.cyberdesktop.streetlink.timer.2x1",
-    "folder": "timer-2x1",
-    "name": "专注锁定条",
-    "columns": 2,
-    "rows": 1,
-    "family": "productivity",
-    "sourceId": "com.cyberdesktop.timer.1x2",
-    "kind": 0,
-    "nativeClock": false,
-    "nativePhysics": false
-  },
-  {
-    "id": "com.cyberdesktop.streetlink.network.2x1",
-    "folder": "network-2x1",
-    "name": "双端光纤接入器",
-    "columns": 2,
-    "rows": 1,
-    "family": "productivity",
-    "sourceId": "com.cyberdesktop.network.1x2",
-    "kind": 3,
-    "nativeClock": false,
-    "nativePhysics": false
-  },
-  {
-    "id": "com.cyberdesktop.streetlink.disk.2x1",
-    "folder": "disk-2x1",
-    "name": "微型存储晶匣",
-    "columns": 2,
-    "rows": 1,
-    "family": "productivity",
-    "sourceId": "com.cyberdesktop.disk.1x2",
-    "kind": 4,
     "nativeClock": false,
     "nativePhysics": false
   },
@@ -768,30 +672,6 @@
     "nativePhysics": false
   },
   {
-    "id": "com.cyberdesktop.streetlink.koi.4x4",
-    "folder": "koi-4x4",
-    "name": "水生态观察站",
-    "columns": 4,
-    "rows": 4,
-    "family": "pond",
-    "sourceId": "com.cyberdesktop.koi.4x4",
-    "kind": 0,
-    "nativeClock": false,
-    "nativePhysics": false
-  },
-  {
-    "id": "com.cyberdesktop.streetlink.koi.6x3",
-    "folder": "koi-6x3",
-    "name": "城市共生生态舱",
-    "columns": 6,
-    "rows": 3,
-    "family": "pond",
-    "sourceId": "com.cyberdesktop.koi.3x6",
-    "kind": 0,
-    "nativeClock": false,
-    "nativePhysics": false
-  },
-  {
     "id": "com.cyberdesktop.streetlink.plant.2x2",
     "folder": "plant-2x2",
     "name": "生物循环培养舱",
@@ -812,30 +692,6 @@
     "family": "ambience",
     "sourceId": "com.cyberdesktop.plant.cartoon.2x4",
     "kind": 0,
-    "nativeClock": false,
-    "nativePhysics": false
-  },
-  {
-    "id": "com.cyberdesktop.streetlink.noise.2x1",
-    "folder": "noise-2x1",
-    "name": "城市声景节点",
-    "columns": 2,
-    "rows": 1,
-    "family": "ambience",
-    "sourceId": "com.cyberdesktop.ambient.noise.1x2",
-    "kind": 2,
-    "nativeClock": false,
-    "nativePhysics": false
-  },
-  {
-    "id": "com.cyberdesktop.streetlink.noise.4x2",
-    "folder": "noise-4x2",
-    "name": "城市声景接收站",
-    "columns": 4,
-    "rows": 2,
-    "family": "ambience",
-    "sourceId": "com.cyberdesktop.ambient.noise.2x4",
-    "kind": 2,
     "nativeClock": false,
     "nativePhysics": false
   }

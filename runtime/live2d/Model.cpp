@@ -76,6 +76,10 @@ void disposeCubism() {
     Csm::CubismFramework::CleanUp();
 }
 
+void Model::MotionDeleter::operator()(Csm::ACubismMotion* motion) const {
+    Csm::ACubismMotion::Delete(motion);
+}
+
 Model::Model(const Assets& assets, ID3D11Device* device, int width, int height,
              const std::function<void(const QString&)>& progress)
     : width_(width), height_(height) {
@@ -174,12 +178,12 @@ Model::Model(const Assets& assets, ID3D11Device* device, int width, int height,
         const auto* name = settings_->GetMotionGroupName(group);
         for (int i = 0; i < settings_->GetMotionCount(name); ++i) {
             const auto& data = resource(settings_->GetMotionFileName(name, i));
-            auto* motion = LoadMotion(reinterpret_cast<const Csm::csmByte*>(data.constData()), int(data.size()), name,
-                                      nullptr, nullptr, settings_.get(), name, i, true);
+            Motion motion(LoadMotion(reinterpret_cast<const Csm::csmByte*>(data.constData()), int(data.size()), name,
+                                     nullptr, nullptr, settings_.get(), name, i, true));
             if (!motion) {
                 throw Failure("Invalid motion data");
             }
-            static_cast<Csm::CubismMotion*>(motion)->SetEffectIds(blinkIds, lipIds);
+            static_cast<Csm::CubismMotion*>(motion.get())->SetEffectIds(blinkIds, lipIds);
             // The host repeats idle clips and returns from authored actions explicitly.
             // Exported Loop=true must not trap a click action forever.
             motion->SetLoop(false);
@@ -193,7 +197,7 @@ Model::Model(const Assets& assets, ID3D11Device* device, int width, int height,
                 if (curve.value("Target") == "Parameter" && parameterIndices.contains(id)) {
                     const auto index = parameterIndices.value(id);
                     controlled[index] = true;
-                    auto* cubismMotion = static_cast<Csm::CubismMotion*>(motion);
+                    auto* cubismMotion = static_cast<Csm::CubismMotion*>(motion.get());
                     cubismMotion->SetParameterFadeInTime(GetModel()->GetParameterId(index), kMotionBlendSeconds);
                     cubismMotion->SetParameterFadeOutTime(GetModel()->GetParameterId(index), kMotionBlendSeconds);
                 } else if (curve.value("Target") == "Model") {
@@ -210,15 +214,13 @@ Model::Model(const Assets& assets, ID3D11Device* device, int width, int height,
                 }
             }
             const auto key = QString::fromUtf8(name) + '/' + QString::number(i);
-            motions_.insert(key, motion);
+            motions_.insert_or_assign(key, std::move(motion));
             motionParameters_.insert(key, std::move(controlled));
             motionOpacity_.insert(key, opacity);
             progress("motion initialized: " + key);
         }
     }
-    auto names = motions_.keys();
-    names.sort();
-    for (const auto& name : names) {
+    for (const auto& [name, motion] : motions_) {
         if (name.startsWith("Idle/", Qt::CaseInsensitive)) {
             idleMotions_.append(name);
         } else if (name.startsWith("Tap", Qt::CaseInsensitive)) {
@@ -226,7 +228,7 @@ Model::Model(const Assets& assets, ID3D11Device* device, int width, int height,
         }
     }
     if (tapMotions_.isEmpty()) {
-        for (const auto& name : names) {
+        for (const auto& [name, motion] : motions_) {
             if (!name.startsWith("Idle/", Qt::CaseInsensitive)) {
                 tapMotions_.append(name);
             }
@@ -234,12 +236,12 @@ Model::Model(const Assets& assets, ID3D11Device* device, int width, int height,
     }
     for (int i = 0; i < settings_->GetExpressionCount(); ++i) {
         const auto& data = resource(settings_->GetExpressionFileName(i));
-        auto* expression = LoadExpression(reinterpret_cast<const Csm::csmByte*>(data.constData()), int(data.size()),
-                                          settings_->GetExpressionName(i));
+        Motion expression(LoadExpression(reinterpret_cast<const Csm::csmByte*>(data.constData()), int(data.size()),
+                                         settings_->GetExpressionName(i)));
         if (!expression) {
             throw Failure("Invalid expression data");
         }
-        expressions_.insert(QString::fromUtf8(settings_->GetExpressionName(i)), expression);
+        expressions_.insert_or_assign(QString::fromUtf8(settings_->GetExpressionName(i)), std::move(expression));
         progress("expression initialized");
     }
     Csm::csmMap<Csm::csmString, float> layout;
@@ -321,12 +323,6 @@ Model::Model(const Assets& assets, ID3D11Device* device, int width, int height,
 Model::~Model() {
     _motionManager->StopAllMotions();
     _expressionManager->StopAllMotions();
-    for (auto* motion : motions_) {
-        Csm::ACubismMotion::Delete(motion);
-    }
-    for (auto* expression : expressions_) {
-        Csm::ACubismMotion::Delete(expression);
-    }
 }
 
 void Model::configure(const QJsonObject& options) {
@@ -339,7 +335,7 @@ void Model::configure(const QJsonObject& options) {
         _expressionManager->StopAllMotions();
         activeExpression_ = expression;
         if (expressions_.contains(expression)) {
-            _expressionManager->StartMotion(expressions_.value(expression), false);
+            _expressionManager->StartMotion(expressions_.at(expression).get(), false);
         }
     }
 }
@@ -373,7 +369,7 @@ void Model::startMotion(const QString& name, int priority) {
     }
     activeMotion_ = name;
     ++motionGeneration_;
-    _motionManager->StartMotionPriority(motions_.value(name), false, priority);
+    _motionManager->StartMotionPriority(motions_.at(name).get(), false, priority);
 }
 
 bool Model::performMotion(const QString& name, unsigned priority) {
@@ -478,13 +474,15 @@ void Model::draw(ID3D11DeviceContext* context, ID3D11RenderTargetView* target, f
 }
 
 QJsonObject Model::info() const {
-    auto motions = motions_.keys();
-    auto expressions = expressions_.keys();
-    motions.sort();
-    expressions.sort();
+    QStringList motions;
+    QStringList expressions;
     QJsonObject durations;
-    for (const auto& name : motions) {
-        durations[name] = motions_.value(name)->GetDuration();
+    for (const auto& [name, motion] : motions_) {
+        motions.append(name);
+        durations[name] = motion->GetDuration();
+    }
+    for (const auto& [name, expression] : expressions_) {
+        expressions.append(name);
     }
     return {{"motions", QJsonArray::fromStringList(motions)},
             {"expressions", QJsonArray::fromStringList(expressions)},

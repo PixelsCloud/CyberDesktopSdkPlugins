@@ -36,18 +36,6 @@
     "slot": 3
   },
   {
-    "id": "com.cyberdesktop.mecha.spring.clock.4x2",
-    "folder": "spring-clock-4x2",
-    "sourceId": "com.cyberdesktop.physics.springclock.mechanical.2x4",
-    "source": "plugins/physics-toys/packages/mechanical-clock-2x4/plugin.textproto",
-    "family": "spring",
-    "kind": 0,
-    "columns": 4,
-    "rows": 2,
-    "board": 1,
-    "slot": 4
-  },
-  {
     "id": "com.cyberdesktop.mecha.chrono.4x2",
     "folder": "chrono-4x2",
     "sourceId": "com.cyberdesktop.clock.marble.4x2",
@@ -58,18 +46,6 @@
     "rows": 2,
     "board": 1,
     "slot": 5
-  },
-  {
-    "id": "com.cyberdesktop.mecha.chrono.6x2",
-    "folder": "chrono-6x2",
-    "sourceId": "com.cyberdesktop.clock.marble.6x2",
-    "source": "plugins/marble-clock/packages/6x2/plugin.textproto",
-    "family": "basic",
-    "kind": 1,
-    "columns": 6,
-    "rows": 2,
-    "board": 1,
-    "slot": 6
   },
   {
     "id": "com.cyberdesktop.mecha.moon.clock.2x2",
@@ -154,30 +130,6 @@
     "rows": 4,
     "board": 3,
     "slot": 1
-  },
-  {
-    "id": "com.cyberdesktop.mecha.weather.2x1",
-    "folder": "weather-2x1",
-    "sourceId": "com.cyberdesktop.weather.mechanical.1x2",
-    "source": "plugins/mechanical-instruments/packages/weather-1x2/plugin.textproto",
-    "family": "weather",
-    "kind": 0,
-    "columns": 2,
-    "rows": 1,
-    "board": 3,
-    "slot": 2
-  },
-  {
-    "id": "com.cyberdesktop.mecha.weather.4x1",
-    "folder": "weather-4x1",
-    "sourceId": "com.cyberdesktop.weather.mechanical.1x4",
-    "source": "plugins/mechanical-instruments/packages/weather-1x4/plugin.textproto",
-    "family": "weather",
-    "kind": 0,
-    "columns": 4,
-    "rows": 1,
-    "board": 3,
-    "slot": 3
   },
   {
     "id": "com.cyberdesktop.mecha.weather.4x2",
@@ -456,18 +408,6 @@
     "slot": 3
   },
   {
-    "id": "com.cyberdesktop.mecha.beat.6x2",
-    "folder": "beat-6x2",
-    "sourceId": "com.cyberdesktop.music.beat-machine.6x2",
-    "source": "plugins/beat-machine/packages/6x2/plugin.textproto",
-    "family": "armour",
-    "kind": 0,
-    "columns": 6,
-    "rows": 2,
-    "board": 7,
-    "slot": 4
-  },
-  {
     "id": "com.cyberdesktop.mecha.chime.2x2",
     "folder": "chime-2x2",
     "sourceId": "com.cyberdesktop.physics.windchime.mechanical.2x2",
@@ -513,42 +453,6 @@
     "columns": 2,
     "rows": 2,
     "board": 8,
-    "slot": 3
-  },
-  {
-    "id": "com.cyberdesktop.mecha.timer.2x1",
-    "folder": "timer-2x1",
-    "sourceId": "com.cyberdesktop.timer.1x2",
-    "source": "plugins/productivity-suite/packages/timer-1x2/plugin.textproto",
-    "family": "productivity",
-    "kind": 0,
-    "columns": 2,
-    "rows": 1,
-    "board": 10,
-    "slot": 1
-  },
-  {
-    "id": "com.cyberdesktop.mecha.network.2x1",
-    "folder": "network-2x1",
-    "sourceId": "com.cyberdesktop.network.1x2",
-    "source": "plugins/productivity-suite/packages/network-1x2/plugin.textproto",
-    "family": "productivity",
-    "kind": 3,
-    "columns": 2,
-    "rows": 1,
-    "board": 10,
-    "slot": 2
-  },
-  {
-    "id": "com.cyberdesktop.mecha.disk.2x1",
-    "folder": "disk-2x1",
-    "sourceId": "com.cyberdesktop.disk.1x2",
-    "source": "plugins/productivity-suite/packages/disk-1x2/plugin.textproto",
-    "family": "productivity",
-    "kind": 4,
-    "columns": 2,
-    "rows": 1,
-    "board": 10,
     "slot": 3
   },
   {
@@ -768,30 +672,6 @@
     "slot": 5
   },
   {
-    "id": "com.cyberdesktop.mecha.koi.4x4",
-    "folder": "koi-4x4",
-    "sourceId": "com.cyberdesktop.koi.4x4",
-    "source": "plugins/koi-suite/packages/4x4/plugin.textproto",
-    "family": "pond",
-    "kind": 0,
-    "columns": 4,
-    "rows": 4,
-    "board": 14,
-    "slot": 1
-  },
-  {
-    "id": "com.cyberdesktop.mecha.koi.6x3",
-    "folder": "koi-6x3",
-    "sourceId": "com.cyberdesktop.koi.3x6",
-    "source": "plugins/koi-suite/packages/3x6/plugin.textproto",
-    "family": "pond",
-    "kind": 0,
-    "columns": 6,
-    "rows": 3,
-    "board": 14,
-    "slot": 2
-  },
-  {
     "id": "com.cyberdesktop.mecha.plant.2x2",
     "folder": "plant-2x2",
     "sourceId": "com.cyberdesktop.plant.cartoon.2x2",
@@ -814,29 +694,5 @@
     "rows": 2,
     "board": 14,
     "slot": 4
-  },
-  {
-    "id": "com.cyberdesktop.mecha.noise.2x1",
-    "folder": "noise-2x1",
-    "sourceId": "com.cyberdesktop.ambient.noise.1x2",
-    "source": "plugins/ambience-suite/packages/noise-1x2/plugin.textproto",
-    "family": "ambience",
-    "kind": 2,
-    "columns": 2,
-    "rows": 1,
-    "board": 14,
-    "slot": 5
-  },
-  {
-    "id": "com.cyberdesktop.mecha.noise.4x2",
-    "folder": "noise-4x2",
-    "sourceId": "com.cyberdesktop.ambient.noise.2x4",
-    "source": "plugins/ambience-suite/packages/noise-2x4/plugin.textproto",
-    "family": "ambience",
-    "kind": 2,
-    "columns": 4,
-    "rows": 2,
-    "board": 14,
-    "slot": 6
   }
 ]

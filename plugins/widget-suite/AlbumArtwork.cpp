@@ -15,7 +15,11 @@ cybercanvas::Rect albumPhotoRect(cybercanvas::Rect bounds, double seconds, bool 
 
 AlbumLayout arrangeAlbum(double width, double height) {
     // Coordinates register the transparent opening and the blank PNG keycaps.
-    const auto stage = mechanicalart::fitFrame({3.5, 3.5, width - 7, height - 7}, {28, 41, 944, 539}, {}, {250, 300});
+    constexpr double artworkHeight = 992000. / 1586;
+    const double margin = std::min(width, height) * .025;
+    const auto viewport = cybercanvas::sceneViewport(
+        {margin, margin, std::max(1., width - margin * 2), std::max(1., height - margin * 2)}, {1000, artworkHeight});
+    const mechanicalart::Stage stage{viewport.scale, viewport.origin};
     AlbumLayout layout;
     layout.stage = stage;
     layout.photo = stage.map({98, 112, 804, 403});

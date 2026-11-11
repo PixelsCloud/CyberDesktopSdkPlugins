@@ -24,27 +24,11 @@
     "rows": 1
   },
   {
-    "id": "com.cyberdesktop.deepwhale.clock.spring.4x2",
-    "folder": "clock-spring-4x2",
-    "family": "spring",
-    "art": "b01-4",
-    "columns": 4,
-    "rows": 2
-  },
-  {
     "id": "com.cyberdesktop.deepwhale.clock.marble.4x2",
     "folder": "clock-marble-4x2",
     "family": "marble",
     "art": "b01-5",
     "columns": 4,
-    "rows": 2
-  },
-  {
-    "id": "com.cyberdesktop.deepwhale.clock.marble.6x2",
-    "folder": "clock-marble-6x2",
-    "family": "marble",
-    "art": "b01-6",
-    "columns": 6,
     "rows": 2
   },
   {
@@ -116,26 +100,6 @@
     "art": "b03-1",
     "columns": 4,
     "rows": 4
-  },
-  {
-    "id": "com.cyberdesktop.deepwhale.weather.2x1",
-    "folder": "weather-2x1",
-    "family": "weather",
-    "kind": 0,
-    "sourceId": "com.cyberdesktop.weather.mechanical.1x2",
-    "art": "b03-2",
-    "columns": 2,
-    "rows": 1
-  },
-  {
-    "id": "com.cyberdesktop.deepwhale.weather.4x1",
-    "folder": "weather-4x1",
-    "family": "weather",
-    "kind": 0,
-    "sourceId": "com.cyberdesktop.weather.mechanical.1x4",
-    "art": "b03-3",
-    "columns": 4,
-    "rows": 1
   },
   {
     "id": "com.cyberdesktop.deepwhale.weather.4x2",
@@ -368,36 +332,6 @@
     "rows": 2
   },
   {
-    "id": "com.cyberdesktop.deepwhale.timer.2x1",
-    "folder": "timer-2x1",
-    "family": "productivity",
-    "kind": 0,
-    "sourceId": "com.cyberdesktop.timer.1x2",
-    "art": "b10-1",
-    "columns": 2,
-    "rows": 1
-  },
-  {
-    "id": "com.cyberdesktop.deepwhale.network.2x1",
-    "folder": "network-2x1",
-    "family": "productivity",
-    "kind": 3,
-    "sourceId": "com.cyberdesktop.network.1x2",
-    "art": "b10-2",
-    "columns": 2,
-    "rows": 1
-  },
-  {
-    "id": "com.cyberdesktop.deepwhale.disk.2x1",
-    "folder": "disk-2x1",
-    "family": "productivity",
-    "kind": 4,
-    "sourceId": "com.cyberdesktop.disk.1x2",
-    "art": "b10-3",
-    "columns": 2,
-    "rows": 1
-  },
-  {
     "id": "com.cyberdesktop.deepwhale.spectrum.6x1",
     "folder": "spectrum-6x1",
     "family": "widget",
@@ -588,16 +522,6 @@
     "rows": 2
   },
   {
-    "id": "com.cyberdesktop.deepwhale.beat.6x2",
-    "folder": "beat-6x2",
-    "family": "beat",
-    "kind": 0,
-    "sourceId": "com.cyberdesktop.music.beat-machine.6x2",
-    "art": "b07-4",
-    "columns": 6,
-    "rows": 2
-  },
-  {
     "id": "com.cyberdesktop.deepwhale.chime.2x2",
     "folder": "chime-2x2",
     "family": "chime",
@@ -628,26 +552,6 @@
     "rows": 2
   },
   {
-    "id": "com.cyberdesktop.deepwhale.koi.4x4",
-    "folder": "koi-4x4",
-    "family": "pond",
-    "kind": 0,
-    "sourceId": "com.cyberdesktop.koi.4x4",
-    "art": "b14-1",
-    "columns": 4,
-    "rows": 4
-  },
-  {
-    "id": "com.cyberdesktop.deepwhale.koi.6x3",
-    "folder": "koi-6x3",
-    "family": "pond",
-    "kind": 0,
-    "sourceId": "com.cyberdesktop.koi.3x6",
-    "art": "b14-2",
-    "columns": 6,
-    "rows": 3
-  },
-  {
     "id": "com.cyberdesktop.deepwhale.plant.2x2",
     "folder": "plant-2x2",
     "family": "ambience",
@@ -664,26 +568,6 @@
     "kind": 0,
     "sourceId": "com.cyberdesktop.plant.cartoon.2x4",
     "art": "b14-4",
-    "columns": 4,
-    "rows": 2
-  },
-  {
-    "id": "com.cyberdesktop.deepwhale.noise.2x1",
-    "folder": "noise-2x1",
-    "family": "ambience",
-    "kind": 2,
-    "sourceId": "com.cyberdesktop.ambient.noise.1x2",
-    "art": "b14-5",
-    "columns": 2,
-    "rows": 1
-  },
-  {
-    "id": "com.cyberdesktop.deepwhale.noise.4x2",
-    "folder": "noise-4x2",
-    "family": "ambience",
-    "kind": 2,
-    "sourceId": "com.cyberdesktop.ambient.noise.2x4",
-    "art": "b14-6",
     "columns": 4,
     "rows": 2
   }

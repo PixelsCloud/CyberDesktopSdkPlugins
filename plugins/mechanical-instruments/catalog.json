@@ -96,38 +96,6 @@
     ]
   },
   {
-    "id": "com.cyberdesktop.weather.mechanical.1x2",
-    "name": "机械天气 2×1",
-    "folder": "weather-1x2",
-    "family": "weather",
-    "suite": "weather-suite",
-    "kind": 0,
-    "rows": 1,
-    "columns": 2,
-    "version": "1.0.0",
-    "tags": [
-      "机械",
-      "金属",
-      "仪表"
-    ]
-  },
-  {
-    "id": "com.cyberdesktop.weather.mechanical.1x4",
-    "name": "机械天气 4×1",
-    "folder": "weather-1x4",
-    "family": "weather",
-    "suite": "weather-suite",
-    "kind": 0,
-    "rows": 1,
-    "columns": 4,
-    "version": "1.0.0",
-    "tags": [
-      "机械",
-      "金属",
-      "仪表"
-    ]
-  },
-  {
     "id": "com.cyberdesktop.weather.mechanical.2x4",
     "name": "机械天气 4×2",
     "folder": "weather-2x4",

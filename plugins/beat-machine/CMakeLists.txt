@@ -17,7 +17,7 @@ target_include_directories(cd_beat_machine_core PUBLIC "${CMAKE_CURRENT_SOURCE_D
 target_link_libraries(cd_beat_machine_core PUBLIC CyberDesktopSDK::SDK CyberCanvas::Physics2D)
 target_link_libraries(cd_beat_machine_core PRIVATE cd_artwork_rendering)
 add_custom_target(cd_beat_machine_assets)
-foreach(layout 6x2 4x2)
+foreach(layout 4x2)
   set(beat_id com.cyberdesktop.music.beat-machine.${layout})
   set(module cd_beat_machine_${layout})
   add_library(${module} MODULE Plugin.cpp)
@@ -52,8 +52,8 @@ foreach(layout 6x2 4x2)
   COMMAND $<TARGET_FILE:${BEAT_TOOL}> pack "${input}" "${CMAKE_BINARY_DIR}/beat-machine-packages/${beat_id}.cdpkg"
   DEPENDS "${BEAT_JSON_LICENSE}" ${module} ${BEAT_TOOL} "${CMAKE_CURRENT_SOURCE_DIR}/packages/${layout}/plugin.textproto" VERBATIM)
 endforeach()
-add_custom_target(cd_beat_machine DEPENDS cd_beat_machine_6x2 cd_beat_machine_4x2)
-add_custom_target(cd_beat_machine_package DEPENDS cd_beat_machine_package_6x2 cd_beat_machine_package_4x2)
+add_custom_target(cd_beat_machine DEPENDS cd_beat_machine_4x2)
+add_custom_target(cd_beat_machine_package DEPENDS cd_beat_machine_package_4x2)
 
 foreach(tool tests design)
   if(tool STREQUAL "tests")
@@ -66,7 +66,7 @@ foreach(tool tests design)
   target_compile_definitions(cd_beat_machine_${tool} PRIVATE CD_BEAT_TEST_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
 endforeach()
 
-foreach(target cd_beat_machine_core cd_beat_machine_6x2 cd_beat_machine_4x2 cd_beat_machine_tests cd_beat_machine_design)
+foreach(target cd_beat_machine_core cd_beat_machine_4x2 cd_beat_machine_tests cd_beat_machine_design)
   target_compile_options(${target} PRIVATE /utf-8 /W4)
   set_target_properties(${target} PROPERTIES MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>"
     AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)

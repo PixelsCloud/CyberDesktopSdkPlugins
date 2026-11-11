@@ -1,59 +1,5 @@
 [
   {
-    "id": "com.cyberdesktop.mechanicaldesk.timer.2x1",
-    "folder": "timer-2x1",
-    "name": "机械番茄钟 2×1",
-    "family": "productivity",
-    "kind": "timer",
-    "columns": 2,
-    "rows": 1,
-    "version": "1.0.0",
-    "source": "plugins/productivity-suite/packages/timer-1x2/plugin.textproto",
-    "sourceId": "com.cyberdesktop.timer.1x2",
-    "board": 9,
-    "slot": 1,
-    "tags": [
-      "机械",
-      "精密机械"
-    ]
-  },
-  {
-    "id": "com.cyberdesktop.mechanicaldesk.network.2x1",
-    "folder": "network-2x1",
-    "name": "机械网速 2×1",
-    "family": "productivity",
-    "kind": "network",
-    "columns": 2,
-    "rows": 1,
-    "version": "1.0.0",
-    "source": "plugins/productivity-suite/packages/network-1x2/plugin.textproto",
-    "sourceId": "com.cyberdesktop.network.1x2",
-    "board": 9,
-    "slot": 2,
-    "tags": [
-      "机械",
-      "精密机械"
-    ]
-  },
-  {
-    "id": "com.cyberdesktop.mechanicaldesk.disk.2x1",
-    "folder": "disk-2x1",
-    "name": "机械磁盘空间 2×1",
-    "family": "productivity",
-    "kind": "disk",
-    "columns": 2,
-    "rows": 1,
-    "version": "1.0.0",
-    "source": "plugins/productivity-suite/packages/disk-1x2/plugin.textproto",
-    "sourceId": "com.cyberdesktop.disk.1x2",
-    "board": 9,
-    "slot": 3,
-    "tags": [
-      "机械",
-      "精密机械"
-    ]
-  },
-  {
     "id": "com.cyberdesktop.mechanicaldesk.spectrum.6x1",
     "folder": "spectrum-6x1",
     "name": "机械柱状频谱 6×1",
@@ -378,42 +324,6 @@
     ]
   },
   {
-    "id": "com.cyberdesktop.mechanicaldesk.koi.4x4",
-    "folder": "koi-4x4",
-    "name": "机械锦鲤池 4×4",
-    "family": "pond",
-    "kind": "koi",
-    "columns": 4,
-    "rows": 4,
-    "version": "1.0.0",
-    "source": "plugins/koi-suite/packages/4x4/plugin.textproto",
-    "sourceId": "com.cyberdesktop.koi.4x4",
-    "board": 13,
-    "slot": 1,
-    "tags": [
-      "机械",
-      "精密机械"
-    ]
-  },
-  {
-    "id": "com.cyberdesktop.mechanicaldesk.koi.6x3",
-    "folder": "koi-6x3",
-    "name": "机械锦鲤池 6×3",
-    "family": "pond",
-    "kind": "koi",
-    "columns": 6,
-    "rows": 3,
-    "version": "1.0.0",
-    "source": "plugins/koi-suite/packages/3x6/plugin.textproto",
-    "sourceId": "com.cyberdesktop.koi.3x6",
-    "board": 13,
-    "slot": 2,
-    "tags": [
-      "机械",
-      "精密机械"
-    ]
-  },
-  {
     "id": "com.cyberdesktop.mechanicaldesk.plant.2x2",
     "folder": "plant-2x2",
     "name": "机械盆栽 2×2",
@@ -444,42 +354,6 @@
     "sourceId": "com.cyberdesktop.plant.cartoon.2x4",
     "board": 13,
     "slot": 4,
-    "tags": [
-      "机械",
-      "精密机械"
-    ]
-  },
-  {
-    "id": "com.cyberdesktop.mechanicaldesk.noise.2x1",
-    "folder": "noise-2x1",
-    "name": "机械白噪音 2×1",
-    "family": "ambience",
-    "kind": "noise",
-    "columns": 2,
-    "rows": 1,
-    "version": "1.0.0",
-    "source": "plugins/ambience-suite/packages/noise-1x2/plugin.textproto",
-    "sourceId": "com.cyberdesktop.ambient.noise.1x2",
-    "board": 13,
-    "slot": 5,
-    "tags": [
-      "机械",
-      "精密机械"
-    ]
-  },
-  {
-    "id": "com.cyberdesktop.mechanicaldesk.noise.4x2",
-    "folder": "noise-4x2",
-    "name": "机械白噪音 4×2",
-    "family": "ambience",
-    "kind": "noise",
-    "columns": 4,
-    "rows": 2,
-    "version": "1.0.0",
-    "source": "plugins/ambience-suite/packages/noise-2x4/plugin.textproto",
-    "sourceId": "com.cyberdesktop.ambient.noise.2x4",
-    "board": 13,
-    "slot": 6,
     "tags": [
       "机械",
       "精密机械"

@@ -38,10 +38,6 @@ void drawMechanicalSpectrum(cybercanvas::Canvas& canvas, mechanicalart::Artwork&
     const auto rod = artwork.material(canvas, "rod", 400 * stage.scale);
     const auto ball = !radial && peaks ? artwork.material(canvas, "ball", 40 * stage.scale) : nullptr;
     stage.draw(canvas, [&] {
-        if (radial) {
-            mechanicalart::mounting(canvas, stage, visible, {3.5, 3.5, width - 7, height - 7},
-                                    mechanicalart::Mount::Fan);
-        }
         canvas.clipped(visible, [&] {
             if (radial) {
                 if (body) {

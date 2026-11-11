@@ -2,12 +2,15 @@
 
 namespace widgetplugin {
 mechanicalart::Stage playerArtworkStage(Spec spec, double width, double height) {
-    const cybercanvas::Rect available{3.5, 3.5, width - 7, height - 7};
     if (spec.rows == 2 && spec.columns == 4) {
-        return mechanicalart::fitFrame(available, {35.5, 75.3, 941.8, 485.8}, {}, {300, 312}, 500);
+        return mechanicalart::arrange(mechanicalart::Kind::Player, width, height);
     }
-    return spec.rows == 1 ? mechanicalart::fitFrame(available, {19.7, 6.1, 965.1, 321.2}, {565, 580})
-                          : mechanicalart::fitFrame(available, {54, 22.7, 892, 1193.2});
+    const cybercanvas::Rect artwork{0, 0, 1000, spec.rows == 1 ? 1000. / 3 : 1250.};
+    const double margin = std::min(width, height) * .045;
+    const auto viewport = cybercanvas::sceneViewport(
+        {margin, margin, std::max(1., width - margin * 2), std::max(1., height - margin * 2)},
+        {artwork.width, artwork.height});
+    return {viewport.scale, viewport.origin};
 }
 
 mechanicalart::Stage playerTonearmStage(const PlayerLayout& layout) {

@@ -1,5 +1,5 @@
 {
-  "totalSpecifications": 75,
+  "totalSpecifications": 61,
   "stateStudies": 3,
   "taskbar": {
     "status": "implemented",
@@ -46,19 +46,6 @@
       "pluginId": "com.cyberdesktop.deepwhale.clock.spring.4x1"
     },
     {
-      "uid": "b01-4",
-      "sourceId": "com.cyberdesktop.physics.springclock.mechanical.2x4",
-      "source": "plugins/physics-toys/packages/mechanical-clock-2x4/plugin.textproto",
-      "name": "弹簧数字时钟 4×2",
-      "board": 1,
-      "category": "时钟 · 点阵与动态",
-      "kind": "spring",
-      "columns": 4,
-      "rows": 2,
-      "status": "implemented",
-      "pluginId": "com.cyberdesktop.deepwhale.clock.spring.4x2"
-    },
-    {
       "uid": "b01-5",
       "sourceId": "com.cyberdesktop.clock.marble.4x2",
       "source": "plugins/marble-clock/packages/4x2/plugin.textproto",
@@ -70,19 +57,6 @@
       "rows": 2,
       "status": "implemented",
       "pluginId": "com.cyberdesktop.deepwhale.clock.marble.4x2"
-    },
-    {
-      "uid": "b01-6",
-      "sourceId": "com.cyberdesktop.clock.marble.6x2",
-      "source": "plugins/marble-clock/packages/6x2/plugin.textproto",
-      "name": "滚珠轨道时钟 6×2",
-      "board": 1,
-      "category": "时钟 · 点阵与动态",
-      "kind": "marble",
-      "columns": 6,
-      "rows": 2,
-      "status": "implemented",
-      "pluginId": "com.cyberdesktop.deepwhale.clock.marble.6x2"
     },
     {
       "uid": "b02-1",
@@ -176,32 +150,6 @@
       "pluginId": "com.cyberdesktop.deepwhale.lunar.4x4"
     },
     {
-      "uid": "b03-2",
-      "sourceId": "com.cyberdesktop.weather.mechanical.1x2",
-      "source": "plugins/mechanical-instruments/packages/weather-1x2/plugin.textproto",
-      "name": "天气 2×1",
-      "board": 3,
-      "category": "农历、天气与空气",
-      "kind": "weather",
-      "columns": 2,
-      "rows": 1,
-      "status": "implemented",
-      "pluginId": "com.cyberdesktop.deepwhale.weather.2x1"
-    },
-    {
-      "uid": "b03-3",
-      "sourceId": "com.cyberdesktop.weather.mechanical.1x4",
-      "source": "plugins/mechanical-instruments/packages/weather-1x4/plugin.textproto",
-      "name": "天气 4×1",
-      "board": 3,
-      "category": "农历、天气与空气",
-      "kind": "weather",
-      "columns": 4,
-      "rows": 1,
-      "status": "implemented",
-      "pluginId": "com.cyberdesktop.deepwhale.weather.4x1"
-    },
-    {
       "uid": "b03-4",
       "sourceId": "com.cyberdesktop.weather.mechanical.2x4",
       "source": "plugins/mechanical-instruments/packages/weather-2x4/plugin.textproto",
@@ -252,19 +200,6 @@
       "rows": 2,
       "status": "implemented",
       "pluginId": "com.cyberdesktop.deepwhale.air.4x2"
-    },
-    {
-      "uid": "b04-2",
-      "sourceId": "com.cyberdesktop.systeminfo.mechanical.1x1",
-      "source": "plugins/mechanical-instruments/packages/monitor-1x1/plugin.textproto",
-      "name": "系统监控 1×1",
-      "board": 4,
-      "category": "系统监控与仪表",
-      "kind": "monitor",
-      "columns": 1,
-      "rows": 1,
-      "status": "implemented",
-      "pluginId": "com.cyberdesktop.deepwhale.monitor.1x1"
     },
     {
       "uid": "b04-3",
@@ -514,19 +449,6 @@
       "pluginId": "com.cyberdesktop.deepwhale.beat.4x2"
     },
     {
-      "uid": "b07-4",
-      "sourceId": "com.cyberdesktop.music.beat-machine.6x2",
-      "source": "plugins/beat-machine/packages/6x2/plugin.textproto",
-      "name": "潮汐共振舱 · 合奏 6×2",
-      "board": 7,
-      "category": "音频与互动器物",
-      "kind": "beat",
-      "columns": 6,
-      "rows": 2,
-      "status": "implemented",
-      "pluginId": "com.cyberdesktop.deepwhale.beat.6x2"
-    },
-    {
       "uid": "b07-5",
       "sourceId": "com.cyberdesktop.physics.windchime.mechanical.2x2",
       "source": "plugins/physics-toys/packages/mechanical-chime-2x2/plugin.textproto",
@@ -553,19 +475,6 @@
       "pluginId": "com.cyberdesktop.deepwhale.split.flap.4x1"
     },
     {
-      "uid": "b08-1",
-      "sourceId": "com.cyberdesktop.hourglass.mechanical.1x1",
-      "source": "plugins/mechanical-hourglass/packages/1x1/plugin.textproto",
-      "name": "沙漏 1×1",
-      "board": 8,
-      "category": "沙漏与专注计时",
-      "kind": "hourglass",
-      "columns": 1,
-      "rows": 1,
-      "status": "implemented",
-      "pluginId": "com.cyberdesktop.deepwhale.hourglass.1x1"
-    },
-    {
       "uid": "b08-2",
       "sourceId": "com.cyberdesktop.hourglass.mechanical.2x1",
       "source": "plugins/mechanical-hourglass/packages/2x1/plugin.textproto",
@@ -590,45 +499,6 @@
       "rows": 2,
       "status": "implemented",
       "pluginId": "com.cyberdesktop.deepwhale.timer.2x2"
-    },
-    {
-      "uid": "b10-1",
-      "sourceId": "com.cyberdesktop.timer.1x2",
-      "source": "plugins/productivity-suite/packages/timer-1x2/plugin.textproto",
-      "name": "番茄钟",
-      "board": 10,
-      "category": "紧凑补充 · 长频谱与风铃",
-      "kind": "timer",
-      "columns": 2,
-      "rows": 1,
-      "status": "implemented",
-      "pluginId": "com.cyberdesktop.deepwhale.timer.2x1"
-    },
-    {
-      "uid": "b10-2",
-      "sourceId": "com.cyberdesktop.network.1x2",
-      "source": "plugins/productivity-suite/packages/network-1x2/plugin.textproto",
-      "name": "网速",
-      "board": 10,
-      "category": "紧凑补充 · 长频谱与风铃",
-      "kind": "network",
-      "columns": 2,
-      "rows": 1,
-      "status": "implemented",
-      "pluginId": "com.cyberdesktop.deepwhale.network.2x1"
-    },
-    {
-      "uid": "b10-3",
-      "sourceId": "com.cyberdesktop.disk.1x2",
-      "source": "plugins/productivity-suite/packages/disk-1x2/plugin.textproto",
-      "name": "磁盘空间",
-      "board": 10,
-      "category": "紧凑补充 · 长频谱与风铃",
-      "kind": "disk",
-      "columns": 2,
-      "rows": 1,
-      "status": "implemented",
-      "pluginId": "com.cyberdesktop.deepwhale.disk.2x1"
     },
     {
       "uid": "b10-4",
@@ -904,32 +774,6 @@
       "pluginId": "com.cyberdesktop.deepwhale.plant.1x1"
     },
     {
-      "uid": "b14-1",
-      "sourceId": "com.cyberdesktop.koi.4x4",
-      "source": "plugins/koi-suite/packages/4x4/plugin.textproto",
-      "name": "锦鲤池",
-      "board": 14,
-      "category": "锦鲤庭院 · 绿植与白噪音",
-      "kind": "koi",
-      "columns": 4,
-      "rows": 4,
-      "status": "implemented",
-      "pluginId": "com.cyberdesktop.deepwhale.koi.4x4"
-    },
-    {
-      "uid": "b14-2",
-      "sourceId": "com.cyberdesktop.koi.3x6",
-      "source": "plugins/koi-suite/packages/3x6/plugin.textproto",
-      "name": "锦鲤池",
-      "board": 14,
-      "category": "锦鲤庭院 · 绿植与白噪音",
-      "kind": "koi",
-      "columns": 6,
-      "rows": 3,
-      "status": "implemented",
-      "pluginId": "com.cyberdesktop.deepwhale.koi.6x3"
-    },
-    {
       "uid": "b14-3",
       "sourceId": "com.cyberdesktop.plant.cartoon.2x2",
       "source": "plugins/ambience-suite/packages/plant-2x2/plugin.textproto",
@@ -954,32 +798,6 @@
       "rows": 2,
       "status": "implemented",
       "pluginId": "com.cyberdesktop.deepwhale.plant.4x2"
-    },
-    {
-      "uid": "b14-5",
-      "sourceId": "com.cyberdesktop.ambient.noise.1x2",
-      "source": "plugins/ambience-suite/packages/noise-1x2/plugin.textproto",
-      "name": "白噪音",
-      "board": 14,
-      "category": "锦鲤庭院 · 绿植与白噪音",
-      "kind": "noise",
-      "columns": 2,
-      "rows": 1,
-      "status": "implemented",
-      "pluginId": "com.cyberdesktop.deepwhale.noise.2x1"
-    },
-    {
-      "uid": "b14-6",
-      "sourceId": "com.cyberdesktop.ambient.noise.2x4",
-      "source": "plugins/ambience-suite/packages/noise-2x4/plugin.textproto",
-      "name": "白噪音",
-      "board": 14,
-      "category": "锦鲤庭院 · 绿植与白噪音",
-      "kind": "noise",
-      "columns": 4,
-      "rows": 2,
-      "status": "implemented",
-      "pluginId": "com.cyberdesktop.deepwhale.noise.4x2"
     }
   ],
   "implementedSpecifications": 75,

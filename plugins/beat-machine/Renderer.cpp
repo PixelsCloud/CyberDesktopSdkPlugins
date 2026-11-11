@@ -153,25 +153,14 @@ cybercanvas::SceneViewport Renderer::viewport(CdRect safe, cybercanvas::Size wor
     auto bounds = mechanicalart::physicsmaterials::sceneBounds(safe.width, safe.height);
     bounds.x += safe.x;
     bounds.y += safe.y;
-    const auto view = cybercanvas::sceneViewport(bounds, world);
-    const cybercanvas::Rect enclosure{(safe.x + 3.5 - view.origin.x) / view.scale,
-                                      (safe.y + 3.5 - view.origin.y) / view.scale, (safe.width - 7) / view.scale,
-                                      (safe.height - 7) / view.scale};
-    if (enclosure.x != enclosure_.x || enclosure.y != enclosure_.y || enclosure.width != enclosure_.width ||
-        enclosure.height != enclosure_.height) {
-        enclosure_ = enclosure;
-        backdrop_.reset();
-    }
-    return view;
+    return cybercanvas::sceneViewport(bounds, world);
 }
 
 void Renderer::stationary(Canvas& c, const Model& model, Appearance appearance) {
     const double width = model.width();
     const bool compact = model.compact();
-    const bool chassisReady =
-        appearance.background &&
-        mechanicalart::physicsmaterials::plate(c, images_, false, compact,
-                                               enclosure_.width > 0 ? enclosure_ : Rect{0, 0, width, kHeight});
+    const bool chassisReady = appearance.background && mechanicalart::physicsmaterials::plate(
+                                                           c, images_, false, compact, {0, 0, width, kHeight});
     if (appearance.background && !chassisReady) {
         c.gradientBox({3, 4, width - 6, 348}, 20, 0xbfc6c8ff, 0x515a5fff);
         c.gradientBox({13, 17, width - 26, 323}, 14, 0x292e32ff, 0x12191dff);
@@ -225,10 +214,9 @@ void Renderer::draw(Canvas& c, const Model& model, const Signal& signal, Appeara
                                                   model.width() * scale * c.devicePixelRatio());
     pollAssets();
     const bool compact = model.compact();
-    const auto cacheBounds = enclosure_.width > 0 ? enclosure_ : Rect{0, 0, model.width(), kHeight};
     const auto dpi = c.devicePixelRatio();
-    const auto width = uint32_t(std::clamp(std::ceil(cacheBounds.width * scale * dpi), 1., 8192.));
-    const auto height = uint32_t(std::clamp(std::ceil(cacheBounds.height * scale * dpi), 1., 8192.));
+    const auto width = uint32_t(std::clamp(std::ceil(model.width() * scale * dpi), 1., 8192.));
+    const auto height = uint32_t(std::clamp(std::ceil(kHeight * scale * dpi), 1., 8192.));
     if (uint64_t(width) * height <= 2 * 1024 * 1024) {
         if (!backdrop_.bitmap() || owner_.Get() != c.target.Get() || width != width_ || height != height_ ||
             dpi != dpi_ || scale != scale_ || appearance.light != appearance_.light ||
@@ -236,7 +224,6 @@ void Renderer::draw(Canvas& c, const Model& model, const Signal& signal, Appeara
             scale_ = scale;
             c.renderLayer(backdrop_, {width, height, dpi}, [&](auto& cache) {
                 cache.scale(scale, scale);
-                cache.translate(-cacheBounds.x, -cacheBounds.y);
                 stationary(cache, model, appearance);
             });
             owner_ = c.target.Get();
@@ -246,11 +233,8 @@ void Renderer::draw(Canvas& c, const Model& model, const Signal& signal, Appeara
             appearance_ = appearance;
             cachedAssetRevision_ = assetRevision_;
         }
-        c.target->DrawBitmap(
-            backdrop_.bitmap(),
-            D2D1::RectF(float(cacheBounds.x), float(cacheBounds.y), float(cacheBounds.x + cacheBounds.width),
-                        float(cacheBounds.y + cacheBounds.height)),
-            1, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+        c.target->DrawBitmap(backdrop_.bitmap(), D2D1::RectF(0, 0, float(model.width()), float(kHeight)), 1,
+                             D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
     } else {
         scale_ = scale;
         stationary(c, model, appearance);
