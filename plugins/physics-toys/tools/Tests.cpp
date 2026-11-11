@@ -1,8 +1,14 @@
+#include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <filesystem>
 #include <iostream>
 #include <limits>
 #include <map>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 #include "plugins/physics-toys/Toys.h"
 #include "sdk/cpp/BackgroundReference.h"
@@ -263,8 +269,62 @@ void mechanicalWindLifecycle() {
     check(host.timers.empty() && !host.captured, "mechanical wind lifecycle leaves no host subscriptions");
 }
 
-int main() try {
+int main(int argc, char** argv) try {
     using namespace toys;
+    if (argc == 3 && std::string_view(argv[1]) == "--clock-centering") {
+        const std::filesystem::path output(argv[2]);
+        std::filesystem::create_directories(output);
+        cdsdk::Canvas writer;
+        for (const auto dimensions : {std::pair{320, 100}, std::pair{440, 114}, std::pair{360, 185}}) {
+            for (const double dpi : {1., 2.}) {
+                Host host;
+                CdCreateContext context{sizeof(CdCreateContext),    1,    "clock", "center", "",
+                                        &host.api.input.media.base, &host};
+                Instance instance(context, Kind::Clock);
+                const CdSettingValue values[]{{sizeof(CdSettingValue), CD_SETTING_TOGGLE, "show_background", 0},
+                                              {sizeof(CdSettingValue), CD_SETTING_TOGGLE, "running", 0},
+                                              {sizeof(CdSettingValue), CD_SETTING_NUMBER, "wind", 0, 0}};
+                check(instance.applySettings(values, 3) == CD_OK, "clock fixture freezes motion");
+                const auto [width, height] = dimensions;
+                CdLayout layout{};
+                layout.struct_size = sizeof(layout);
+                layout.logical_width = width;
+                layout.logical_height = height;
+                layout.safe_content = {0, 0, double(width), double(height)};
+                instance.layoutChanged(layout);
+                const auto w = uint32_t(width * dpi), h = uint32_t(height * dpi);
+                std::vector<uint8_t> rgba(size_t(w) * h * 4);
+                CdFrame frame{sizeof(CdFrame), w, h, w * 4, rgba.size(), rgba.data(), dpi};
+                for (int index = 0; index < 5; ++index) {
+                    instance.render(frame);
+                    host.advance(16);
+                }
+                check(instance.render(frame) == CD_OK, "actual clock instance renders");
+                uint32_t left = w, right = 0, top = h, bottom = 0;
+                for (uint32_t y = 0; y < h; ++y) {
+                    for (uint32_t x = 0; x < w; ++x) {
+                        if (rgba[(size_t(y) * w + x) * 4 + 3] > 8) {
+                            left = std::min(left, x);
+                            right = std::max(right, x);
+                            top = std::min(top, y);
+                            bottom = std::max(bottom, y);
+                        }
+                    }
+                }
+                std::cout << "Clock " << w << 'x' << h << " bounds: " << left << ',' << top << " - " << right << ','
+                          << bottom << '\n';
+                check(writer.save((output / (std::to_string(width) + "x" + std::to_string(height) + "-" +
+                                             std::to_string(int(dpi)) + "x.png"))
+                                      .wstring(),
+                                  frame),
+                      "clock centering preview saved");
+                check(left < right && top < bottom && std::abs(double(left + right + 1) / 2 - w / 2.) <= 2 * dpi &&
+                          std::abs(double(top + bottom + 1) / 2 - h / 2.) <= 2 * dpi,
+                      "visible rail and digits center horizontally and vertically");
+            }
+        }
+        return 0;
+    }
     lifecycle();
     randomWindTests();
     mechanicalWindLifecycle();

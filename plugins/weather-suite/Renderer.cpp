@@ -157,7 +157,7 @@ struct Renderer::Impl {
         const float iconTop = heroTop + (heroHeight - iconEdge) * .5f;
         weatherIcon(data.valid ? data.code : -1, data.day,
                     D2D1::RectF(iconLeft, iconTop, iconLeft + iconEdge, iconTop + iconEdge), false, "modern-current");
-        const auto cityText = data.valid || !settings.at("auto_location").integer ? city : L"";
+        const auto cityText = data.valid ? city : L"";
         const auto conditions = data.valid ? summary(data, loading) : L"";
         if (large) {
             const float left = iconLeft + iconEdge + legendGap, centerY = heroTop + heroHeight * .5f;
@@ -502,14 +502,11 @@ bool Renderer::render(Spec spec, const cdsdk::Settings& settings, const Snapshot
         auto drawing = p.canvas.frame(frame, safe);
         if (safe.width > 48 && safe.height > 40) {
             const float width = float(safe.width), height = float(safe.height);
-            const auto city =
-                data.valid ? wide(data.city)
-                : settings.at("auto_location").integer ? std::wstring(loading ? (english ? L"Locating…" : L"定位中…")
-                                                                      : data.error == Error::LocationUnavailable
-                                                                          ? (english ? L"Location failed" : L"定位失败")
-                                                                          : (english ? L"Your location" : L"当前位置"))
-                : settings.at("city").text.empty() ? std::wstring(english ? L"Custom location" : L"自定义位置")
-                                                   : wide(settings.at("city").text);
+            const auto city = data.valid ? wide(data.city)
+                              : loading  ? std::wstring(english ? L"Locating…" : L"定位中…")
+                              : data.error == Error::LocationUnavailable
+                                  ? std::wstring(english ? L"Set location in Data Services" : L"请在数据服务中设置位置")
+                                  : std::wstring(english ? L"Your location" : L"当前位置");
             if (spec.mechanical) {
                 p.mechanical(spec, data, loading, width, height, city);
             } else {

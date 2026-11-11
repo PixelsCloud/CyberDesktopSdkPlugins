@@ -79,17 +79,9 @@ cdsdk::Settings defaults(bool mechanical) {
 }
 
 Location locationFrom(const cdsdk::Settings& settings) {
-    if (settings.at("auto_location").integer) {
-        Location location;
-        location.language = settings.at("language").text;
-        return location;
-    }
-    return {settings.at("city").text,
-            settings.at("country").text,
-            settings.at("language").text,
-            settings.at("coordinates").integer != 0,
-            settings.at("latitude").number,
-            settings.at("longitude").number,
-            false};
+    // Location belongs to the host's Data Services settings, shared by all themes.
+    Location location;
+    location.language = settings.at("language").text;
+    return location;
 }
 }  // namespace weatherplugin

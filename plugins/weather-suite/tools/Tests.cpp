@@ -8,6 +8,7 @@
 #include <map>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -84,6 +85,21 @@ void checkImageScheduling(const std::filesystem::path& assets, Snapshot sample) 
 
 int wmain(int argc, wchar_t** argv) {
     try {
+        if (argc == 2 && std::wstring_view(argv[1]) == L"--host-location-only") {
+            auto settings = defaults();
+            const CdSettingValue overrides[]{{sizeof(CdSettingValue), CD_SETTING_TOGGLE, "auto_location", 0},
+                                             {sizeof(CdSettingValue), CD_SETTING_TEXT, "city", 0, 0, "Shanghai"},
+                                             {sizeof(CdSettingValue), CD_SETTING_TOGGLE, "coordinates", 1},
+                                             {sizeof(CdSettingValue), CD_SETTING_NUMBER, "latitude", 0, 31.2},
+                                             {sizeof(CdSettingValue), CD_SETTING_NUMBER, "longitude", 0, 121.5}};
+            require(settings.apply(overrides, 5) == CD_OK, "stored location values accepted");
+            const auto location = locationFrom(settings);
+            require(location.automatic && location.city.empty() && location.country.empty() && !location.coordinates &&
+                        location.latitude == 0 && location.longitude == 0,
+                    "all weather themes follow the host location exclusively");
+            std::cout << "Host location policy: PASS\n";
+            return 0;
+        }
         if (argc != 3) {
             return 2;
         }

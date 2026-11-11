@@ -130,6 +130,13 @@ CdResult Instance::render(const CdFrame& frame) {
             std::max(.01, std::min((safe.width - 2 * margin) / area.width, (safe.height - 2 * margin) / area.height));
         origin_ = {safe.x + (safe.width - area.width * scale_) * .5,
                    safe.y + (safe.height - area.height * scale_) * .5};
+        if (!mechanical_ && model_.kind() == Kind::Clock) {
+            // Center the rail and resting cards, rather than the physics world's
+            // asymmetric motion reserve. Keep drawing and pointer transforms shared.
+            const double top = compact ? 8 : 30;
+            const double bottom = settings.at("twelve_hour").integer ? area.height - 3 : compact ? 83 : 144;
+            origin_.y += (area.height - top - bottom) * scale_ * .5;
+        }
         if (!mechanical_ && settings.at("show_background").integer) {
             cdsdk::widgetBackground(canvas, cdsdk::widgetAppearance(settings), {0, 0, safe.width, safe.height});
         }
