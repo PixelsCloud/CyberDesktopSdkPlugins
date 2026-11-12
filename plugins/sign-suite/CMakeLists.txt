@@ -39,11 +39,19 @@ foreach(variant full minimal)
         LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/plugins/${id}"
         ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/objects/${variant}")
     set(input "${CMAKE_CURRENT_BINARY_DIR}/package-input/${id}")
+    set(theme_preview_commands)
+    if(variant STREQUAL "full")
+        foreach(theme light dark color)
+            list(APPEND theme_preview_commands COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${resources}/preview-${theme}.png" "${input}/preview-${theme}.png")
+        endforeach()
+    endif()
     cd_asset_target(${target}_package ALL
         COMMAND ${CMAKE_COMMAND} -E make_directory "${input}/licenses" "${CMAKE_BINARY_DIR}/sign-packages"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:${target}>" "${input}/plugin.dll"
         COMMAND $<TARGET_FILE:cd_sign_sdk_tool> descriptor "${resources}/plugin.textproto" "${input}/descriptor.pb"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "${resources}/preview.png" "${input}/preview.png"
+        ${theme_preview_commands}
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/README.txt" "${input}/README.txt"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CD_SIGN_LICENSE}" "${input}/licenses/CyberDesktopSDK-MIT.txt"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CD_SIGN_TWEENY_LICENSE}" "${input}/licenses/Tweeny-MIT.txt"
