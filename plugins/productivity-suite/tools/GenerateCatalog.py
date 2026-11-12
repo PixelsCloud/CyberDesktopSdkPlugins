@@ -7,12 +7,12 @@ ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT.parents[1] / 'design' / 'productivity'
 families = [
     ('timer', '番茄钟', 'Focus timer', [(1, 2), (2, 2)], '#203a37', '#83e2b6'),
-    ('todo', '待办清单', 'Tasks', [(1, 4), (2, 4)], '#eef3f9', '#4785cf'),
+    ('todo', '待办清单', 'Tasks', [(2, 4)], '#eef3f9', '#4785cf'),
     ('countdown', '倒数日', 'Countdown', [(1, 2), (1, 4)], '#efe8dd', '#cb704e'),
     ('network', '网速仪表', 'Network', [(1, 2), (1, 4)], '#162735', '#66dbe6'),
     ('disk', '磁盘空间', 'Storage', [(1, 2), (2, 2)], '#273441', '#8dbef0'),
     ('notes', '便签', 'Notes', [(1, 4), (2, 4)], '#fff0bb', '#ad7834'),
-    ('rss', 'RSS 资讯', 'RSS reader', [(1, 4), (2, 4)], '#f4f0e8', '#de8640'),
+    ('rss', 'RSS 资讯', 'RSS reader', [(2, 4)], '#f4f0e8', '#de8640'),
 ]
 
 def field(id, zh, en, typ, default, section='内容', en_section='Content', **kw):

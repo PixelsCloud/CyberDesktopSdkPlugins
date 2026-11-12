@@ -5,6 +5,7 @@
 #include <sdk/Appearance.h>
 #include <sdk/Update.h>
 #include <sdk/cpp/Services.h>
+#include <sdk/services/Dialogs.h>
 #include <sdk/services/Storage.h>
 
 #include <algorithm>
@@ -18,6 +19,8 @@
 #include <utility>
 
 #include "plugins/productivity-suite/Feed.h"
+#include "plugins/productivity-suite/ModernRss.h"
+#include "plugins/productivity-suite/ModernTodo.h"
 #include "plugins/productivity-suite/Productivity.h"
 #include "plugins/productivity-suite/Volume.h"
 
@@ -58,6 +61,10 @@ struct Instance {
     bool paused = false;
     CdRect safe{};
     HWND clipboardOwner = nullptr;
+    CdDialogsApi dialogs{};
+    uint64_t pendingDialog = 0;
+    int pendingTask = -1;
+    std::string pendingText;
 
     Instance(Spec s, const CdCreateContext& creation, std::unique_ptr<View> view, const char* defaultFont)
         : spec(s),
@@ -75,10 +82,12 @@ struct Instance {
         }
         if (s.kind == Kind::Todo) {
             reconcileTasks(data, settings.at("tasks").text);
+            services.query(CD_SERVICE_DIALOGS, dialogs);
         }
     }
 
     ~Instance() {
+        cancelDialog();
         stop(*this);
         if (clipboardOwner) {
             DestroyWindow(clipboardOwner);
@@ -89,6 +98,15 @@ struct Instance {
         host.request_redraw(context);
     }
 
+    void cancelDialog() {
+        if (pendingDialog && dialogs.cancel) {
+            dialogs.cancel(context, pendingDialog);
+        }
+        pendingDialog = 0;
+        pendingTask = -1;
+        pendingText.clear();
+    }
+
     void updateDays() {
         SYSTEMTIME today{};
         GetLocalTime(&today);
@@ -96,6 +114,102 @@ struct Instance {
                               today.wDay);
     }
 };
+
+std::string taskSource(const Data& data) {
+    std::string result;
+    for (const auto& task : data.tasks) {
+        if (!result.empty()) {
+            result += '\n';
+        }
+        result += task.text;
+    }
+    return result;
+}
+
+bool commitTasks(Instance& self, Data data) {
+    const auto source = taskSource(data);
+    const CdSettingValue value{sizeof(value), CD_SETTING_TEXT, "tasks", 0, 0, source.c_str()};
+    if (self.settings.apply(&value, 1) != CD_OK) {
+        return false;
+    }
+    self.data = std::move(data);
+    self.renderer->cancelInput();
+    self.redraw();
+    return true;
+}
+
+void CD_CALL taskDialog(void* user, uint64_t id, uint32_t accepted, const char* text, uint32_t length) noexcept {
+    try {
+        auto& self = *static_cast<Instance*>(user);
+        if (!id || self.pendingDialog != id) {
+            return;
+        }
+        const int index = self.pendingTask;
+        const auto expected = std::move(self.pendingText);
+        self.pendingDialog = 0;
+        self.pendingTask = -1;
+        if (!accepted || self.paused) {
+            return;
+        }
+        auto changed = self.data;
+        if (index >= 0) {
+            if (index >= int(changed.tasks.size()) || changed.tasks[size_t(index)].text != expected) {
+                return;
+            }
+            changed.tasks.erase(changed.tasks.begin() + index);
+            const double visible = modernTodoLayout(self.safe.width, self.safe.height).viewport.height /
+                                   modernTodoLayout(self.safe.width, self.safe.height).row;
+            changed.todoOffset = std::min(changed.todoOffset, std::max(0., double(changed.tasks.size()) - visible));
+        } else {
+            if (!text || !length || length > 2048 || changed.tasks.size() >= 20) {
+                return;
+            }
+            std::string value(text, length);
+            wide(value);
+            if (value.find_first_of("\r\n") != std::string::npos ||
+                value.find_first_not_of(" \t") == std::string::npos) {
+                return;
+            }
+            changed.tasks.push_back({std::move(value), false});
+            const auto layout = modernTodoLayout(self.safe.width, self.safe.height);
+            changed.todoOffset = std::max(0., double(changed.tasks.size()) - layout.viewport.height / layout.row);
+        }
+        commitTasks(self, std::move(changed));
+    } catch (...) {
+    }
+}
+
+void openTaskDialog(Instance& self, int index) {
+    if (self.pendingDialog || !self.dialogs.open || !self.dialogs.cancel || index >= int(self.data.tasks.size()) ||
+        (index < 0 && !canAddTodo(self.data))) {
+        return;
+    }
+    const bool english = self.settings.at("language").text == "en";
+    const auto existing = taskSource(self.data);
+    const auto available = existing.size() + (existing.empty() ? 0 : 1);
+    if (index < 0 && available >= 2048) {
+        return;
+    }
+    self.pendingTask = index;
+    self.pendingText = index < 0 ? "" : self.data.tasks[size_t(index)].text;
+    const CdDialogRequest request{
+        sizeof(request),
+        index < 0 ? CD_DIALOG_TEXT : CD_DIALOG_CONFIRM,
+        index < 0 ? 0u : CD_DIALOG_DANGEROUS,
+        uint32_t(index < 0 ? 2048 - available : 0),
+        index < 0 ? (english ? "Add task" : "添加待办") : (english ? "Delete task?" : "删除待办？"),
+        index < 0 ? (english ? "Task content" : "待办内容") : (english ? "Delete this task?" : "确定删除这条待办吗？"),
+        self.pendingText.c_str(),
+        english ? "Enter task content" : "输入待办内容",
+        index < 0 ? (english ? "Add" : "添加") : (english ? "Delete" : "删除"),
+        english ? "Cancel" : "取消",
+        self.settings.at("language").text.c_str()};
+    if (self.dialogs.open(self.context, &request, taskDialog, &self, &self.pendingDialog) != CD_OK) {
+        self.pendingDialog = 0;
+        self.pendingTask = -1;
+        self.pendingText.clear();
+    }
+}
 
 bool motionAllowed(const Instance& self) {
     BOOL enabled = TRUE;
@@ -266,6 +380,9 @@ CdResult start(Instance& self) {
     if (self.spec.kind == Kind::Network) {
         return self.host.subscribe_system(self.context, 1000, system, &self, &self.systemToken);
     }
+    if (self.spec.kind == Kind::Todo && !self.spec.mechanical && cdsdk::modernAppearance(self.settings)) {
+        return CD_OK;
+    }
     const auto interval = self.spec.kind == Kind::Countdown ? 1000u : 500u;
     return self.timer.replace(interval, tick, &self);
 }
@@ -302,6 +419,7 @@ void CD_CALL pause(void* pointer, uint32_t paused) noexcept {
         self.renderer->pause(self.paused);
         self.renderer->cancelInput();
         if (self.paused) {
+            self.cancelDialog();
             stop(self);
 
             return;
@@ -360,7 +478,35 @@ bool copy(Instance& self, const std::string& text) {
 }
 
 void action(Instance& self, int value) {
+    if (self.spec.kind == Kind::Rss && value == kRssRead) {
+        if (!self.data.valid || self.data.articles.empty()) {
+            return;
+        }
+        value = 100 + std::clamp(self.data.scroll, 0, int(self.data.articles.size()) - 1);
+    }
     auto& data = self.data;
+    if (self.spec.kind == Kind::Todo && !self.spec.mechanical && cdsdk::modernAppearance(self.settings)) {
+        if (self.pendingDialog) {
+            return;
+        }
+        if (value == kTodoAdd) {
+            openTaskDialog(self, -1);
+        } else if (value >= kTodoDelete && value < kTodoDelete + 20) {
+            openTaskDialog(self, value - kTodoDelete);
+        } else if (value >= kTodoScroll && value <= kTodoScroll + 20 * kTodoScrollPrecision) {
+            const auto layout = modernTodoLayout(self.safe.width, self.safe.height);
+            const auto maximum = std::max(0., double(data.tasks.size()) - layout.viewport.height / layout.row);
+            const double offset = std::clamp((value - kTodoScroll) / kTodoScrollPrecision, 0., maximum);
+            if (data.todoOffset != offset) {
+                data.todoOffset = offset;
+                self.redraw();
+            }
+        } else if (value >= int(kTodoToggle) && value < int(kTodoToggle) + int(data.tasks.size())) {
+            data.tasks[size_t(value - kTodoToggle)].done = !data.tasks[size_t(value - kTodoToggle)].done;
+            self.redraw();
+        }
+        return;
+    }
     if (self.spec.kind == Kind::Timer) {
         if (value == 2) {
             data.running = data.resting = data.finished = false;
@@ -421,7 +567,9 @@ void CD_CALL input(void* pointer, const CdInput* event) noexcept {
         }
         self.renderer->syncInput(self.spec, self.settings, self.data, self.safe);
         self.renderer->input(*event);
-        if (event->kind == CD_INPUT_WHEEL &&
+        const bool modernTodo =
+            self.spec.kind == Kind::Todo && !self.spec.mechanical && cdsdk::modernAppearance(self.settings);
+        if (!modernTodo && event->kind == CD_INPUT_WHEEL &&
             (self.spec.kind == Kind::Todo || self.spec.kind == Kind::Notes || self.spec.kind == Kind::Rss)) {
             action(self, event->wheel_delta > 0 ? 3 : 4);
         }
@@ -489,6 +637,7 @@ CdResult CD_CALL apply(void* pointer, const CdSettingValue* values, uint32_t cou
             data.scroll = 0;
         }
         cdsdk::normalizeModernColors(settings);
+        self.cancelDialog();
         self.settings = std::move(settings);
         self.data = std::move(data);
         self.motionTimer.stop();
@@ -565,7 +714,17 @@ CdResult CD_CALL restore(void* pointer, const uint8_t* bytes, uint64_t size) noe
             return CD_ERROR_ARGUMENT;
         }
         if (self.spec.kind == Kind::Todo) {
-            reconcileTasks(changed, self.settings.at("tasks").text);
+            if (!size) {
+                reconcileTasks(changed, self.settings.at("tasks").text);
+            } else {
+                const auto source = taskSource(changed);
+                const CdSettingValue value{sizeof(value), CD_SETTING_TEXT, "tasks", 0, 0, source.c_str()};
+                if (self.settings.apply(&value, 1) != CD_OK) {
+                    return CD_ERROR_ARGUMENT;
+                }
+            }
+            self.cancelDialog();
+            self.renderer->cancelInput();
         }
         if (self.spec.kind == Kind::Timer && !self.paused) {
             advanceTimer(changed, self.settings, wallSeconds());

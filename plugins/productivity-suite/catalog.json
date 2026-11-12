@@ -16,14 +16,6 @@
     "name": "番茄钟 2×2"
   },
   {
-    "id": "com.cyberdesktop.todo.1x4",
-    "folder": "todo-1x4",
-    "kind": 1,
-    "rows": 1,
-    "columns": 4,
-    "name": "待办清单 4×1"
-  },
-  {
     "id": "com.cyberdesktop.todo.2x4",
     "folder": "todo-2x4",
     "kind": 1,
@@ -94,14 +86,6 @@
     "rows": 2,
     "columns": 4,
     "name": "便签 4×2"
-  },
-  {
-    "id": "com.cyberdesktop.rss.1x4",
-    "folder": "rss-1x4",
-    "kind": 6,
-    "rows": 1,
-    "columns": 4,
-    "name": "RSS 资讯 4×1"
   },
   {
     "id": "com.cyberdesktop.rss.2x4",

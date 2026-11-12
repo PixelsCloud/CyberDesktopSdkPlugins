@@ -52,6 +52,9 @@ WidgetAppearance widgetFullColorPalette(std::string_view id) {
     if (id == "calendar.2x4") {
         return fullColor(0xFFF8F2FF, 0x3C342EFF, 0x9A8574FF, 0xC66845FF);
     }
+    if (id == "todo.2x4") {
+        return fullColor(0xEAF2FDFF, 0x293F60FF, 0x6B83A3FF, 0x306BDCFF);
+    }
     if (id.starts_with("calendar") || id.starts_with("todo") || id.starts_with("countdown")) {
         return fullColor(0xFFFFFFFF, 0x1D1D1FFF, 0x68686DFF, 0xFF3B30FF);
     }
@@ -69,6 +72,9 @@ WidgetAppearance widgetFullColorPalette(std::string_view id) {
     }
     if (id.starts_with("music") || id.starts_with("spectrum")) {
         return fullColor(0xC72F50FF, 0xFFFFFFFF, 0xFFE4ECFF, 0xFFEBC5FF, 0x851E47FF);
+    }
+    if (id == "rss.2x4") {
+        return fullColor(0xEAF1FCFF, 0x253E60FF, 0x7A8DA7FF, 0x416FABFF);
     }
     if (id.starts_with("news") || id.starts_with("rss")) {
         return fullColor(0xFFFFFFFF, 0x1D1D1FFF, 0x68686DFF, 0xD70036FF);

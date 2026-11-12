@@ -256,7 +256,7 @@ settings_page {
         section: "外观"
         maximum: 32.0
         step: 1.0
-        integer_default: 12
+        integer_default: 13
         localized {
             key: "en"
             value {

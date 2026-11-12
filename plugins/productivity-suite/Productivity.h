@@ -32,6 +32,7 @@ struct Task {
 
 struct Article {
     std::string title, url, date;
+    int64_t published = 0;
     bool operator==(const Article&) const = default;
 };
 
@@ -39,6 +40,7 @@ struct Data {
     bool running = false, resting = false, finished = false, valid = false, loading = false, stale = false;
     int64_t remaining = 25 * 60, deadline = 0, days = 0;
     int completed = 0, scroll = 0;
+    double todoOffset = 0;
     uint64_t down = 0, up = 0, available = 0, total = 0, free = 0;
     std::deque<std::pair<uint64_t, uint64_t>> history;
     std::vector<Task> tasks;

@@ -16,6 +16,7 @@
 #include <cmath>
 #include <map>
 #include <stdexcept>
+#include <string_view>
 
 #include "plugins/mechanical-instruments/Artwork.h"
 #include "plugins/mechanical-instruments/InstrumentPlates.h"
@@ -23,7 +24,9 @@
 #include "plugins/productivity-suite/ModernCountdown.h"
 #include "plugins/productivity-suite/ModernDisk.h"
 #include "plugins/productivity-suite/ModernNetwork.h"
+#include "plugins/productivity-suite/ModernRss.h"
 #include "plugins/productivity-suite/ModernTimer.h"
+#include "plugins/productivity-suite/ModernTodo.h"
 #include "plugins/productivity-suite/Productivity.h"
 #include "sdk/WindowsRendering.h"
 
@@ -49,6 +52,8 @@ struct Renderer::Impl {
     mechanicalart::Artwork artwork;
     std::unique_ptr<ModernTimer> modernTimer;
     std::unique_ptr<ModernNetwork> modernNetwork;
+    std::unique_ptr<ModernTodo> modernTodo;
+    bool todoActive = false;
 
     void ink(uint32_t color) {
         brush->SetColor(paint(color));
@@ -69,6 +74,17 @@ struct Renderer::Impl {
     }
 
     void modern(Spec spec, const cdsdk::Settings& settings, const Data& d, float w, float h) {
+        if (spec.kind == Kind::Rss) {
+            paintModernRss(canvas, controls, *fonts, settings, d, modernRssLayout(w, h));
+            return;
+        }
+        if (spec.kind == Kind::Todo) {
+            if (!modernTodo) {
+                modernTodo = std::make_unique<ModernTodo>();
+            }
+            modernTodo->paint(canvas, *fonts, settings, d, w, h);
+            return;
+        }
         if (spec.kind == Kind::Countdown && spec.rows == 1 && (spec.columns == 2 || spec.columns == 4)) {
             paintModernCountdown(canvas, controls, *fonts, settings, d, spec.columns == 4, w, h);
             return;
@@ -154,8 +170,6 @@ struct Renderer::Impl {
                       style.secondary);
             return;
         }
-        if (spec.kind == Kind::Rss)
-            label(d.source.empty() ? L"RSS" : productivity::wide(d.source), 13, {12, 8, w - 24, 20}, style.secondary);
         const auto notes = spec.kind == Kind::Notes ? lines(settings.at("text").text) : std::vector<std::string>{};
         bool any = false;
         for (const auto& hit : hitRegions(spec, d, settings, {0, 0, w, h})) {
@@ -173,11 +187,6 @@ struct Renderer::Impl {
                       task.done ? style.secondary : style.foreground);
             } else if (spec.kind == Kind::Notes) {
                 label(productivity::wide(notes[index]), 15, {r.x + 3, r.y, r.width - 6, r.height}, style.foreground);
-            } else {
-                label(productivity::wide(d.articles[index].title), 15, {r.x + 2, r.y, r.width - 5, r.height - 18},
-                      style.foreground);
-                label(productivity::wide(d.articles[index].date), 12, {r.x + 2, r.y + r.height - 18, r.width - 5, 18},
-                      style.secondary);
             }
         }
         if (!any && !d.error.empty())
@@ -196,7 +205,12 @@ Renderer::Renderer() : impl(std::make_unique<Impl>()) {}
 Renderer::~Renderer() = default;
 
 void Renderer::bind(const CdCreateContext& context, std::function<void(uint32_t)> action) {
-    impl->controls.bind(context, std::move(action));
+    if (context.plugin_id && std::string_view(context.plugin_id).starts_with("com.cyberdesktop.todo.")) {
+        impl->modernTodo = std::make_unique<ModernTodo>();
+        impl->modernTodo->bind(context, std::move(action));
+    } else {
+        impl->controls.bind(context, std::move(action));
+    }
     impl->canvas.bindGpu(context);
     impl->artwork.bind(context);
 }
@@ -206,23 +220,39 @@ void Renderer::pause(bool paused) {
 }
 
 void Renderer::input(const CdInput& event) {
-    impl->controls.input(event);
+    if (impl->todoActive && impl->modernTodo) {
+        impl->modernTodo->input(event);
+    } else {
+        impl->controls.input(event);
+    }
 }
 
 void Renderer::cancelInput() {
     impl->controls.cancel();
+    if (impl->modernTodo) {
+        impl->modernTodo->cancel();
+    }
 }
 
 void Renderer::syncInput(Spec spec, const cdsdk::Settings& settings, const Data& data, CdRect safe) {
     auto& p = *impl;
+    p.todoActive = spec.kind == Kind::Todo && !spec.mechanical && cdsdk::modernAppearance(settings);
+    if (p.todoActive) {
+        if (!p.modernTodo) {
+            p.modernTodo = std::make_unique<ModernTodo>();
+        }
+        p.modernTodo->sync(data, settings, safe);
+        return;
+    }
     std::vector<cdsdk::Controls::Item> controls;
     for (const auto& hit : hitRegions(spec, data, settings, {0, 0, safe.width, safe.height})) {
         const bool task = spec.kind == Kind::Todo && hit.action >= 100;
-        std::string name = hit.action == 1   ? (data.running ? "Pause" : "Start")
-                           : hit.action == 2 ? "Reset"
-                           : hit.action == 3 ? "Previous"
-                           : hit.action == 4 ? "Next"
-                                             : "Open";
+        std::string name = hit.action == 1          ? (data.running ? "Pause" : "Start")
+                           : hit.action == 2        ? "Reset"
+                           : hit.action == 3        ? "Previous"
+                           : hit.action == 4        ? "Next"
+                           : hit.action == kRssRead ? "Read article"
+                                                    : "Open";
         if (task) {
             name = data.tasks.at(size_t(hit.action - 100)).text;
         } else if (hit.action >= 100 && spec.kind == Kind::Rss) {
@@ -268,7 +298,8 @@ bool Renderer::render(Spec spec, const cdsdk::Settings& settings, const Data& da
             }
         }
         auto focus = cybercanvas::WidgetTheme::dark();
-        if (!spec.mechanical && spec.kind == Kind::Timer && spec.rows == 2 && spec.columns == 2) {
+        if (!spec.mechanical &&
+            (spec.kind == Kind::Rss || (spec.kind == Kind::Timer && spec.rows == 2 && spec.columns == 2))) {
             focus.accent = cdsdk::widgetAppearance(settings).accent;
         }
         p.controls.drawFocus(p.canvas, focus);

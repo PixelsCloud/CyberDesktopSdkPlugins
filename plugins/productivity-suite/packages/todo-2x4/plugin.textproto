@@ -19,11 +19,11 @@ layouts {
     is_default: true
 }
 footprint_rules { min_cells: 8 max_cells: 8 max_columns: 4 max_rows: 2 }
-description: "Tasks; independent settings and partial content updates."
+description: "滚动待办清单；支持弹窗添加、逐项确认删除，完成项置灰并显示删除线。"
 icon: "assets/icons/todo.png"
 settings_page {
     title: "待办清单设置"
-    description: "单击控件操作；拖动移位不触发点击。每块砖独立保存配置。"
+    description: "通过添加按钮录入，点击删除后确认；勾选完成或取消完成。列表支持滚轮和拖动滚动条。"
     fields {
         id: "tasks"
         label: "任务（每行一项，最多 20 项）"

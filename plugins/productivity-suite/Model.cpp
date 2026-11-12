@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <iomanip>
 #include <nlohmann/json.hpp>
@@ -11,7 +12,9 @@
 
 #include "libraries/content-model/Text.h"
 #include "plugins/mechanical-instruments/Artwork.h"
+#include "plugins/productivity-suite/ModernRss.h"
 #include "plugins/productivity-suite/ModernTimer.h"
+#include "plugins/productivity-suite/ModernTodo.h"
 #include "plugins/productivity-suite/Productivity.h"
 
 namespace productivity {
@@ -99,6 +102,7 @@ void reconcileTasks(Data& data, const std::string& value) {
     }
     data.tasks = std::move(updated);
     data.scroll = std::clamp(data.scroll, 0, std::max(0, int(data.tasks.size()) - 1));
+    data.todoOffset = std::clamp(data.todoOffset, 0., double(data.tasks.size()));
 }
 
 void advanceTimer(Data& data, const cdsdk::Settings& settings, int64_t now) {
@@ -137,6 +141,7 @@ std::string stateBytes(const Data& d, Kind kind) {
         for (const auto& t : d.tasks)
             value["tasks"].push_back({{"text", t.text}, {"done", t.done}});
         value["scroll"] = d.scroll;
+        value["offset"] = d.todoOffset;
     }
     return value.dump();
 }
@@ -176,6 +181,10 @@ bool restoreBytes(Data& data, Kind kind, const std::string& bytes) {
                 changed.tasks.push_back(std::move(t));
             }
             changed.scroll = j.at("scroll").get<int>();
+            changed.todoOffset = j.value("offset", 0.);
+            if (!std::isfinite(changed.todoOffset) || changed.todoOffset < 0 || changed.todoOffset > 20) {
+                return false;
+            }
             if (changed.scroll < 0 || changed.scroll > 20)
                 return false;
         }
@@ -244,12 +253,18 @@ cdsdk::Settings defaults(Kind kind, bool mechanical, bool modern) {
                   {"copy_all", CD_SETTING_TOGGLE, 1},
                   COMMON}},
                 modern && !mechanical, colorway);
-        case Kind::Rss:
-            return cdsdk::modernSettings({{{"url", CD_SETTING_TEXT, 0, 0, "https://www.qt.io/blog/rss.xml", 0, 2048},
-                                           {"refresh_minutes", CD_SETTING_INTEGER, 15, 0, "", 5, 180},
-                                           {"rotation_seconds", CD_SETTING_INTEGER, 10, 0, "", 5, 60},
-                                           COMMON}},
-                                         modern && !mechanical, colorway);
+        case Kind::Rss: {
+            auto settings =
+                cdsdk::modernSettings({{{"url", CD_SETTING_TEXT, 0, 0, "https://www.qt.io/blog/rss.xml", 0, 2048},
+                                        {"refresh_minutes", CD_SETTING_INTEGER, 15, 0, "", 5, 180},
+                                        {"rotation_seconds", CD_SETTING_INTEGER, 10, 0, "", 5, 60},
+                                        COMMON}},
+                                      modern && !mechanical, colorway);
+            if (modern && !mechanical) {
+                settings.define({{"background_corner_radius", CD_SETTING_INTEGER, 13, 0, "", 0, 32}});
+            }
+            return settings;
+        }
     }
     throw std::runtime_error("Unknown kind");
 }
@@ -258,6 +273,14 @@ cdsdk::Settings defaults(Kind kind, bool mechanical, bool modern) {
 #undef MECHANICAL
 
 std::vector<Hit> hitRegions(Spec spec, const Data& data, const cdsdk::Settings& settings, CdRect safe) {
+    if (spec.kind == Kind::Todo && !spec.mechanical && cdsdk::modernAppearance(settings)) {
+        auto result = modernTodoHitRegions(data, modernTodoLayout(safe.width, safe.height));
+        for (auto& hit : result) {
+            hit.rect.x += safe.x;
+            hit.rect.y += safe.y;
+        }
+        return result;
+    }
     std::vector<Hit> result;
     const double w = safe.width, h = safe.height;
     const auto add = [&](double x, double y, double width, double height, int action) {
@@ -285,15 +308,26 @@ std::vector<Hit> hitRegions(Spec spec, const Data& data, const cdsdk::Settings& 
         }
     }
 
+    if (spec.kind == Kind::Rss && !spec.mechanical && cdsdk::modernAppearance(settings)) {
+        const auto layout = modernRssLayout(w, h);
+        if (layout.bounds.width > 0 && data.valid && !data.articles.empty()) {
+            const auto index = std::clamp(data.scroll, 0, int(data.articles.size()) - 1);
+            add(layout.title.x, layout.title.y, layout.title.width, layout.divider.y - layout.title.y, 100 + index);
+            add(layout.read.x, layout.read.y, layout.read.width, layout.read.height, kRssRead);
+            if (data.articles.size() > 1) {
+                add(layout.previous.x, layout.previous.y, layout.previous.width, layout.previous.height, 3);
+                add(layout.next.x, layout.next.y, layout.next.width, layout.next.height, 4);
+            }
+        }
+        return result;
+    }
     if (!spec.mechanical && cdsdk::modernAppearance(settings) &&
-        (spec.kind == Kind::Todo || spec.kind == Kind::Notes || spec.kind == Kind::Rss)) {
-        const int count = spec.kind == Kind::Todo    ? int(data.tasks.size())
-                          : spec.kind == Kind::Notes ? int(lines(settings.at("text").text).size())
-                                                     : int(data.articles.size());
+        (spec.kind == Kind::Todo || spec.kind == Kind::Notes)) {
+        const int count =
+            spec.kind == Kind::Todo ? int(data.tasks.size()) : int(lines(settings.at("text").text).size());
         const bool horizontal = spec.kind == Kind::Todo && spec.columns >= 4 && spec.rows == 1;
-        const double top = spec.kind == Kind::Rss ? 32. : 10., bottom = h - 25.;
-        const int visible =
-            horizontal ? 2 : std::clamp(int((bottom - top) / (spec.kind == Kind::Rss ? 74. : 30.)), 1, 12);
+        const double top = 10., bottom = h - 25.;
+        const int visible = horizontal ? 2 : std::clamp(int((bottom - top) / 30.), 1, 12);
         const double row = (bottom - top) / visible;
         for (int i = 0; i < visible && data.scroll + i < count; ++i) {
             add(horizontal ? 10 + i * (w - 20) / 2 : 10, horizontal ? 12 : top + i * row,

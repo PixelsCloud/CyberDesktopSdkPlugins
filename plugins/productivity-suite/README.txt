@@ -1,6 +1,6 @@
 CyberDesktop Productivity 1.0 — Windows x64 /MT, C ABI 1
 
-14 fixed rectangular layouts: timer, tasks, countdown, network, disk, notes, RSS.
+12 fixed rectangular layouts: timer, tasks, countdown, network, disk, notes, RSS.
 Each instance has independent bilingual settings and external selectable fonts.
 Install the self-contained .cdpkg through CyberDesktop's plugin settings.
 
@@ -15,7 +15,14 @@ continue while the desktop is hidden or restarted. No full-screen redraw.
 The default 2×2 focus timer uses a thin marked dial, centered tabular readout,
 Start/Pause pill and separate Reset button. Light, dark and warm apricot color
 presets share one layout; its panel is inset exactly 6 logical pixels per side.
-Tasks: edit one task per line (max 20). Click to check, arrows/wheel to browse.
+Tasks: add through the header input dialog or edit one task per line (max 20).
+Each row has a confirmed Delete action; completed rows are muted with a strike.
+The title and Add button stay fixed while the list scrolls by wheel or dragging
+the scrollbar. New tasks append unchecked; duplicate text remains independent.
+Task edits, completion and scroll offset persist across restarts. Native dialogs
+are asynchronous, use the shared CyberGlass controls and are canceled on hide
+or destruction. The default todo view has no idle polling or animation timer.
+Tasks retain the 4×2 layout; the 4×1 layout is retired across all default themes.
 Matching task text retains completion, including duplicates in original order.
 Countdown: strict YYYY-MM-DD. Annual Feb 29 events use the next leap-year date.
 The default 2×1 and 4×1 countdowns use separate layouts with a calendar icon,
@@ -31,6 +38,10 @@ History remains optional; hidden instances suspend their existing subscription.
 Disk: local drive root only (C:\). Background reads every 30s by default;
 shows quota-available free space and total drive usage separately.
 Notes: multiline text, click to copy all or individual lines. No clipboard spying.
+RSS retains only the 4×2 layout; 4×1 is retired across light, dark and color themes.
+The default view uses a multi-line headline, source icon, local publication time,
+original-article link and page count. Loading/empty/offline states share the same
+layout; the host supplies the six-pixel outer inset. No new polling is introduced.
 RSS: RSS 2.0, RSS 1.0/RDF and Atom; default Qt Blog; custom HTTP(S) feed URL.
 Click headline opens the original article. Arrows/wheel browse. Background
 host content.feeds service; up to 4 MiB per decoded response, bounded redirects/timeouts.

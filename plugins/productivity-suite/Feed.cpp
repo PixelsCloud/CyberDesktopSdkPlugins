@@ -17,7 +17,7 @@ bool applyFeed(Data& data, const cdsdk::ContentSnapshot& value) {
         std::vector<Article> articles;
         articles.reserve(value.items.size());
         for (const auto& item : value.items) {
-            articles.push_back({item.title, item.url, item.date});
+            articles.push_back({item.title, item.url, item.date, item.published});
         }
         changed |= !data.valid || data.articles != articles || data.source != value.title;
         const auto anchor =
