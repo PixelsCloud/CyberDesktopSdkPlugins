@@ -1,6 +1,6 @@
 id: "com.cyberdesktop.calendar.2x4"
 name: "日历 4×2"
-version: "1.0.0"
+version: "1.1.0"
 author: "CyberDesktop"
 abi_version: 1
 entry: "plugin.dll"
@@ -19,7 +19,7 @@ layouts {
     is_default: true
 }
 footprint_rules { min_cells: 8 max_cells: 8 max_columns: 4 max_rows: 2 }
-description: "固定 4×2 格（宽×高），适配长方形和正方形格子；独立设置，局部刷新。"
+description: "今日分栏日历：大日期突出今天，完整月历支持切月、每周起始日和相邻日期；独立设置，局部刷新。"
 settings_page {
     title: "日历 4×2设置"
     description: "每个实例独立保存。选择字体、语言和显示参数。"
@@ -262,7 +262,7 @@ settings_page {
         section: "外观"
         maximum: 32.0
         step: 1.0
-        integer_default: 12
+        integer_default: 16
         localized {
             key: "en"
             value {

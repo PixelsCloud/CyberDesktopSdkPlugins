@@ -14,7 +14,7 @@ layouts {
 }
 footprint_rules { min_cells: 2 max_cells: 2 max_columns: 2 max_rows: 1 }
 capabilities: SYSTEM_INFO
-description: "Storage; independent settings and partial content updates."
+description: "磁盘空间：清晰区分已使用率、可用容量和总容量，90% 及以上以警示色提示。独立设置，局部刷新。"
 icon: "assets/icons/disk.png"
 settings_page {
     title: "磁盘空间设置"
@@ -226,17 +226,41 @@ settings_page {
     }
     fields {
         id: "accent"
-        label: "磁盘占用条颜色"
+        label: "正常占用条颜色"
         type: COLOR
-        description: "仅控制此处标明的内容；不改变背景。"
+        description: "低于 90% 时的占用条及磁盘图标颜色。"
         section: "外观"
         color_default: 627305471
         localized {
             key: "en"
             value {
-                label: "Disk usage bar color"
-                description: "Applies to the named content only; background is unchanged."
+                label: "Normal usage bar color"
+                description: "Usage bar below 90%, and drive icon color."
                 section: "Appearance"
+            }
+        }
+    }
+    fields {
+        id: "warning_color"
+        label: "空间紧张提示颜色"
+        type: COLOR
+        description: "使用率达到 90% 时的占用条与状态提示色；暗色外观自动提高对比度。"
+        section: "外观"
+        color_default: 2978366463
+        localized {
+            key: "en"
+            value {
+                label: "Low-space warning color"
+                description: "Usage bar and status at 90% or above; contrast adapts to dark surfaces."
+                section: "Appearance"
+            }
+        }
+        localized {
+            key: "zh-TW"
+            value {
+                label: "空間緊張提示顏色"
+                description: "使用率達到 90% 時的占用條與狀態提示色；暗色外觀自動提高對比度。"
+                section: "外觀"
             }
         }
     }
@@ -248,7 +272,7 @@ settings_page {
         section: "外观"
         maximum: 32.0
         step: 1.0
-        integer_default: 12
+        integer_default: 13
         localized {
             key: "en"
             value {

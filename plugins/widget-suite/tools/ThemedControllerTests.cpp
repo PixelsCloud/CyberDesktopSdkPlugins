@@ -1,3 +1,5 @@
+#include <Windows.h>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -11,6 +13,7 @@
 #include <vector>
 
 #include "plugins/widget-suite/AlbumArtwork.h"
+#include "plugins/widget-suite/ModernPlayer.h"
 #include "plugins/widget-suite/ThemedController.h"
 #include "plugins/widget-suite/Widget.h"
 
@@ -19,6 +22,7 @@ using namespace widgetplugin;
 int factories = 0;
 int liveViews = 0;
 int paints = 0;
+Media observedMedia;
 
 void check(bool condition, const char* message) {
     if (!condition) {
@@ -60,7 +64,9 @@ void View::pause(bool) {}
 void View::syncInput(Spec, const Media&, CdRect, const Photo&, AlbumPlayback) {}
 
 bool View::render(Spec, const cdsdk::Settings&, const Spectrum&, const Photo&, const Photo&, float, Date, int,
-                  const CdFrame&, CdRect, const Media&, int, const CdInputStats&, const CounterDrums*, AlbumPlayback) {
+                  const CdFrame&, CdRect, const Media& media, int, const CdInputStats&, const CounterDrums*,
+                  AlbumPlayback) {
+    observedMedia = media;
     ++paints;
     return true;
 }
@@ -84,6 +90,10 @@ struct Host {
     int redraws = 0;
     bool fail = false;
     int remaining = -1;
+    CdMediaCallback mediaCallback = nullptr;
+    void* mediaUser = nullptr;
+    CdTimerCallback timerCallback = nullptr;
+    void* timerUser = nullptr;
     static void CD_CALL redraw(void*);
     static void CD_CALL stop(void*, uint64_t);
     static CdResult CD_CALL audio(void*, uint32_t, CdAudioCallback, void*, uint64_t*);
@@ -124,11 +134,17 @@ CdResult CD_CALL Host::audio(void* c, uint32_t, CdAudioCallback, void*, uint64_t
     return subscribe(c, t);
 }
 
-CdResult CD_CALL Host::timer(void* c, uint32_t, CdTimerCallback, void*, uint64_t* t) {
+CdResult CD_CALL Host::timer(void* c, uint32_t, CdTimerCallback callback, void* user, uint64_t* t) {
+    auto& host = *static_cast<Host*>(c);
+    host.timerCallback = callback;
+    host.timerUser = user;
     return subscribe(c, t);
 }
 
-CdResult CD_CALL Host::media(void* c, const char*, CdMediaCallback, void*, uint64_t* t) {
+CdResult CD_CALL Host::media(void* c, const char*, CdMediaCallback callback, void* user, uint64_t* t) {
+    auto& host = *static_cast<Host*>(c);
+    host.mediaCallback = callback;
+    host.mediaUser = user;
     return subscribe(c, t);
 }
 
@@ -138,6 +154,164 @@ CdResult CD_CALL Host::stats(void* c, CdInputStatsCallback, void*, uint64_t* t) 
 
 CdResult CD_CALL Host::command(void*, uint64_t, uint32_t, double) {
     return CD_OK;
+}
+
+void radialMediaLifecycle() {
+    Host host;
+    CdCreateContext context{sizeof(context),
+                            CD_PLUGIN_ABI_VERSION,
+                            "com.cyberdesktop.music.radial.2x2",
+                            "radial",
+                            "",
+                            &host.api.media.base,
+                            &host};
+    CdInstanceApi api{};
+    const Spec spec{context.plugin_id, Kind::Radial, 2, 2};
+    check(themed::create(spec, &context, &api, sizeof(api), makeView, {0x252B24FF, 0x8C9E76FF, true, true}) == CD_OK,
+          "Modern radial creation");
+    check(host.mediaCallback && host.subscriptions.size() == 2,
+          "Idle radial retains service watches without an animation timer");
+    const std::array<uint8_t, 16> cover{255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 0, 255};
+    CdMediaInfo info{};
+    info.struct_size = sizeof(info);
+    info.status = CD_MEDIA_PLAYING;
+    info.source_id = "preview";
+    info.title = "track";
+    info.duration_seconds = 258;
+    info.position_seconds = 102;
+    info.sampled_at_ms = GetTickCount64();
+    info.cover_width = info.cover_height = 2;
+    info.cover_stride = 8;
+    info.cover_rgba = cover.data();
+    info.cover_generation = 1;
+    host.mediaCallback(host.mediaUser, &info);
+    check(host.timerCallback && host.subscriptions.size() == 3, "Media playback wakes one animation timer");
+    std::array<uint8_t, 64 * 64 * 4> pixels{};
+    const CdFrame frame{sizeof(frame), 64, 64, 256, pixels.size(), pixels.data(), 1};
+    const auto render = [&] {
+        check(api.render(api.instance, &frame) == CD_OK, "Radial media frame dispatch");
+    };
+    render();
+    check(observedMedia.cover.bitmap && observedMedia.duration == 258 && observedMedia.position == 102,
+          "Existing media service supplies cover and timeline");
+    Sleep(20);
+    host.timerCallback(host.timerUser, GetTickCount64());
+    render();
+    check(observedMedia.recordDegrees > 0, "Playing cover rotates");
+    const double angle = observedMedia.recordDegrees;
+    const CdSettingValue reduce{sizeof(CdSettingValue), CD_SETTING_TOGGLE, "reduced_motion", 1};
+    check(api.apply_settings(api.instance, &reduce, 1) == CD_OK, "Reduced motion accepted");
+    Sleep(20);
+    host.timerCallback(host.timerUser, GetTickCount64());
+    render();
+    check(observedMedia.recordDegrees == angle, "Reduced motion freezes cover rotation");
+    info.status = CD_MEDIA_PAUSED;
+    host.mediaCallback(host.mediaUser, &info);
+    const CdSettingValue restore{sizeof(CdSettingValue), CD_SETTING_TOGGLE, "reduced_motion", 0};
+    check(api.apply_settings(api.instance, &restore, 1) == CD_OK, "Full motion restored while paused");
+    check(host.subscriptions.size() == 2, "Paused silent radial stops animation polling");
+    render();
+    check(observedMedia.recordDegrees == angle, "Paused media retains cover angle");
+    api.set_paused(api.instance, 1);
+    check(host.subscriptions.empty(), "Hidden radial releases media, audio and timer");
+    api.set_paused(api.instance, 0);
+    check(host.subscriptions.size() == 2, "Resumed silent radial has no duplicate subscriptions or polling");
+    api.destroy(api.instance);
+    check(host.subscriptions.empty() && liveViews == 0, "Radial destruction releases service watches and view");
+    observedMedia = {};
+}
+
+void modernPlayerRegions() {
+    View view;
+    for (const auto dimensions : {std::pair{1, 4}, std::pair{2, 2}, std::pair{2, 4}}) {
+        const Spec spec{"modern-player", Kind::Player, dimensions.first, dimensions.second};
+        auto settings = widgetplugin::defaults(Kind::Player);
+        const CdRect safe{17, 29, double(spec.columns * 80 - 12), double(spec.rows * 100 - 12)};
+        const auto layout = arrangeModernPlayer(spec, safe.width, safe.height);
+        Media media;
+        media.source = L"preview";
+        media.duration = 200;
+        media.controls = CD_MEDIA_CAN_PREVIOUS | CD_MEDIA_CAN_TOGGLE | CD_MEDIA_CAN_NEXT | CD_MEDIA_CAN_SEEK;
+        CdInput input{};
+        for (int index = 0; index < 3; ++index) {
+            const auto b = layout.buttons[size_t(index)];
+            input.x = safe.x + b.x + b.width / 2;
+            input.y = safe.y + b.y + b.height / 2;
+            check(view.playerPointer(spec, safe, settings, media, input).control == index + 1,
+                  "Modern playback target keeps its safe-area offset");
+        }
+        input.x = safe.x + layout.timeline.x + layout.timeline.width * .75;
+        input.y = safe.y + layout.timeline.y + layout.timeline.height / 2;
+        const auto seek = view.playerPointer(spec, safe, settings, media, input);
+        check(seek.control == 4 && std::abs(seek.seekSeconds - 150) < .001,
+              "Modern progress seeks to its painted position");
+        const CdSettingValue hidden{sizeof(CdSettingValue), CD_SETTING_TOGGLE, "show_progress", 0};
+        check(
+            settings.apply(&hidden, 1) == CD_OK && view.playerPointer(spec, safe, settings, media, input).control == 0,
+            "Hidden progress has no seek target");
+        const CdSettingValue shown{sizeof(CdSettingValue), CD_SETTING_TOGGLE, "show_progress", 1};
+        check(settings.apply(&shown, 1) == CD_OK, "Progress restored");
+        media.duration = 0;
+        check(view.playerPointer(spec, safe, settings, media, input).control == 0,
+              "Unknown-duration media cannot seek");
+        media.duration = 200;
+        media.commandResult = CD_ERROR_BUSY;
+        check(view.playerPointer(spec, safe, settings, media, input).control == 0,
+              "Pending media command blocks seeking");
+    }
+}
+
+void modernPlayerMotion() {
+    for (const auto dimensions : {std::pair{1, 4}, std::pair{2, 2}, std::pair{2, 4}}) {
+        Host host;
+        CdCreateContext context{sizeof(context), 1, "modern-player", "motion", "", &host.api.media.base, &host};
+        CdInstanceApi api{};
+        const Spec spec{context.plugin_id, Kind::Player, dimensions.first, dimensions.second};
+        check(
+            themed::create(spec, &context, &api, sizeof(api), makeView, {0x252B24FF, 0x8C9E76FF, true, true}) == CD_OK,
+            "Modern player uses existing media controller");
+        CdMediaInfo info{};
+        info.struct_size = sizeof(info);
+        info.status = CD_MEDIA_PLAYING;
+        info.source_id = "preview";
+        info.title = "track";
+        info.duration_seconds = 191;
+        info.position_seconds = 55;
+        info.sampled_at_ms = GetTickCount64();
+        host.mediaCallback(host.mediaUser, &info);
+        std::array<uint8_t, 64 * 64 * 4> rgba{};
+        const CdFrame frame{sizeof(frame), 64, 64, 256, rgba.size(), rgba.data(), 1};
+        const auto render = [&] {
+            check(api.render(api.instance, &frame) == CD_OK, "Modern player dispatch");
+        };
+        Sleep(20);
+        host.timerCallback(host.timerUser, GetTickCount64());
+        render();
+        BOOL animations = TRUE;
+        SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animations, 0);
+        check(animations ? observedMedia.recordDegrees > 0 : observedMedia.recordDegrees == 0,
+              "Existing playback motion rotates the record and respects system motion preference");
+        const double angle = observedMedia.recordDegrees;
+        const CdSettingValue reduce{sizeof(CdSettingValue), CD_SETTING_TOGGLE, "reduced_motion", 1};
+        check(api.apply_settings(api.instance, &reduce, 1) == CD_OK, "Reduced motion accepted");
+        host.timerCallback(host.timerUser, GetTickCount64());
+        render();
+        check(observedMedia.recordDegrees == angle, "Reduced motion keeps the current record angle");
+        info.status = CD_MEDIA_PAUSED;
+        host.mediaCallback(host.mediaUser, &info);
+        const CdSettingValue restore{sizeof(CdSettingValue), CD_SETTING_TOGGLE, "reduced_motion", 0};
+        check(api.apply_settings(api.instance, &restore, 1) == CD_OK, "Motion preference restored");
+        host.timerCallback(host.timerUser, GetTickCount64());
+        render();
+        check(observedMedia.recordDegrees == angle, "Paused playback keeps the current record angle");
+        api.set_paused(api.instance, 1);
+        check(host.subscriptions.empty(), "Hidden player releases playback and timer subscriptions");
+        api.set_paused(api.instance, 0);
+        check(host.subscriptions.size() == 2, "Resuming player creates exactly one media watch and one timer");
+        api.destroy(api.instance);
+        check(host.subscriptions.empty() && liveViews == 0, "Player destruction releases resources");
+        observedMedia = {};
+    }
 }
 
 void hitRegions() {
@@ -243,6 +417,11 @@ int main() try {
         }
     }
     check(paints == 360, "view frame dispatch count");
+    modernPlayerRegions();
+    modernPlayerMotion();
+    radialMediaLifecycle();
+    std::cout << "PASS: three modern player layouts, seek offsets, hidden progress, record motion, pause and reduced "
+                 "motion\n";
     std::cout << "PASS: 36 themed controller lifecycle scenarios, 360 frame dispatches\n";
     return 0;
 } catch (const std::exception& error) {

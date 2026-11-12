@@ -1,7 +1,5 @@
 // Included inside Renderer::Impl. Digits are code-native shapes, with cached
 // seven-segment paths and layered, bounded emission on the software surface.
-std::array<ComPtr<ID2D1PathGeometry>, 7> segments;
-ComPtr<ID2D1Factory> segmentFactory;
 
 void panel(Rect r, CdColor color, double radius = 2) {
     brush->SetColor(paint(color));
@@ -22,79 +20,11 @@ void led(Rect r, CdColor color, const Options& options, double radius = 0) {
     panel(r, color, radius);
 }
 
-void segmentShapes() {
-    if (segmentFactory != factory) {
-        for (auto& segment : segments) {
-            segment.Reset();
-        }
-        segmentFactory = factory;
-    }
-    if (segments[0]) {
-        return;
-    }
-    const std::array<std::array<D2D1_POINT_2F, 6>, 7> points{
-        {{{{.14f, .07f}, {.24f, 0}, {.77f, 0}, {.87f, .07f}, {.75f, .16f}, {.25f, .16f}}},
-         {{{.88f, .10f}, {.96f, .18f}, {.94f, .86f}, {.86f, .96f}, {.78f, .85f}, {.80f, .22f}}},
-         {{{.86f, 1.04f}, {.94f, 1.13f}, {.92f, 1.83f}, {.82f, 1.91f}, {.75f, 1.80f}, {.77f, 1.16f}}},
-         {{{.12f, 1.94f}, {.22f, 1.85f}, {.74f, 1.85f}, {.84f, 1.94f}, {.73f, 2}, {.23f, 2}}},
-         {{{.03f, 1.12f}, {.12f, 1.04f}, {.20f, 1.15f}, {.18f, 1.80f}, {.10f, 1.91f}, {.02f, 1.83f}}},
-         {{{.05f, .18f}, {.15f, .10f}, {.22f, .22f}, {.20f, .85f}, {.12f, .96f}, {.04f, .86f}}},
-         {{{.13f, 1}, {.24f, .92f}, {.74f, .92f}, {.85f, 1}, {.74f, 1.08f}, {.24f, 1.08f}}}}};
-    for (size_t i = 0; i < segments.size(); ++i) {
-        auto path = canvas.path();
-        path.moveTo({points[i][0].x, points[i][0].y});
-        for (size_t vertex = 1; vertex < points[i].size(); ++vertex) {
-            path.lineTo({points[i][vertex].x, points[i][vertex].y});
-        }
-        path.close();
-        segments[i] = path.geometry(factory.Get());
-    }
-}
-
-void lcdDigit(int digit, Rect r, const Options& options) {
-    segmentShapes();
-    constexpr unsigned bits[]{0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f};
-    D2D1_MATRIX_3X2_F previous;
-    target->GetTransform(&previous);
-    target->SetTransform(D2D1::Matrix3x2F::Scale(float(r.width), float(r.height / 2)) *
-                         D2D1::Matrix3x2F::Translation(float(r.x), float(r.y)) * previous);
-    const double glow = std::clamp(options.glowPercent / 100., 0., 1.);
-    for (size_t i = 0; i < 7; ++i) {
-        const bool lit = (bits[std::clamp(digit, 0, 9)] & (1u << i)) != 0;
-        if (lit && glow > 0)
-            for (int layer = 5; layer >= 1; --layer) {
-                brush->SetColor(paint(options.accent, glow * .05 * (6 - layer)));
-                target->DrawGeometry(segments[i].Get(), brush.Get(), float(layer * .028 * glow));
-            }
-        brush->SetColor(paint(options.primary, lit ? 1 : .055));
-        target->FillGeometry(segments[i].Get(), brush.Get());
-    }
-    target->SetTransform(previous);
-}
-
 double lcdText(const std::wstring& value, Rect box, const Options& options) {
-    double units = 0;
-    for (auto c : value)
-        units += c == L':' ? .35 : 1.14;
-    units -= .14;
-    const double digitWidth = std::min(box.width / std::max(1., units), box.height * .48) * options.sizePercent / 100.,
-                 digitHeight = digitWidth * 2;
-    double x = box.x + (box.width - units * digitWidth) * .5;
-    const double left = x + digitWidth * .02;
-    const double y = box.y + (box.height - digitHeight) * .5;
-    for (auto c : value) {
-        if (c == L':') {
-            const double side = std::max(1., digitWidth * .16);
-            for (const double position : {.32, .68})
-                led({x + digitWidth * .03, y + digitHeight * position - side * .5, side, side}, options.primary,
-                    options, side * .1);
-            x += digitWidth * .35;
-        } else {
-            lcdDigit(int(c - L'0'), {x, y, digitWidth, digitHeight}, options);
-            x += digitWidth * 1.14;
-        }
+    if (!lcd) {
+        lcd = std::make_unique<LcdClock>();
     }
-    return left;
+    return lcd->text(canvas, value, box, options);
 }
 
 void pixelText(const std::wstring& value, Rect box, const Options& options, bool round = false) {
@@ -181,7 +111,14 @@ void electronic(Spec spec, const Options& options, Time time, double w, double h
                     : Rect{contentPad, contentPad, w - contentPad * 2, std::max(1., h - contentPad * 2 - bottom)};
         double captionLeft = pad + 2;
         if (pixel) {
-            pixelText(value, main, options, round);
+            if (options.modern) {
+                if (!dots) {
+                    dots = std::make_unique<DotClock>();
+                }
+                dots->draw(canvas, value, {main.x, main.y, main.width, main.height}, options, round, spec.columns == 4);
+            } else {
+                pixelText(value, main, options, round);
+            }
         } else {
             captionLeft = lcdText(value, main, options);
         }
@@ -204,10 +141,15 @@ void electronic(Spec spec, const Options& options, Time time, double w, double h
                   bottom * .77, family, DWRITE_FONT_WEIGHT_NORMAL, false);
             if (right) {
                 if (pixel) {
-                    pixelText(
-                        two(time.second),
-                        {w - pad - right, options.modern ? y : y - 1, right, options.modern ? bottom : bottom + 2},
-                        options, round);
+                    if (options.modern && dots) {
+                        dots->draw(canvas, two(time.second), {w - pad - right, y, right, bottom}, options, round, false,
+                                   true);
+                    } else {
+                        pixelText(
+                            two(time.second),
+                            {w - pad - right, options.modern ? y : y - 1, right, options.modern ? bottom : bottom + 2},
+                            options, round);
+                    }
                 } else {
                     lcdText(two(time.second), {w - pad - right, y, right, bottom}, options);
                 }

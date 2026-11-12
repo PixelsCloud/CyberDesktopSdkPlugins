@@ -17,7 +17,7 @@ Instance::Instance(const CdCreateContext& context)
                {"animate", CD_SETTING_TOGGLE, 1},
                {"reduced_motion", CD_SETTING_TOGGLE, 0},
                {"debris_count", CD_SETTING_INTEGER, 12, 0, {}, 8, 20}},
-      model_(context) {
+      model_(context, wideDigitEnclosure()) {
     cdsdk::modernDefaults(settings, cdsdk::WidgetColorway::Coral);
     canvas_.bindGpu(context);
     environment_.bind(context);
@@ -79,15 +79,8 @@ CdResult Instance::render(const CdFrame& frame) {
     updates_.beginFrame();
     redraw_.beginFrame();
     canvas_.render(frame, safe_, [&](auto& canvas, CdRect safe) {
-        const double scale = std::min(safe.width / kWidth, safe.height / kHeight);
         auto appearance = cdsdk::widgetAppearance(settings);
-        auto shadow = appearance;
-        shadow.radius = 12 * scale;
-        cdsdk::widgetShadow(canvas, shadow, {(safe.width - kWidth * scale) / 2, 0, kWidth * scale, safe.height});
-        appearance.shadow = false;
-        canvas.translate((safe.width - kWidth * scale) / 2, safe.height - kHeight * scale);
-        canvas.scale(scale, scale);
-        renderer_.draw(canvas, model_, settings.at("palette").text, scale, safe.height / scale, &appearance);
+        renderer_.drawPanel(canvas, model_, settings.at("palette").text, {safe.width, safe.height}, appearance);
     });
     return CD_OK;
 }

@@ -27,40 +27,10 @@ layouts {
     is_default: true
 }
 footprint_rules { min_cells: 16 max_cells: 16 max_columns: 4 max_rows: 4 }
-description: "离线农历、节气与传统节日；暖白与石墨双主题，按实例保存设置。"
+description: "纸笺农历；离线双历、节气与传统节日，支持默认.亮、默认.暗、默认.彩三种配色。"
 settings_page {
     title: "农历设置"
     description: "支持 1900—2100 年。点击月份标题返回今天，箭头切月份，双击任意处回到今天；月历可点选日期。"
-    fields {
-        id: "lighting"
-        label: "昼夜模式"
-        type: CHOICE
-        section: "外观"
-        choices {
-            value: "theme"
-            label: "跟随桌面主题"
-            localized_labels { key: "zh-TW" value: "跟隨桌面主題" }
-        }
-        choices {
-            value: "day"
-            label: "白天"
-            localized_labels { key: "zh-TW" value: "白天" }
-        }
-        choices {
-            value: "night"
-            label: "黑夜"
-            localized_labels { key: "zh-TW" value: "黑夜" }
-        }
-        text_default: "theme"
-        localized {
-            key: "en"
-            value { label: "Lighting" section: "Appearance" }
-        }
-        localized {
-            key: "zh-TW"
-            value { label: "晝夜模式" section: "外觀" }
-        }
-    }
     fields {
         id: "week_start"
         label: "每周开始"
@@ -256,16 +226,16 @@ settings_page {
     }
     fields {
         id: "secondary"
-        label: "宜忌与说明颜色"
+        label: "辅助文字颜色"
         type: COLOR
-        description: "宜忌、节气和辅助说明。"
+        description: "星期、农历小字与辅助说明。"
         section: "外观"
         color_default: 1651144447
         localized {
             key: "en"
             value {
-                label: "Almanac caption color"
-                description: "Almanac details, solar terms and supporting captions."
+                label: "Secondary text color"
+                description: "Weekdays, lunar captions and supporting text."
                 section: "Appearance"
             }
         }
@@ -294,7 +264,7 @@ settings_page {
         section: "外观"
         maximum: 32.0
         step: 1.0
-        integer_default: 12
+        integer_default: 14
         localized {
             key: "en"
             value {

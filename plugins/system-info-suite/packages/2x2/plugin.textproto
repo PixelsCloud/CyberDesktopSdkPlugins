@@ -1,6 +1,6 @@
 id: "com.cyberdesktop.systeminfo.2x2"
 name: "系统监控 2×2"
-version: "1.0.0"
+version: "1.1.0"
 author: "CyberDesktop"
 abi_version: 1
 entry: "plugin.dll"
@@ -16,10 +16,10 @@ layouts {
 }
 footprint_rules { min_cells: 4 max_cells: 4 max_columns: 2 max_rows: 2 }
 capabilities: SYSTEM_INFO
-description: "分段仪表；2×2 格（宽×高），适配正方格和长方格。CPU 温度无数据时显示 0°C。"
+description: "分段仪表；2×2 格（宽×高），适配正方格和长方格。无有效数据时显示 —。"
 settings_page {
     title: "系统监控设置"
-    description: "只修改当前实例。CPU 温度缺少可靠数据时显示 0°C 占位，其他指标暂无数据时显示 —。"
+    description: "只修改当前实例。所有指标在无有效数据时显示 —。"
     fields {
         id: "interval"
         label: "刷新间隔（ms）"
@@ -201,7 +201,7 @@ settings_page {
         section: "外观"
         maximum: 32.0
         step: 1.0
-        integer_default: 12
+        integer_default: 14
         localized {
             key: "en"
             value {
@@ -236,10 +236,7 @@ settings_page {
     }
     localized {
         key: "zh-TW"
-        value {
-            title: "系統監控設定"
-            description: "只修改當前例項。CPU 溫度缺少可靠資料時顯示 0°C 佔位，其他指標暫無資料時顯示 —。"
-        }
+        value { title: "系統監控設定" description: "只修改當前例項。所有指標在無有效資料時顯示 —。" }
     }
 }
 content_padding: 6.0

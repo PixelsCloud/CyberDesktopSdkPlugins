@@ -162,6 +162,14 @@ struct Host {
         check(static_cast<Host*>(context)->timers.erase(token) == 1, "Duplicate unsubscribe");
     }
 
+    std::map<uint64_t, Timer> animationTimers() const {
+        auto result = timers;
+        std::erase_if(result, [](const auto& entry) {
+            return entry.second.interval >= 1000;
+        });
+        return result;
+    }
+
     CdHostApi api{sizeof(api), CD_PLUGIN_ABI_VERSION, redraw, nullptr, nullptr, nullptr, stop, subscribe};
 
     void advance(uint64_t milliseconds) {
@@ -235,31 +243,33 @@ struct Plugin {
 
 void lifecycle() {
     Plugin first, second;
-    check(first.host.timers.size() == 1 && first.host.timers.begin()->second.interval == 50, "Default timer wrong");
+    check(first.host.animationTimers().size() == 1 && first.host.animationTimers().begin()->second.interval == 50,
+          "Default timer wrong");
     const auto initial = first.image();
     for (int i = 0; i < 50; ++i) {
         first.host.advance(50);
     }
     check(first.image() != initial && second.image() == initial, "Animation failed or leaked between instances");
     first.api.set_paused(first.api.instance, 1);
-    check(first.host.timers.empty(), "Hidden plugin retained its timer");
+    check(first.host.animationTimers().empty(), "Hidden plugin retained its timer");
     const auto hidden = first.image();
     first.host.advance(3600000);
     check(first.image() == hidden, "Hidden plugin advanced during sleep");
     first.api.set_paused(first.api.instance, 0);
-    check(first.host.timers.size() == 1 && first.image() == hidden, "Resume caught up or leaked a timer");
+    check(first.host.animationTimers().size() == 1 && first.image() == hidden, "Resume caught up or leaked a timer");
 
     first.click(135);
-    check(first.integer("running") == 0 && first.host.timers.empty(), "Right-side click did not pause");
+    check(first.integer("running") == 0 && first.host.animationTimers().empty(), "Right-side click did not pause");
     first.host.fail = true;
     check(first.setting("running", CD_SETTING_TOGGLE, 1) == CD_ERROR_INTERNAL && first.integer("running") == 0 &&
-              first.host.timers.empty(),
+              first.host.animationTimers().empty(),
           "Failed subscription changed the paused setting");
     first.host.fail = false;
     first.click(135);
-    check(first.integer("running") == 1 && first.host.timers.size() == 1, "Click did not resume");
+    check(first.integer("running") == 1 && first.host.animationTimers().size() == 1, "Click did not resume");
     first.click(30);
-    check(first.image() == initial && first.host.timers.size() == 1, "Glass click did not reset the countdown");
+    check(first.image() == initial && first.host.animationTimers().size() == 1,
+          "Glass click did not reset the countdown");
 
     const auto beforeDrag = first.image();
     CdInput drag{sizeof(drag), CD_INPUT_PRESS, CD_BUTTON_LEFT, 0, 30, 44, 0};
@@ -274,8 +284,8 @@ void lifecycle() {
     check(first.image() == beforeDrag, "Dragging triggered reset");
     check(first.setting("duration", CD_SETTING_INTEGER, 4) == CD_ERROR_ARGUMENT && first.integer("duration") == 30,
           "Invalid duration changed the model");
-    check(first.setting("frame_rate", CD_SETTING_CHOICE, 0, "30") == CD_OK && first.host.timers.size() == 1 &&
-              first.host.timers.begin()->second.interval == 34,
+    check(first.setting("frame_rate", CD_SETTING_CHOICE, 0, "30") == CD_OK &&
+              first.host.animationTimers().size() == 1 && first.host.animationTimers().begin()->second.interval == 34,
           "Frame-rate change leaked subscriptions");
 
     check(first.setting("repeat", CD_SETTING_TOGGLE, 0) == CD_OK &&
@@ -284,9 +294,9 @@ void lifecycle() {
     for (int i = 0; i < 110; ++i) {
         first.host.advance(50);
     }
-    check(first.host.timers.empty(), "Completed countdown retained its timer");
+    check(first.host.animationTimers().empty(), "Completed countdown retained its timer");
     first.click(135);
-    check(first.host.timers.size() == 1, "Completed countdown did not restart on click");
+    check(first.host.animationTimers().size() == 1, "Completed countdown did not restart on click");
     first.frame.capacity = 1;
     check(first.api.render(first.api.instance, &first.frame) == CD_ERROR_ARGUMENT, "Short output buffer accepted");
     first.frame.capacity = first.pixels.size();
@@ -319,12 +329,12 @@ void square() {
     }
     check(plugin.image() != initial, "Square sand failed to flow");
     plugin.click(44, 65);
-    check(plugin.integer("running") == 0 && plugin.host.timers.empty(), "Lower-half click did not pause");
+    check(plugin.integer("running") == 0 && plugin.host.animationTimers().empty(), "Lower-half click did not pause");
     const auto paused = plugin.image();
     plugin.host.advance(100000);
     check(plugin.image() == paused, "Paused square hourglass changed");
     plugin.click(44, 25);
-    check(plugin.integer("running") == 1 && plugin.host.timers.size() == 1 && plugin.image() == initial,
+    check(plugin.integer("running") == 1 && plugin.host.animationTimers().size() == 1 && plugin.image() == initial,
           "Upper-half click did not reset the square hourglass");
     check(plugin.setting("physics", CD_SETTING_TOGGLE, 0) == CD_OK && plugin.image() != initial,
           "Classic sand mode cannot be selected");
@@ -353,9 +363,9 @@ void symmetricPixels() {
             CdFrame frame{sizeof(frame), w, h, w * 4, pixels.size(), pixels.data(), dpi};
             check(renderer.render(model, options, frame, {}), "Render centered hourglass digits");
             int x0 = int(w), y0 = int(h), x1 = -1, y1 = -1;
-            const double x = width * .42, right = width - 10;
+            const double x = width * 55.0 / 148, right = width * 140.0 / 148;
             const auto color = options.style.foreground;
-            for (int py = int(std::ceil(height * .34 * dpi)); py < int(height * .64 * dpi); ++py) {
+            for (int py = int(std::ceil(height * .25 * dpi)); py < int(height * .75 * dpi); ++py) {
                 for (int px = int(std::ceil(x * dpi)); px < int(right * dpi); ++px) {
                     const auto* pixel = &pixels[(size_t(py) * w + px) * 4];
                     if (std::abs(int(pixel[0]) - int(color >> 24)) < 4 &&
@@ -368,8 +378,14 @@ void symmetricPixels() {
                     }
                 }
             }
+            if (x1 < x0 || y1 < y0 || std::abs(x0 + x1 + 1 - (x + right) * dpi) > 2.01 ||
+                std::abs(y0 + y1 + 1 - height * dpi) > 2.01) {
+                std::cerr << "Digit bounds: width=" << width << " dpi=" << dpi << " x=" << x0 << "," << x1
+                          << " y=" << y0 << "," << y1 << " expected=" << (x + right) * dpi << "," << height * dpi
+                          << '\n';
+            }
             check(x1 >= x0 && y1 >= y0 && std::abs(x0 + x1 + 1 - (x + right) * dpi) <= 2.01 &&
-                      std::abs(y0 + y1 + 1 - height * .98 * dpi) <= 2.01,
+                      std::abs(y0 + y1 + 1 - height * dpi) <= 2.01,
                   "Hourglass numeral pixels have unequal margins");
         }
     }

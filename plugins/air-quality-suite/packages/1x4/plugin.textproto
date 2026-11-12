@@ -17,7 +17,7 @@ layouts {
 footprint_rules { min_cells: 4 max_cells: 4 max_columns: 4 max_rows: 1 }
 capabilities: AIR_QUALITY
 description: "WAQI 附近监测站实时 US AQI；六种状态色、污染物分项指数与 PM2.5 指数预报。"
-icon: "assets/icons/leaf.png"
+icon: "assets/icons/wind.png"
 settings_page {
     title: "空气质量设置"
     description: "显示附近监测站 US AQI，不代表全城平均；分项和预报均为指数，不是浓度。数据来自 WAQI 和原监测机构。默认 IP 自动定位；代理 / VPN 可能影响位置。凭据不随桌面控件包分发。AQICN 对公开和付费应用有额外授权要求。"

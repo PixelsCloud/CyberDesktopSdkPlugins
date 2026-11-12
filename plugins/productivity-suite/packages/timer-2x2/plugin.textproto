@@ -15,7 +15,7 @@ layouts {
     is_default: true
 }
 footprint_rules { min_cells: 4 max_cells: 4 max_columns: 2 max_rows: 2 }
-description: "Focus timer; independent settings and partial content updates."
+description: "细环刻度番茄钟，支持默认.亮、默认.暗、默认.彩；开始、暂停与重置，面板四边各留 6px。"
 icon: "assets/icons/timer.png"
 settings_page {
     title: "番茄钟设置"
@@ -292,7 +292,7 @@ settings_page {
         section: "外观"
         maximum: 32.0
         step: 1.0
-        integer_default: 12
+        integer_default: 14
         localized {
             key: "en"
             value {

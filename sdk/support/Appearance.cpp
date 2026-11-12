@@ -43,11 +43,29 @@ WidgetAppearance widgetFullColorPalette(std::string_view id) {
     if (id.starts_with("plant.cartoon") || id.starts_with("physics.windchime")) {
         return fullColor(0xF9F6EFFF, 0x252725FF, 0x676A62FF, 0x287D46FF);
     }
+    if (id.starts_with("calendar.lunar.") && !id.starts_with("calendar.lunar.mechanical.")) {
+        return fullColor(0xF9F7F2FF, 0x262622FF, 0x77746DFF, 0xB64032FF);
+    }
+    if (id == "countdown.1x2" || id == "countdown.1x4") {
+        return fullColor(0xDEF2E9FF, 0x233D31FF, 0x557565FF, 0x226B50FF, 0xC8E4D5FF);
+    }
+    if (id == "calendar.2x4") {
+        return fullColor(0xFFF8F2FF, 0x3C342EFF, 0x9A8574FF, 0xC66845FF);
+    }
     if (id.starts_with("calendar") || id.starts_with("todo") || id.starts_with("countdown")) {
         return fullColor(0xFFFFFFFF, 0x1D1D1FFF, 0x68686DFF, 0xFF3B30FF);
     }
     if (id.starts_with("notes")) {
         return fullColor(0xFFF3C4FF, 0x242018FF, 0x6D6040FF, 0x997000FF, 0xFFFBEAFF);
+    }
+    if (id == "music.player.1x4" || id == "music.player.2x2" || id == "music.player.2x4") {
+        auto result = fullColor(0xF7EFE5FF, 0x4C392DFF, 0x998070FF, 0xAC654BFF, 0xE6D7CAFF);
+        result.gradient = false;
+        result.gradientEnd = result.surface;
+        return result;
+    }
+    if (id == "music.radial.2x2") {
+        return fullColor(0x193F48FF, 0xEDF9F4FF, 0xA3C5C7FF, 0x79D9CAFF, 0x365D65FF);
     }
     if (id.starts_with("music") || id.starts_with("spectrum")) {
         return fullColor(0xC72F50FF, 0xFFFFFFFF, 0xFFE4ECFF, 0xFFEBC5FF, 0x851E47FF);
@@ -58,15 +76,39 @@ WidgetAppearance widgetFullColorPalette(std::string_view id) {
     if (id.starts_with("koi")) {
         return fullColor(0x073F62FF, 0xFFFFFFFF, 0xD4EFF7FF, 0x7CE5DCFF, 0x0B6B7BFF);
     }
+    if (id == "disk.1x2" || id == "disk.2x2") {
+        return fullColor(0xEEF4FCFF, 0x243E61FF, 0x6E85A2FF, 0x4779BDFF);
+    }
+    if (id == "systeminfo.1x4" || id == "systeminfo.2x2") {
+        auto result = fullColor(0xF6EEDCFF, 0x403C32FF, 0x8F8474FF, 0x547B93FF, 0xE1D7C3FF);
+        result.gradient = false;
+        result.gradientEnd = result.surface;
+        return result;
+    }
+    if (id == "network.1x2" || id == "network.1x4") {
+        return fullColor(0xE9F1FDFF, 0x233956FF, 0x657C99FF, 0x306BDCFF);
+    }
     if (id.starts_with("systeminfo") || id.starts_with("network") || id.starts_with("disk")) {
         return fullColor(0x1C1C1EFF, 0xFFFFFFFF, 0xB6B6BCFF, 0x32D74BFF);
+    }
+    if (id == "clock.analog.1x2" || id == "clock.analog.1x4" || id == "clock.analog.2x2") {
+        return fullColor(0xE2EBFBFF, 0x263D63FF, 0x60789BFF, 0x335C9EFF, 0xCBD9F2FF);
     }
     if (id.starts_with("clock.analog")) {
         return fullColor(0xFFFFFFFF, 0x1C1C1EFF, 0x68686DFF, 0xFF9500FF);
     }
+    if (id == "timer.2x2") {
+        return fullColor(0xFFE2C0FF, 0x442E24FF, 0x866146FF, 0xB74D27FF, 0xF5BE86FF);
+    }
+    if (id == "hourglass.pixel.1x2") {
+        return fullColor(0xF8EBCFFF, 0x55432CFF, 0x9B805BFF, 0xB88436FF, 0xE6D4AFFF);
+    }
     if (id.starts_with("clock") || id.starts_with("physics.springclock") || id.starts_with("brick") ||
         id.starts_with("timer") || id.starts_with("hourglass")) {
         return fullColor(0x1C1C1EFF, 0xFFFFFFFF, 0xB6B6BCFF, 0xFF9F0AFF);
+    }
+    if (id == "album.2x4") {
+        return fullColor(0xDFF3FAFF, 0x244B5AFF, 0x62808EFF, 0xD99445FF, 0xC7E7F2FF);
     }
     if (id.starts_with("album") || id.starts_with("live2d") || id.starts_with("character-chat")) {
         return fullColor(0x1C1C1EFF, 0xFFFFFFFF, 0xB6B6BCFF, 0x64D2FFFF);

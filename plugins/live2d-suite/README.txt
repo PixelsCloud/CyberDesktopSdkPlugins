@@ -3,8 +3,8 @@ Live2D character plugin
 Available grid layouts: 2x2 (default), 3x3 and 3x4 (columns x rows).
 Each layout uses the same character settings and aspect-preserving rendering.
 
-New instances display Mao immediately. Select Mao, Haru, Hiyori, Wanko or
-DS Whale Girl in the built-in character setting. All five work offline with
+New instances display Mao immediately. Select Mao, Haru, Hiyori or Wanko in
+the built-in character setting. All four work offline with
 authored idle and interaction motions. Click the character to cycle through
 its interaction motions; each action returns to idle when finished. Automatic
 idle mode cycles all authored idle clips. Pointer tracking supports modern and
@@ -16,14 +16,12 @@ Mao: 2 idle clips, 6 tap actions, 8 expressions.
 Haru: 2 idle clips, 4 tap actions, 8 expressions.
 Hiyori: 9 idle clips, 1 tap action.
 Wanko: 3 idle clips, 2 tap actions.
-Whale Girl: 1 idle clip, 7 actions, 44 expressions/props.
 Motion changes crossfade over 0.25 seconds, including interrupted actions and
 the return to idle. Controls unused by the incoming action fade back to their
 initial values, preventing leftover phones, hammers or food in later actions.
 Textures use premultiplied-alpha mipmaps and 4x anisotropic filtering. Clipping
 masks follow output DPI up to 1024 pixels within the GPU budget; local 4x MSAA
-remains enabled when supported. SprayWater enables the
-author-required whale prop and has a three-second playback window.
+remains enabled when supported.
 
 To use your own model, select a local directory containing one model3.json and
 its referenced resources. A nonempty custom directory overrides the built-in

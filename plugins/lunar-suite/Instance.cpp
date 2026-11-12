@@ -20,13 +20,16 @@ cdsdk::Settings defaults(bool mechanical) {
                                        {"language", CD_SETTING_CHOICE, 0, 0, "zh-CN", 0, 0, {"zh-CN", "en"}}}},
                                      !mechanical, cdsdk::WidgetColorway::Coral);
     }
-    return cdsdk::modernSettings({{{"lighting", CD_SETTING_CHOICE, 0, 0, "theme", 0, 0, {"theme", "day", "night"}},
-                                   {"show_background", CD_SETTING_TOGGLE, 1},
-                                   {"week_start", CD_SETTING_CHOICE, 0, 0, "monday", 0, 0, {"monday", "sunday"}},
-                                   {"adjacent_days", CD_SETTING_TOGGLE, 1},
-                                   {"background_corner_radius", CD_SETTING_INTEGER, 5, 0, "", 0, 32},
-                                   {"language", CD_SETTING_CHOICE, 0, 0, "zh-CN", 0, 0, {"zh-CN", "en"}}}},
-                                 !mechanical, cdsdk::WidgetColorway::Coral);
+    auto settings =
+        cdsdk::modernSettings({{{"lighting", CD_SETTING_CHOICE, 0, 0, "theme", 0, 0, {"theme", "day", "night"}},
+                                {"show_background", CD_SETTING_TOGGLE, 1},
+                                {"week_start", CD_SETTING_CHOICE, 0, 0, "monday", 0, 0, {"monday", "sunday"}},
+                                {"adjacent_days", CD_SETTING_TOGGLE, 1},
+                                {"background_corner_radius", CD_SETTING_INTEGER, 5, 0, "", 0, 32},
+                                {"language", CD_SETTING_CHOICE, 0, 0, "zh-CN", 0, 0, {"zh-CN", "en"}}}},
+                              !mechanical, cdsdk::WidgetColorway::Coral);
+    settings.define({{"background_corner_radius", CD_SETTING_INTEGER, 14, 0, "", 0, 32}});
+    return settings;
 }
 
 namespace {
@@ -313,7 +316,7 @@ CdResult create(Spec spec, const CdCreateContext* c, CdInstanceApi* out, uint32_
             if (id == 1 || id == 2) {
                 ptr->select(shiftMonth(ptr->view.selected, id == 1 ? -1 : 1));
                 ptr->followToday = false;
-            } else if (id == 3) {
+            } else if (id == 3 || id == 4) {
                 ptr->select(ptr->view.current);
                 ptr->followToday = true;
             } else if (id >= 100 && id < 142) {

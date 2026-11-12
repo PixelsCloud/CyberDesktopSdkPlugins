@@ -16,6 +16,7 @@
 
 #include "plugins/widget-suite/AlbumArtwork.h"
 #include "plugins/widget-suite/InputCounter.h"
+#include "plugins/widget-suite/ModernPlayer.h"
 #include "plugins/widget-suite/Widget.h"
 
 namespace widgetplugin::themed {
@@ -39,10 +40,17 @@ bool View::photoHit(CdRect safe, const cdsdk::Settings&, const CdInput& input) c
     return contains(photoRegion(safe), input.x - safe.x, input.y - safe.y);
 }
 
-PlayerPointer View::playerPointer(Spec spec, CdRect safe, const cdsdk::Settings&, const Media& media,
+PlayerPointer View::playerPointer(Spec spec, CdRect safe, const cdsdk::Settings& settings, const Media& media,
                                   const CdInput& input) const {
-    const auto layout = arrangePlayer(spec, float(safe.width), float(safe.height));
+    const bool modern = !spec.mechanical && cdsdk::modernAppearance(settings);
+    const auto layout = modern ? arrangeModernPlayer(spec, safe.width, safe.height)
+                               : arrangePlayer(spec, float(safe.width), float(safe.height));
     const int hit = playerHit(layout, input.x - safe.x, input.y - safe.y, media.controls);
+    if (modern && hit == 4 &&
+        (!settings.at("show_progress").integer || media.duration <= 0 || media.source.empty() ||
+         media.commandResult == CD_ERROR_BUSY)) {
+        return {};
+    }
     return {hit, hit == 4 ? std::clamp((input.x - safe.x - layout.timeline.x) / layout.timeline.width, 0.0, 1.0) *
                                 media.duration
                           : 0};
@@ -79,22 +87,26 @@ cdsdk::Settings defaults(Kind kind, bool mechanical, Defaults presentation) {
                                      presentation.modern && !mechanical, colorway);
     }
     if (kind == Kind::Player) {
-        return cdsdk::modernSettings({{{"player",
-                                        CD_SETTING_CHOICE,
-                                        0,
-                                        0,
-                                        "auto",
-                                        0,
-                                        0,
-                                        {"auto", "cyber_player", "qqmusic", "cloudmusic", "kugou", "spotify"}},
-                                       {"show_background", CD_SETTING_TOGGLE, 1},
-                                       {"background", CD_SETTING_COLOR, 0x17232BFF},
-                                       {"foreground", CD_SETTING_COLOR, 0xEDF6F5FF},
-                                       {"accent", CD_SETTING_COLOR, 0x4BE3B3FF},
-                                       {"show_progress", CD_SETTING_TOGGLE, 1},
-                                       {"reduced_motion", CD_SETTING_TOGGLE, 0},
-                                       PRESENTATION}},
-                                     presentation.modern && !mechanical, colorway);
+        auto settings = cdsdk::modernSettings({{{"player",
+                                                 CD_SETTING_CHOICE,
+                                                 0,
+                                                 0,
+                                                 "auto",
+                                                 0,
+                                                 0,
+                                                 {"auto", "cyber_player", "qqmusic", "cloudmusic", "kugou", "spotify"}},
+                                                {"show_background", CD_SETTING_TOGGLE, 1},
+                                                {"background", CD_SETTING_COLOR, 0x17232BFF},
+                                                {"foreground", CD_SETTING_COLOR, 0xEDF6F5FF},
+                                                {"accent", CD_SETTING_COLOR, 0x4BE3B3FF},
+                                                {"show_progress", CD_SETTING_TOGGLE, 1},
+                                                {"reduced_motion", CD_SETTING_TOGGLE, 0},
+                                                PRESENTATION}},
+                                              presentation.modern && !mechanical, colorway);
+        if (presentation.modern && !mechanical) {
+            settings.define({{"background_corner_radius", CD_SETTING_INTEGER, 14, 0, "", 0, 32}});
+        }
+        return settings;
     }
     if (kind == Kind::Album && mechanical) {
         return cdsdk::modernSettings({{{"directory", CD_SETTING_TEXT, 0, 0, "", 0, 2048},
@@ -109,36 +121,70 @@ cdsdk::Settings defaults(Kind kind, bool mechanical, Defaults presentation) {
                                      presentation.modern && !mechanical, colorway);
     }
     if (kind == Kind::Album) {
-        return cdsdk::modernSettings({{{"directory", CD_SETTING_TEXT, 0, 0, "", 0, 2048},
-                                       {"recursive", CD_SETTING_TOGGLE, 0},
-                                       {"interval", CD_SETTING_INTEGER, 8, 0, "", 2, 300},
-                                       {"transition", CD_SETTING_NUMBER, 0, .45, "", 0, 2},
-                                       {"fit", CD_SETTING_CHOICE, 0, 0, "cover", 0, 0, {"cover", "contain"}},
-                                       {"counter", CD_SETTING_TOGGLE, 1},
-                                       PRESENTATION}},
-                                     presentation.modern && !mechanical, colorway);
+        auto settings = cdsdk::modernSettings({{{"directory", CD_SETTING_TEXT, 0, 0, "", 0, 2048},
+                                                {"recursive", CD_SETTING_TOGGLE, 0},
+                                                {"interval", CD_SETTING_INTEGER, 8, 0, "", 2, 300},
+                                                {"transition", CD_SETTING_NUMBER, 0, .45, "", 0, 2},
+                                                {"fit", CD_SETTING_CHOICE, 0, 0, "cover", 0, 0, {"cover", "contain"}},
+                                                {"counter", CD_SETTING_TOGGLE, 1},
+                                                {"show_filename", CD_SETTING_TOGGLE, !mechanical},
+                                                PRESENTATION}},
+                                              presentation.modern && !mechanical, colorway);
+        if (presentation.modern && !mechanical) {
+            settings.define({{"background_corner_radius", CD_SETTING_INTEGER, 10, 0, "", 0, 32}});
+        }
+        return settings;
     }
     if (kind == Kind::Calendar) {
-        return cdsdk::modernSettings({{{"week_start", CD_SETTING_CHOICE, 0, 0, "monday", 0, 0, {"monday", "sunday"}},
-                                       {"background", CD_SETTING_COLOR, 0xF7F2E9FF},
-                                       {"accent", CD_SETTING_COLOR, 0xF97819FF},
-                                       {"adjacent_days", CD_SETTING_TOGGLE, 0},
-                                       PRESENTATION}},
-                                     presentation.modern && !mechanical, colorway);
+        auto settings =
+            cdsdk::modernSettings({{{"week_start", CD_SETTING_CHOICE, 0, 0, "monday", 0, 0, {"monday", "sunday"}},
+                                    {"background", CD_SETTING_COLOR, 0xF7F2E9FF},
+                                    {"accent", CD_SETTING_COLOR, 0xF97819FF},
+                                    {"adjacent_days", CD_SETTING_TOGGLE, 0},
+                                    PRESENTATION}},
+                                  presentation.modern && !mechanical, colorway);
+        if (presentation.modern && !mechanical) {
+            settings.define({{"background_corner_radius", CD_SETTING_INTEGER, 16, 0, "", 0, 32}});
+        }
+        return settings;
     }
     if (isMatrix(kind)) {
         const int64_t color = kind == Kind::RoundMatrix ? 0x05DC43FF : 0xFFFF16FF;
-        return cdsdk::modernSettings({{{"gain", CD_SETTING_NUMBER, 0, 3.5, "", .2, 5},
-                                       {"release", CD_SETTING_INTEGER, 160, 0, "", 40, 600},
-                                       {"peaks", CD_SETTING_TOGGLE, 1},
-                                       {"color", CD_SETTING_COLOR, color},
-                                       {"color_top", CD_SETTING_COLOR, color},
-                                       {"show_background", CD_SETTING_TOGGLE, 1},
-                                       {"background", CD_SETTING_COLOR, 0x171219FF},
-                                       {"matrix_rows", CD_SETTING_INTEGER, 9, 0, "", 6, 24},
-                                       {"glow_strength", CD_SETTING_NUMBER, 0, 70, "", 0, 100},
-                                       PRESENTATION}},
-                                     presentation.modern && !mechanical, colorway);
+        auto settings = cdsdk::modernSettings({{{"gain", CD_SETTING_NUMBER, 0, 3.5, "", .2, 5},
+                                                {"release", CD_SETTING_INTEGER, 160, 0, "", 40, 600},
+                                                {"peaks", CD_SETTING_TOGGLE, 1},
+                                                {"color", CD_SETTING_COLOR, color},
+                                                {"color_top", CD_SETTING_COLOR, color},
+                                                {"show_background", CD_SETTING_TOGGLE, 1},
+                                                {"background", CD_SETTING_COLOR, 0x171219FF},
+                                                {"matrix_rows", CD_SETTING_INTEGER, 9, 0, "", 6, 24},
+                                                {"glow_strength", CD_SETTING_NUMBER, 0, 70, "", 0, 100},
+                                                PRESENTATION}},
+                                              presentation.modern && !mechanical, colorway);
+        if (kind == Kind::RoundMatrix) {
+            settings.define({{"show_inactive_dots", CD_SETTING_TOGGLE, 1}});
+        }
+        return settings;
+    }
+
+    if (kind == Kind::Radial && presentation.modern && !mechanical) {
+        auto settings = cdsdk::modernSettings({{{"gain", CD_SETTING_NUMBER, 0, 3.5, "", .2, 5},
+                                                {"release", CD_SETTING_INTEGER, 160, 0, "", 40, 600},
+                                                {"peaks", CD_SETTING_TOGGLE, 1},
+                                                {"player",
+                                                 CD_SETTING_CHOICE,
+                                                 0,
+                                                 0,
+                                                 "auto",
+                                                 0,
+                                                 0,
+                                                 {"auto", "cyber_player", "qqmusic", "cloudmusic", "kugou", "spotify"}},
+                                                {"show_progress", CD_SETTING_TOGGLE, 1},
+                                                {"reduced_motion", CD_SETTING_TOGGLE, 0},
+                                                PRESENTATION}},
+                                              true, colorway);
+        settings.define({{"background_corner_radius", CD_SETTING_INTEGER, 14, 0, "", 0, 32}});
+        return settings;
     }
 
     return cdsdk::modernSettings({{{"gain", CD_SETTING_NUMBER, 0, 3.5, "", .2, 5},
@@ -202,6 +248,14 @@ struct Instance {
         return isMusic(spec.kind);
     }
 
+    bool radialMedia() const {
+        return spec.kind == Kind::Radial && !spec.mechanical && cdsdk::modernAppearance(settings);
+    }
+
+    bool usesMedia() const {
+        return spec.kind == Kind::Player || radialMedia();
+    }
+
     void redraw() {
         host.request_redraw(context);
     }
@@ -212,6 +266,8 @@ struct Instance {
     }
 };
 
+CdResult radialTimer(Instance& self);
+
 void CD_CALL audio(void* pointer, const float* values, uint32_t size, uint32_t, uint32_t) noexcept {
     auto& self = *static_cast<Instance*>(pointer);
     if (self.paused || !values) {
@@ -219,6 +275,9 @@ void CD_CALL audio(void* pointer, const float* values, uint32_t size, uint32_t, 
     }
     self.spectrum.feed(values, size);
     self.lastAudio = self.environment.snapshot().monotonic_ms;
+    if (self.radialMedia()) {
+        radialTimer(self);
+    }
 }
 
 std::wstring wide(const char* text) {
@@ -241,6 +300,34 @@ bool recordMotion(const Instance& self) {
     BOOL enabled = TRUE;
     SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &enabled, 0);
     return !self.settings.at("reduced_motion").integer && enabled;
+}
+
+CdResult radialTimer(Instance& self) {
+    if (self.paused) {
+        self.timer.stop();
+        return CD_OK;
+    }
+    const auto now = self.environment.snapshot().monotonic_ms;
+    const auto active = [](const auto& values) {
+        return std::any_of(values.begin(), values.end(), [](float value) {
+            return value > .0005f;
+        });
+    };
+    const bool audioActive =
+        (self.lastAudio && now >= self.lastAudio && now - self.lastAudio <= 200 && active(self.spectrum.input)) ||
+        active(self.spectrum.level) || active(self.spectrum.peak);
+    const bool playing = self.media.status == CD_MEDIA_PLAYING && !self.media.source.empty();
+    const bool spinning = playing && self.media.cover.bitmap && recordMotion(self);
+    const uint32_t interval = audioActive || spinning ? 33 : playing ? 1000 : 0;
+    if (!interval) {
+        self.timer.stop();
+        return CD_OK;
+    }
+    if (self.timer && self.timer.interval() == interval) {
+        return CD_OK;
+    }
+    self.lastTick = now;
+    return self.timer.replace(interval, tick, &self);
 }
 
 bool albumMotion(const Instance& self) {
@@ -335,7 +422,11 @@ void CD_CALL mediaChanged(void* pointer, const CdMediaInfo* info) noexcept {
                              (self.settings.at("show_progress").integer && position != self.shownPosition);
         self.media = std::move(media);
         self.shownPosition = position;
-        playerTimer(self);
+        if (self.radialMedia()) {
+            radialTimer(self);
+        } else {
+            playerTimer(self);
+        }
         if (changed) {
             self.redraw();
         }
@@ -408,13 +499,28 @@ void CD_CALL tick(void* pointer, uint64_t) noexcept {
             }
             playerTimer(self);
         } else if (self.music()) {
+            bool mediaChanged = false;
+            if (self.radialMedia()) {
+                const bool spinning = self.media.status == CD_MEDIA_PLAYING && !self.media.source.empty() &&
+                                      self.media.cover.bitmap && recordMotion(self);
+                if (spinning) {
+                    self.media.recordDegrees = std::fmod(self.media.recordDegrees + seconds * 18, 360.0);
+                }
+                const auto position = int64_t(mediaPosition(self.media, now));
+                mediaChanged = spinning || position != self.shownPosition;
+                self.shownPosition = position;
+            }
             const auto peakMotion = self.spec.mechanical && self.spec.kind == Kind::Bars
                                         ? Spectrum::PeakMotion::FastBall
                                         : Spectrum::PeakMotion::Default;
             if (self.spectrum.advance(seconds, !self.lastAudio || now - self.lastAudio > 200,
                                       self.settings.at("gain").number, double(self.settings.at("release").integer),
-                                      peakMotion)) {
+                                      peakMotion) ||
+                mediaChanged) {
                 self.redraw();
+            }
+            if (self.radialMedia()) {
+                radialTimer(self);
             }
         } else if (self.album) {
             Photo result;
@@ -498,13 +604,14 @@ CdResult start(Instance& self) {
         return self.inputHost.subscribe_input_stats(self.context, inputStatsChanged, &self, &self.inputStatsToken);
     }
     self.lastTick = self.environment.snapshot().monotonic_ms;
-    const auto result = self.spec.kind == Kind::Player
+    const auto result = self.radialMedia() ? CD_OK
+                        : self.spec.kind == Kind::Player
                             ? playerTimer(self)
                             : self.timer.replace(self.spec.kind == Kind::Calendar ? 1000 : 33, tick, &self);
     if (result != CD_OK) {
         return result;
     }
-    if (self.spec.kind == Kind::Player) {
+    if (self.usesMedia()) {
         const auto subscribed = self.mediaHost.subscribe_media(self.context, self.settings.at("player").text.c_str(),
                                                                mediaChanged, &self, &self.mediaToken);
         if (subscribed != CD_OK) {
@@ -522,6 +629,9 @@ CdResult start(Instance& self) {
             stop(self);
             return subscribed;
         }
+    }
+    if (self.radialMedia()) {
+        return radialTimer(self);
     }
     return CD_OK;
 }
@@ -625,7 +735,8 @@ void CD_CALL input(void* pointer, const CdInput* event) noexcept {
                 self.redraw();
             }
         } else if (self.album && event->kind == CD_INPUT_DOUBLE_CLICK && !self.photoPending) {
-            if (!self.spec.mechanical && self.photo.count > 1) {
+            if (!self.spec.mechanical && self.photo.count > 1 &&
+                self.canvas->photoHit(self.safe, self.settings, *event)) {
                 self.requestPhoto(1);
             } else if (self.spec.mechanical && (event->buttons & CD_BUTTON_LEFT) && self.photo.bitmap &&
                        !self.photo.filepath.empty() && self.imageViewer.open) {
@@ -662,8 +773,7 @@ CdResult CD_CALL apply(void* pointer, const CdSettingValue* values, uint32_t cou
         const bool folderChanged =
             self.album && (changed.at("directory").text != self.settings.at("directory").text ||
                            changed.at("recursive").integer != self.settings.at("recursive").integer);
-        const bool playerChanged =
-            self.spec.kind == Kind::Player && changed.at("player").text != self.settings.at("player").text;
+        const bool playerChanged = self.usesMedia() && changed.at("player").text != self.settings.at("player").text;
         uint64_t replacement = 0;
         if (playerChanged && !self.paused) {
             const auto subscribed = self.mediaHost.subscribe_media(self.context, changed.at("player").text.c_str(),
@@ -678,6 +788,9 @@ CdResult CD_CALL apply(void* pointer, const CdSettingValue* values, uint32_t cou
         }
         cdsdk::normalizeModernColors(changed);
         self.settings = std::move(changed);
+        if (self.radialMedia()) {
+            radialTimer(self);
+        }
         if (self.spec.kind == Kind::InputStats && self.spec.mechanical && !recordMotion(self)) {
             self.counterDrums.finish();
             self.timer.stop();
@@ -694,7 +807,11 @@ CdResult CD_CALL apply(void* pointer, const CdSettingValue* values, uint32_t cou
             self.media = {};
             self.pressedPlayer = 0;
             self.shownPosition = -1;
-            playerTimer(self);
+            if (!self.radialMedia()) {
+                playerTimer(self);
+            } else {
+                radialTimer(self);
+            }
         }
         if (folderChanged) {
             self.photoPending = true;
@@ -802,7 +919,8 @@ CdResult create(Spec spec, const CdCreateContext* context, CdInstanceApi* out, u
             size < sizeof(CdInstanceApi) || (isMusic(spec.kind) && !context->host->subscribe_audio)) {
             return CD_ERROR_ARGUMENT;
         }
-        if (spec.kind == Kind::Player && context->host->struct_size < sizeof(CdMediaHostApi)) {
+        if ((spec.kind == Kind::Player || (spec.kind == Kind::Radial && !spec.mechanical && presentation.modern)) &&
+            context->host->struct_size < sizeof(CdMediaHostApi)) {
             return CD_ERROR_UNSUPPORTED;
         }
         if (spec.kind == Kind::InputStats && context->host->struct_size < sizeof(CdInputStatsHostApi)) {
@@ -829,8 +947,7 @@ CdResult create(Spec spec, const CdCreateContext* context, CdInstanceApi* out, u
                 if (result != CD_OK) {
                     ptr->media.commandResult = result;
                 }
-            } else if (ptr->album && ptr->spec.mechanical && id >= 1 && id <= 3 && ptr->photo.bitmap &&
-                       (id == 2 || ptr->photo.count > 1)) {
+            } else if (ptr->album && id >= 1 && id <= 3 && ptr->photo.bitmap && (id == 2 || ptr->photo.count > 1)) {
                 if (id == 2) {
                     ptr->slideshowPaused = !ptr->slideshowPaused;
                     ptr->lastPhoto = ptr->environment.snapshot().monotonic_ms;
@@ -871,7 +988,7 @@ CdResult create(Spec spec, const CdCreateContext* context, CdInstanceApi* out, u
                 return CD_ERROR_UNSUPPORTED;
             }
         }
-        if (spec.kind == Kind::Player) {
+        if (self->usesMedia()) {
             self->mediaHost = *reinterpret_cast<const CdMediaHostApi*>(context->host);
             if (context->host->struct_size >= sizeof(CdServiceHostApi)) {
                 CdMediaServiceApi service{};

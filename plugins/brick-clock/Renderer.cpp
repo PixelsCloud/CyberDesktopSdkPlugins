@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 
@@ -26,15 +27,16 @@ Palette palette(const std::string& name) {
     return {0xbf825fff, 0xc98c68ff, 0x9e684eff, 0xe5ad83ff, 0xe4d7baff, 0x865540ff, 0x4d352eff, 0xd9a17cff, 0xd99c65ff};
 }
 
-void Renderer::prepare(Canvas& canvas) {
-    if (factory_.Get() == canvas.factory.Get()) {
+void Renderer::prepare(Canvas& canvas, DigitFace face) {
+    if (factory_.Get() == canvas.factory.Get() && face_ == face) {
         return;
     }
     factory_ = canvas.factory;
+    face_ = face;
     wall_.reset();
     for (size_t i = 0; i < glyphs_.size(); ++i) {
         auto path = std::make_unique<Path>(factory_.Get());
-        for (const auto& contour : glyph(int(i))) {
+        for (const auto& contour : glyph(int(i), face)) {
             path->moveTo(contour.front());
             for (size_t n = 1; n < contour.size(); ++n) {
                 path->lineTo(contour[n]);
@@ -51,6 +53,28 @@ void Renderer::prepare(Canvas& canvas) {
 }
 
 void Renderer::wall(Canvas& canvas, const Palette& colors, double height, const cdsdk::WidgetAppearance* appearance) {
+    if (face_ == DigitFace::Flat && appearance) {
+        constexpr double radius = 36;
+        Path border(canvas.factory.Get());
+        border.moveTo({radius, 0})
+            .lineTo({kWidth - radius, 0})
+            .quadraticTo({kWidth, 0}, {kWidth, radius})
+            .lineTo({kWidth, height - radius})
+            .quadraticTo({kWidth, height}, {kWidth - radius, height})
+            .lineTo({radius, height})
+            .quadraticTo({0, height}, {0, height - radius})
+            .lineTo({0, radius})
+            .quadraticTo({0, 0}, {radius, 0})
+            .close();
+        canvas.masked(border, [&] {
+            cdsdk::widgetBackground(canvas, *appearance, {0, 0, kWidth, height});
+            const auto block = alpha(appearance->foreground, .045);
+            canvas.box(0, 0, kWidth * .315, height * .62, 0, block);
+            canvas.box(kWidth * .805, height * .12, kWidth * .195, height * .88, 0, block);
+            canvas.box(0, height - 18, kWidth * .57, 18, 8, block);
+        });
+        return;
+    }
     const bool gradient = appearance && appearance->gradient;
     const double floor = height - 18;
     Path border(canvas.factory.Get());
@@ -96,17 +120,22 @@ void Renderer::wall(Canvas& canvas, const Palette& colors, double height, const 
     }
 }
 
-void Renderer::number(Canvas& canvas, size_t index, int digit, const Palette& colors, double reveal, double opacity) {
+void Renderer::number(Canvas& canvas, const DigitLayout& layout, size_t index, int digit, const Palette& colors,
+                      double reveal, double opacity) {
     if (reveal <= 0 || opacity <= 0) {
         return;
     }
-    const auto origin = digitOrigin(index);
+    const auto origin = digitOrigin(index, layout);
     auto& path = *glyphs_[size_t(digit)];
     canvas.saved([&] {
         canvas.translate(origin.x, origin.y);
-        canvas.scale(kGlyphScale, kGlyphScale);
+        canvas.scale(layout.scale, layout.scale);
         canvas.clipped({-2, -2, 64, 104 * std::clamp(reveal, 0., 1.)}, [&] {
             const auto carve = [&] {
+                if (layout.face == DigitFace::Flat) {
+                    canvas.fill(path, colors.cut);
+                    return;
+                }
                 canvas.masked(path, [&] {
                     canvas.fill(path, colors.cutShadow);
                     canvas.saved([&] {
@@ -131,7 +160,7 @@ void Renderer::number(Canvas& canvas, size_t index, int digit, const Palette& co
 
 void Renderer::draw(Canvas& canvas, const Model& model, const std::string& name, double scale, double panelHeight,
                     const cdsdk::WidgetAppearance* appearance) {
-    prepare(canvas);
+    prepare(canvas, model.digitLayout().face);
     auto colors = palette(name);
     if (appearance) {
         if (surfaceColor_ != appearance->surface || inkColor_ != appearance->foreground ||
@@ -182,28 +211,37 @@ void Renderer::draw(Canvas& canvas, const Model& model, const std::string& name,
     } else {
         wall_.reset();
     }
+    const auto& layout = model.digitLayout();
     for (size_t i = 0; i < model.digits().size(); ++i) {
         const auto& carving = model.carvings()[i];
         if (carving.elapsed < .08) {
-            number(canvas, i, carving.previous, colors, 1, 1 - carving.elapsed / .08);
+            number(canvas, layout, i, carving.previous, colors, 1, 1 - carving.elapsed / .08);
         }
         const double reveal = std::clamp((carving.elapsed - .08) / .24, 0., 1.);
-        number(canvas, i, model.digits()[i], colors, reveal);
+        number(canvas, layout, i, model.digits()[i], colors, reveal);
         if (carving.elapsed < .36) {
-            const auto origin = digitOrigin(i);
+            const auto origin = digitOrigin(i, layout);
             const double dust = std::sin(carving.elapsed / .36 * std::numbers::pi);
-            const double front = origin.y + reveal * 140;
-            canvas.oval(origin.x + 40, front, 40, 13, alpha(colors.mortar, dust * .25));
-            canvas.oval(origin.x + 62, front + 9, 22, 10, alpha(colors.edge, dust * .16));
-            canvas.line(origin.x + 30, front - 12, origin.x + 38, front - 3, alpha(colors.cutShadow, dust * .7), 1.3);
+            const double front = origin.y + reveal * 100 * layout.scale;
+            const double relative = layout.scale / kGlyphScale;
+            canvas.oval(origin.x + 40 * relative, front, 40 * relative, 13 * relative,
+                        alpha(colors.mortar, dust * .25));
+            canvas.oval(origin.x + 62 * relative, front + 9 * relative, 22 * relative, 10 * relative,
+                        alpha(colors.edge, dust * .16));
+            canvas.line(origin.x + 30 * relative, front - 12 * relative, origin.x + 38 * relative, front - 3 * relative,
+                        alpha(colors.cutShadow, dust * .7), 1.3);
         }
     }
     // Colons never animate or emit debris.
-    for (double x : {154 + 148 * kGlyphScale, 154 + 328 * kGlyphScale}) {
-        for (double y : {46 + 28 * kGlyphScale, 46 + 62 * kGlyphScale}) {
-            canvas.box(x + 4 * kGlyphScale, y, 12 * kGlyphScale, 12 * kGlyphScale, 0, colors.cutShadow);
-            canvas.box(x + 4 * kGlyphScale + 2, y + 2, 12 * kGlyphScale - 2, 12 * kGlyphScale - 2, 0, colors.cut);
-            canvas.line(x + 4 * kGlyphScale + 2, y + 12 * kGlyphScale, x + 16 * kGlyphScale, y + 12 * kGlyphScale,
+    for (double x : {layout.origin.x + 148 * layout.scale, layout.origin.x + 328 * layout.scale}) {
+        for (double y : {layout.origin.y + 28 * layout.scale, layout.origin.y + 62 * layout.scale}) {
+            if (layout.face == DigitFace::Flat) {
+                canvas.box(x + 4 * layout.scale, y, 12 * layout.scale, 12 * layout.scale, 6 * layout.scale, colors.cut);
+                continue;
+            }
+            canvas.box(x + 4 * layout.scale, y, 12 * layout.scale, 12 * layout.scale, 0, colors.cutShadow);
+            canvas.box(x + 4 * layout.scale + 2, y + 2, 12 * layout.scale - 2, 12 * layout.scale - 2, 0, colors.cut);
+            canvas.line(x + 4 * layout.scale + 2, y + 12 * layout.scale, x + 16 * layout.scale, y + 12 * layout.scale,
                         colors.cutEdge, 1.5);
         }
     }
@@ -227,5 +265,22 @@ void Renderer::draw(Canvas& canvas, const Model& model, const std::string& name,
             canvas.stroke(*chip_, alpha(colors.cutShadow, fade * .9), {.width = 1.6 / radius});
         });
     }
+}
+
+void Renderer::drawPanel(Canvas& canvas, const Model& model, const std::string& colors, cybercanvas::Size available,
+                         cdsdk::WidgetAppearance appearance) {
+    const double scale = std::min(available.width / kWidth, available.height / kHeight);
+    if (scale <= 0) {
+        return;
+    }
+    auto shadow = appearance;
+    shadow.radius = (model.digitLayout().face == DigitFace::Flat ? 36 : 12) * scale;
+    cdsdk::widgetShadow(canvas, shadow, {(available.width - kWidth * scale) / 2, 0, kWidth * scale, available.height});
+    appearance.shadow = false;
+    canvas.saved([&] {
+        canvas.translate((available.width - kWidth * scale) / 2, available.height - kHeight * scale);
+        canvas.scale(scale, scale);
+        draw(canvas, model, colors, scale, available.height / scale, &appearance);
+    });
 }
 }  // namespace brickclock

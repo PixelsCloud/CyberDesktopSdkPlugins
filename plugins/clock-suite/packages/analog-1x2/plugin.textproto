@@ -369,7 +369,7 @@ settings_page {
     }
     fields {
         id: "foreground"
-        label: "时针、分针与刻度颜色"
+        label: "时针、分针与时间颜色"
         type: COLOR
         description: "时针、分针、表盘刻度及时间文字。"
         section: "外观"
@@ -377,7 +377,7 @@ settings_page {
         localized {
             key: "en"
             value {
-                label: "Hands and dial color"
+                label: "Hands and time readout color"
                 description: "Hour/minute hands, dial markings and time text."
                 section: "Appearance"
             }
@@ -423,7 +423,7 @@ settings_page {
         section: "外观"
         maximum: 32.0
         step: 1.0
-        integer_default: 12
+        integer_default: 14
         localized {
             key: "en"
             value {

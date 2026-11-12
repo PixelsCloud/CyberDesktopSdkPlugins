@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "plugins/hourglass-suite/Hourglass.h"
+#include "plugins/hourglass-suite/ModernView.h"
 #include "plugins/hourglass-suite/PhysicalSand.h"
 #include "sdk/Canvas.h"
 
@@ -202,7 +203,11 @@ bool Renderer::render(const Model& model, const Options& options, const CdFrame&
                 p.canvas.box(face.x, face.y, face.width, face.height, radius, options.dark ? 0x10292DFF : 0xEDF1E6FF);
                 p.canvas.strokeBox(face, radius, options.dark ? 0x698A8952 : 0x8FA49677, {.width = .65f});
             }
-            p.content(model, options, safe.width, safe.height);
+            if (options.modern) {
+                drawModernHourglass(p.canvas, model, options, safe.width, safe.height);
+            } else {
+                p.content(model, options, safe.width, safe.height);
+            }
         }
         painting.finish();
         return true;

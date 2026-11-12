@@ -37,7 +37,7 @@ cdsdk::Settings defaults(Spec spec) {
                                    {"show_timer", CD_SETTING_TOGGLE, 1},
                                    {"glow", CD_SETTING_INTEGER, 35, 0, "", 0, 100},
                                    {"frame_rate", CD_SETTING_CHOICE, 0, 0, "20", 0, 0, {"15", "20", "30"}},
-                                   {"background_corner_radius", CD_SETTING_INTEGER, 5, 0, "", 0, 32}}},
+                                   {"background_corner_radius", CD_SETTING_INTEGER, 14, 0, "", 0, 32}}},
                                  spec.showTimer, cdsdk::WidgetColorway::Honey);
 }
 

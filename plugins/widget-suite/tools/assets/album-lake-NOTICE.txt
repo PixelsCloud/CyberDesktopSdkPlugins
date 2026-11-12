@@ -1,0 +1,4 @@
+album-lake.png is a project-generated sample image for offline album previews.
+Created with the built-in OpenAI image_gen tool on 2026-11-11.
+No third-party photograph was used. It is not loaded into users' runtime photo libraries.
+The corresponding generation prompt is recorded in album-lake.prompt.txt.

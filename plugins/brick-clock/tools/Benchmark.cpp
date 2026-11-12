@@ -3,24 +3,32 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <string_view>
+#include <vector>
 
 #include "plugins/brick-clock/Clock.h"
 
 int wmain(int argc, wchar_t** argv) try {
-    if (argc != 2) {
+    if (argc < 2 || argc > 3) {
         return 1;
     }
     std::ofstream report(std::filesystem::path(argv[1]), std::ios::trunc);
-    report << "{\"scope\":\"short plugin performance smoke, not full engine acceptance\",\"scenarios\":[";
+    const bool legacy = argc == 3 && std::wstring_view(argv[2]) == L"--legacy";
+    report << "{\"scope\":\"background and font comparison, CPU submission only\",\"appearance\":\""
+           << (legacy ? "previous" : "flat") << "\",\"gpuMeasured\":false,\"scenarios\":[";
     bool first = true;
     for (bool maximum : {false, true}) {
         for (double dpi : {1., 2.}) {
-            brickclock::Model model;
+            auto enclosure = brickclock::wideDigitEnclosure();
+            if (legacy) {
+                enclosure.digits.face = brickclock::DigitFace::Legacy;
+            }
+            brickclock::Model model(enclosure);
             model.setChipCount(maximum ? 20 : 12);
             model.setTime(10, 28, 44);
             cdsdk::Canvas canvas;
             brickclock::Renderer renderer;
-            const auto w = uint32_t(376 * dpi), h = uint32_t(88 * dpi);
+            const auto w = uint32_t(320 * dpi), h = uint32_t(100 * dpi);
             std::vector<uint8_t> bytes(size_t(w) * h * 4);
             const CdFrame frame{sizeof(CdFrame), w, h, w * 4, bytes.size(), bytes.data(), dpi};
             std::vector<double> samples;
@@ -36,11 +44,8 @@ int wmain(int argc, wchar_t** argv) try {
                 }
                 const auto start = std::chrono::steady_clock::now();
                 model.advance(1. / 30);
-                canvas.render(frame, {}, [&](auto& c, auto) {
-                    constexpr double scale = 88 / brickclock::kHeight;
-                    c.translate((376 - brickclock::kWidth * scale) / 2, 0);
-                    c.scale(scale, scale);
-                    renderer.draw(c, model, "clay", scale);
+                canvas.render(frame, {6, 6, 308, 88}, [&](auto& c, auto safe) {
+                    renderer.drawPanel(c, model, "clay", {safe.width, safe.height}, cdsdk::widgetThemePalette(false));
                 });
                 const double milliseconds =
                     std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();

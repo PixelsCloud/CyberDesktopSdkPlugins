@@ -1,7 +1,10 @@
+#include <sdk/Appearance.h>
+
 #include <memory>
 #include <utility>
 
 #include "plugins/widget-suite/AlbumArtwork.h"
+#include "plugins/widget-suite/ModernAlbum.h"
 #include "plugins/widget-suite/ThemedController.h"
 #include "plugins/widget-suite/Widget.h"
 
@@ -58,11 +61,15 @@ bool View::render(Spec spec, const cdsdk::Settings& settings, const Spectrum& sp
 
 cybercanvas::Rect View::photoRegion(CdRect safe) const {
     return mechanical_ ? arrangeAlbum(safe.width, safe.height).photo
-                       : cybercanvas::Rect{1, 1, safe.width - 4, safe.height - 5};
+                       : arrangeModernAlbum(safe.width, safe.height).photo;
 }
 
 bool View::photoHit(CdRect safe, const cdsdk::Settings& settings, const CdInput& input) const {
-    return themed::albumPhotoHit(safe, settings.at("counter").integer != 0, input);
+    if (mechanical_) {
+        return themed::albumPhotoHit(safe, settings.at("counter").integer != 0, input);
+    }
+    return modernAlbumPhotoHit(arrangeModernAlbum(safe.width, safe.height, cdsdk::widgetAppearance(settings).radius),
+                               input.x - safe.x, input.y - safe.y, settings.at("counter").integer != 0);
 }
 
 std::unique_ptr<themed::View> makeView(Spec spec) {

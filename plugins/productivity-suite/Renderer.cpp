@@ -19,6 +19,11 @@
 
 #include "plugins/mechanical-instruments/Artwork.h"
 #include "plugins/mechanical-instruments/InstrumentPlates.h"
+#include "plugins/productivity-suite/CapacityText.h"
+#include "plugins/productivity-suite/ModernCountdown.h"
+#include "plugins/productivity-suite/ModernDisk.h"
+#include "plugins/productivity-suite/ModernNetwork.h"
+#include "plugins/productivity-suite/ModernTimer.h"
 #include "plugins/productivity-suite/Productivity.h"
 #include "sdk/WindowsRendering.h"
 
@@ -42,6 +47,8 @@ struct Renderer::Impl {
     cybercanvas::ProgressRing progressRing;
     std::array<cybercanvas::LineChart, 2> historyCharts;
     mechanicalart::Artwork artwork;
+    std::unique_ptr<ModernTimer> modernTimer;
+    std::unique_ptr<ModernNetwork> modernNetwork;
 
     void ink(uint32_t color) {
         brush->SetColor(paint(color));
@@ -62,6 +69,28 @@ struct Renderer::Impl {
     }
 
     void modern(Spec spec, const cdsdk::Settings& settings, const Data& d, float w, float h) {
+        if (spec.kind == Kind::Countdown && spec.rows == 1 && (spec.columns == 2 || spec.columns == 4)) {
+            paintModernCountdown(canvas, controls, *fonts, settings, d, spec.columns == 4, w, h);
+            return;
+        }
+        if (spec.kind == Kind::Timer && spec.rows == 2 && spec.columns == 2) {
+            if (!modernTimer) {
+                modernTimer = std::make_unique<ModernTimer>();
+            }
+            modernTimer->paint(canvas, controls, *fonts, settings, d, w, h);
+            return;
+        }
+        if (spec.kind == Kind::Disk) {
+            paintModernDisk(canvas, controls, *fonts, settings, d, modernDiskLayout(spec.rows > 1, w, h));
+            return;
+        }
+        if (spec.kind == Kind::Network) {
+            if (!modernNetwork) {
+                modernNetwork = std::make_unique<ModernNetwork>();
+            }
+            modernNetwork->paint(canvas, controls, *fonts, settings, d, modernNetworkLayout(spec.columns >= 4, w, h));
+            return;
+        }
         const auto style = cdsdk::widgetAppearance(settings);
         cdsdk::widgetBackground(canvas, style, {0, 0, w, h});
         const bool en = settings.at("language").text == "en", wide = spec.columns >= 4, large = spec.rows > 1;
@@ -72,10 +101,6 @@ struct Renderer::Impl {
                 D2D1::RectF(float(area.x), float(area.y), float(area.x + area.width), float(area.y + area.height)),
                 color, center, false)
                 .draw(canvas);
-        };
-        const auto track = [&](double x, double y, double width, double value) {
-            canvas.box(x, y, width, 3, 1.5, style.track);
-            canvas.box(x, y, width * std::clamp(value, 0., 1.), 3, 1.5, style.accent);
         };
         auto theme = cybercanvas::WidgetTheme::light();
         theme.foreground = style.foreground;
@@ -126,43 +151,6 @@ struct Renderer::Impl {
                   {info, h * .46, w - info - 12, 20}, style.secondary);
             if (wide)
                 label(productivity::wide(settings.at("date").text), 13, {info, h - 31, w - info - 12, 20},
-                      style.secondary);
-            return;
-        }
-        if (spec.kind == Kind::Network) {
-            const double readout = wide ? w * .48 : w - 12.;
-            for (int i = 0; i < 2; ++i) {
-                const double y = 12 + i * (h - 24) / 2;
-                controls.icons.paint(canvas, {12, y + 9, 14, 14}, i ? "arrow-up" : "arrow-down",
-                                     i ? style.secondary : style.accent);
-                label(d.valid ? capacity(i ? d.up : d.down, true) : L"—", std::min(23., readout * .12),
-                      {34, y, readout - 38, (h - 24) / 2}, style.foreground);
-            }
-            if (wide && settings.at("history").integer) {
-                uint64_t maximum = 1024;
-                for (const auto& sample : d.history)
-                    maximum = std::max({maximum, sample.first, sample.second});
-                for (int channel = 0; channel < 2; ++channel) {
-                    std::vector<double> samples(60 - std::min<size_t>(60, d.history.size()), NAN);
-                    for (const auto& sample : d.history)
-                        samples.push_back(double(channel ? sample.second : sample.first));
-                    historyCharts[channel].samples(std::move(samples));
-                    historyCharts[channel].range(std::pair{0., double(maximum)});
-                    theme.accent = channel ? style.secondary : style.accent;
-                    historyCharts[channel].draw(canvas, {w * .51, 14, w * .45, h - 28.}, theme);
-                }
-            }
-            return;
-        }
-        if (spec.kind == Kind::Disk) {
-            const double fraction = d.total ? double(d.total - d.free) / double(d.total) : 0;
-            label(productivity::wide(settings.at("drive").text), 13, {12, 12, w - 24, 22}, style.secondary);
-            label(d.valid ? std::to_wstring(int(std::round(fraction * 100))) + L"%" : L"—", large ? 43 : 33,
-                  {12, 34, wide ? w * .38 : w - 24, h - 57.}, style.foreground);
-            const double x = wide ? w * .45 : 12, y = wide ? h * .40 : large ? h - 44 : h - 24;
-            track(x, y, w - x - 14, fraction);
-            if (wide || large)
-                label(d.valid ? capacity(d.free) + L" / " + capacity(d.total) : L"—", 10, {x, y + 10, w - x - 12, 20},
                       style.secondary);
             return;
         }
@@ -279,7 +267,11 @@ bool Renderer::render(Spec spec, const cdsdk::Settings& settings, const Data& da
                 p.draw(spec, settings, data, float(safe.width), float(safe.height));
             }
         }
-        p.controls.drawFocus(p.canvas, cybercanvas::WidgetTheme::dark());
+        auto focus = cybercanvas::WidgetTheme::dark();
+        if (!spec.mechanical && spec.kind == Kind::Timer && spec.rows == 2 && spec.columns == 2) {
+            focus.accent = cdsdk::widgetAppearance(settings).accent;
+        }
+        p.controls.drawFocus(p.canvas, focus);
         painting.finish();
         return true;
     } catch (...) {

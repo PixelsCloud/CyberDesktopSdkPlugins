@@ -11,6 +11,7 @@
 
 #include "libraries/content-model/Text.h"
 #include "plugins/mechanical-instruments/Artwork.h"
+#include "plugins/productivity-suite/ModernTimer.h"
 #include "plugins/productivity-suite/Productivity.h"
 
 namespace productivity {
@@ -225,12 +226,18 @@ cdsdk::Settings defaults(Kind kind, bool mechanical, bool modern) {
         case Kind::Network:
             return cdsdk::modernSettings({{{"history", CD_SETTING_TOGGLE, 1}, MECHANICAL, COMMON}},
                                          modern && !mechanical, colorway);
-        case Kind::Disk:
-            return cdsdk::modernSettings({{{"drive", CD_SETTING_TEXT, 0, 0, "C:\\", 0, 3},
-                                           {"refresh_seconds", CD_SETTING_INTEGER, 30, 0, "", 10, 300},
-                                           MECHANICAL,
-                                           COMMON}},
-                                         modern && !mechanical, colorway);
+        case Kind::Disk: {
+            auto settings = cdsdk::modernSettings({{{"drive", CD_SETTING_TEXT, 0, 0, "C:\\", 0, 3},
+                                                    {"refresh_seconds", CD_SETTING_INTEGER, 30, 0, "", 10, 300},
+                                                    MECHANICAL,
+                                                    COMMON}},
+                                                  modern && !mechanical, colorway);
+            if (modern && !mechanical) {
+                settings.define({{"warning_color", CD_SETTING_COLOR, 0xB18643FF},
+                                 {"background_corner_radius", CD_SETTING_INTEGER, 13, 0, "", 0, 32}});
+            }
+            return settings;
+        }
         case Kind::Notes:
             return cdsdk::modernSettings(
                 {{{"text", CD_SETTING_TEXT, 0, 0, "记录灵感，保持专注\n今天也要把事情做好", 0, 2048},
@@ -268,6 +275,10 @@ std::vector<Hit> hitRegions(Spec spec, const Data& data, const cdsdk::Settings& 
             const double buttonWidth = (w - 28) * .5;
             add(10, h - buttonHeight - 8, buttonWidth, buttonHeight, 1);
             add(18 + buttonWidth, h - buttonHeight - 8, buttonWidth, buttonHeight, 2);
+        } else if (spec.rows == 2 && spec.columns == 2 && cdsdk::modernAppearance(settings)) {
+            const auto layout = modernTimerLayout(w, h);
+            add(layout.start.x, layout.start.y, layout.start.width, layout.start.height, 1);
+            add(layout.reset.x, layout.reset.y, layout.reset.width, layout.reset.height, 2);
         } else {
             add(10, h - 34, (w - 26) * .65, 24, 1);
             add(10 + (w - 26) * .65, h - 34, (w - 26) * .35, 24, 2);

@@ -114,7 +114,7 @@
     "kind": 7,
     "rows": 1,
     "columns": 4,
-    "version": "1.0.1"
+    "version": "1.1.0"
   },
   {
     "folder": "player-2x2",
@@ -123,7 +123,7 @@
     "kind": 7,
     "rows": 2,
     "columns": 2,
-    "version": "1.0.1"
+    "version": "1.1.0"
   },
   {
     "folder": "player-2x4",
@@ -132,7 +132,7 @@
     "kind": 7,
     "rows": 2,
     "columns": 4,
-    "version": "1.0.1"
+    "version": "1.1.0"
   },
   {
     "folder": "input-stats-1x4",

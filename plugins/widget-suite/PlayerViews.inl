@@ -116,25 +116,6 @@ void player(const Spec& spec, const cdsdk::Settings& settings, const Media& medi
         }
     };
     record(media, layout.cover, accent);
-    if (modernStyle) {
-        const auto& r = layout.cover;
-        const double radius = std::min(r.width, r.height) / 2;
-        const double cx = r.x + r.width / 2, cy = r.y + r.height / 2;
-        const cybercanvas::Point pivot{cx + radius * .89, cy - radius * .86};
-        const double progress = std::clamp(media.tonearmProgress, 0., 1.);
-        const double reach = radius * (.79 - .40 * progress);
-        const cybercanvas::Point contact = media.source.empty()
-                                               ? cybercanvas::Point{cx + radius * .94, cy + radius * .64}
-                                               : cybercanvas::Point{cx + reach * .68, cy + reach * .73};
-        canvas.line(pivot.x, pivot.y, contact.x, contact.y, appearance.foreground, std::max(2., radius * .055));
-        canvas.oval(pivot.x, pivot.y, radius * .10, radius * .10, appearance.secondary);
-        canvas.oval(pivot.x, pivot.y, radius * .035, radius * .035, appearance.surface);
-        canvas.saved([&] {
-            canvas.translate(contact.x, contact.y);
-            canvas.rotate(std::atan2(contact.y - pivot.y, contact.x - pivot.x) * 180 / 3.14159265358979323846 - 90);
-            canvas.box(-radius * .055, -radius * .025, radius * .11, radius * .20, 1.5, appearance.foreground);
-        });
-    }
 
     if (mechanical) {
         const auto& r = layout.cover;

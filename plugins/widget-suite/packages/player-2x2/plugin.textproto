@@ -1,6 +1,6 @@
 id: "com.cyberdesktop.music.player.2x2"
 name: "音乐控制 2×2"
-version: "1.0.1"
+version: "1.1.0"
 author: "CyberDesktop"
 abi_version: 1
 entry: "plugin.dll"
@@ -16,7 +16,7 @@ layouts {
 }
 footprint_rules { min_cells: 4 max_cells: 4 max_columns: 2 max_rows: 2 }
 capabilities: MEDIA_CONTROL
-description: "控制本机音乐播放器，显示旋转唱片封面和歌曲信息；每个实例独立设置，局部刷新。"
+description: "控制本机音乐播放器，显示旋转唱片和歌曲信息，不绘制唱臂或指针；每个实例独立设置，局部刷新。"
 settings_page {
     title: "音乐控制设置"
     description: "选择正在运行的播放器；未开放的操作会自动禁用。每个实例独立保存。"
@@ -282,7 +282,7 @@ settings_page {
         section: "外观"
         maximum: 32.0
         step: 1.0
-        integer_default: 12
+        integer_default: 14
         localized {
             key: "en"
             value {

@@ -1,7 +1,9 @@
 #include <Windows.h>
+#include <sdk/Appearance.h>
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <fstream>
 #include <iostream>
@@ -9,6 +11,8 @@
 #include <nlohmann/json.hpp>
 #include <thread>
 
+#include "plugins/productivity-suite/ModernCountdown.h"
+#include "plugins/productivity-suite/ModernTimer.h"
 #include "plugins/productivity-suite/Productivity.h"
 using namespace productivity;
 
@@ -104,6 +108,285 @@ struct Native {
     }
 };
 
+void timerVisualChecks() {
+    const Spec spec{"com.cyberdesktop.timer.2x2", Kind::Timer, 2, 2};
+    Renderer renderer;
+    int renders = 0;
+    for (int cell : {72, 80, 88}) {
+        const int w = cell * 2, h = cell * 5 / 2;
+        const CdRect safe{6, 6, double(w - 12), double(h - 12)};
+        const auto layout = modernTimerLayout(safe.width, safe.height);
+        check(layout.dial.y + layout.dial.height + 2 * layout.scale <= layout.start.y,
+              "Dial and button row must not overlap");
+        check(layout.reset.x + layout.reset.width <= safe.width && layout.start.y + layout.start.height <= safe.height,
+              "Button group remains inside panel");
+        check(std::abs((layout.start.x + layout.reset.x + layout.reset.width) / 2 - safe.width / 2) < .01,
+              "Button group centered");
+        for (double dpi : {1., 1.5, 2.}) {
+            std::vector<uint8_t> pixels(size_t(w * dpi) * size_t(h * dpi) * 4);
+            CdFrame frame{sizeof(frame),
+                          uint32_t(w * dpi),
+                          uint32_t(h * dpi),
+                          uint32_t(w * dpi) * 4,
+                          pixels.size(),
+                          pixels.data(),
+                          dpi};
+            for (int mode : {0, 1, 2}) {
+                const auto colors =
+                    mode == 2 ? cdsdk::widgetFullColorPalette(spec.id) : cdsdk::widgetThemePalette(mode == 1);
+                auto settings = defaults(Kind::Timer);
+                settings.define({{"background", CD_SETTING_COLOR, colors.surface},
+                                 {"background_fill",
+                                  CD_SETTING_CHOICE,
+                                  0,
+                                  0,
+                                  colors.gradient ? "linear" : "solid",
+                                  0,
+                                  0,
+                                  {"solid", "linear"}},
+                                 {"background_gradient_end", CD_SETTING_COLOR, colors.gradientEnd},
+                                 {"foreground", CD_SETTING_COLOR, colors.foreground},
+                                 {"secondary", CD_SETTING_COLOR, colors.secondary},
+                                 {"accent", CD_SETTING_COLOR, colors.accent}});
+                for (int state = 0; state < 5; ++state) {
+                    constexpr int64_t remaining[]{1500, 1122, 300, 0, 10800};
+                    Data data;
+                    data.remaining = remaining[state];
+                    data.running = state == 1;
+                    data.resting = state == 2;
+                    data.finished = state == 3;
+                    if (state == 4) {
+                        const CdSettingValue english{sizeof(english), CD_SETTING_CHOICE, "language", 0, 0, "en"};
+                        check(settings.apply(&english, 1) == CD_OK, "English timer setting");
+                    }
+                    check(renderer.render(spec, settings, data, frame, safe), "Timer DPI/theme/state render");
+                    bool margins = true, premultiplied = true;
+                    for (uint32_t y = 0; y < frame.height; ++y) {
+                        for (uint32_t x = 0; x < frame.width; ++x) {
+                            const auto* pixel = pixels.data() + size_t(y) * frame.stride + x * 4;
+                            premultiplied &= pixel[0] <= pixel[3] && pixel[1] <= pixel[3] && pixel[2] <= pixel[3];
+                            if (x < 6 * dpi || y < 6 * dpi || x >= frame.width - 6 * dpi ||
+                                y >= frame.height - 6 * dpi) {
+                                margins &= pixel[3] <= 90 && pixel[0] == 0 && pixel[1] == 0 && pixel[2] == 0;
+                            }
+                        }
+                    }
+                    check(premultiplied, "Timer premultiplied output");
+                    check(margins, "Only faint neutral shadow may enter four six-pixel margins");
+                    const auto alpha = [&](uint32_t x, uint32_t y) {
+                        return pixels[size_t(y) * frame.stride + x * 4 + 3];
+                    };
+                    check(alpha(uint32_t(6 * dpi), frame.height / 2) > 200 &&
+                              alpha(frame.width - uint32_t(6 * dpi) - 1, frame.height / 2) > 200 &&
+                              alpha(frame.width / 2, uint32_t(6 * dpi)) > 200 &&
+                              alpha(frame.width / 2, frame.height - uint32_t(6 * dpi) - 1) > 200,
+                          "All four panel edges start exactly six logical pixels from tile");
+                    int left = int(frame.width), right = -1;
+                    bool contained = true;
+                    for (int y = int((safe.y + layout.time.y - 3) * dpi);
+                         y < int((safe.y + layout.time.y + layout.time.height + 3) * dpi); ++y) {
+                        for (int x = int((safe.x + layout.time.x - 3) * dpi);
+                             x < int((safe.x + layout.time.x + layout.time.width + 3) * dpi); ++x) {
+                            const auto* pixel = pixels.data() + size_t(y) * frame.stride + size_t(x) * 4;
+                            if (pixel[3] == 255 && std::abs(int(pixel[0]) - int(colors.foreground >> 24)) < 3 &&
+                                std::abs(int(pixel[1]) - int((colors.foreground >> 16) & 255)) < 3 &&
+                                std::abs(int(pixel[2]) - int((colors.foreground >> 8) & 255)) < 3) {
+                                left = std::min(left, x);
+                                right = std::max(right, x);
+                                contained &= x / dpi >= safe.x + layout.time.x - 1 &&
+                                             x / dpi <= safe.x + layout.time.x + layout.time.width + 1;
+                            }
+                        }
+                    }
+                    check(contained && right >= left && std::abs((left + right + 1) / (2 * dpi) - w / 2.) < 1.5,
+                          "Time ink, including 180:00, must fit and remain centered");
+                    const auto previous = pixels;
+                    check(renderer.render(spec, settings, data, frame, safe) && pixels == previous,
+                          "Unchanged timer frame remains deterministic");
+                    ++renders;
+                }
+            }
+        }
+        Native instance(spec);
+        CdLayout nativeLayout{};
+        nativeLayout.struct_size = sizeof(nativeLayout);
+        nativeLayout.logical_width = w;
+        nativeLayout.logical_height = h;
+        nativeLayout.safe_content = safe;
+        nativeLayout.device_pixel_ratio = 1;
+        instance.api.layout_changed(instance.api.instance, &nativeLayout);
+        const auto click = [&](cybercanvas::Rect area) {
+            instance.click(safe.x + area.x + area.width / 2, safe.y + area.y + area.height / 2);
+        };
+        const int redraws = instance.host.redraws;
+        const auto idleTimers = instance.host.timers;
+        for (const auto& [token, callback] : idleTimers) {
+            callback.first(callback.second, GetTickCount64());
+        }
+        check(instance.host.redraws == redraws, "Stopped timer does not repaint on idle ticks");
+        click(layout.start);
+        check(nlohmann::json::parse(instance.save())["running"], "Visible primary button starts timer");
+        click(layout.start);
+        check(!nlohmann::json::parse(instance.save())["running"].get<bool>(), "Visible primary button pauses timer");
+        click(layout.reset);
+        const auto state = nlohmann::json::parse(instance.save());
+        check(!state["running"].get<bool>() && state["remaining"] == 1500, "Visible reset button resets timer");
+        const auto saved = instance.save();
+        instance.click(2, 2);
+        check(instance.save() == saved, "Tile margin does not activate controls");
+        instance.api.set_paused(instance.api.instance, 1);
+        click(layout.start);
+        check(instance.save() == saved && instance.host.timers.empty(),
+              "Hidden timer releases subscriptions and ignores input");
+    }
+    std::cout << renders << " timer renders: fixed grids, DPI, three palettes, state/readout/margin checks passed\n";
+}
+
+void countdownVisualChecks() {
+    Renderer renderer;
+    int renders = 0;
+    for (int columns : {2, 4}) {
+        const Spec spec{columns == 4 ? "com.cyberdesktop.countdown.1x4" : "com.cyberdesktop.countdown.1x2",
+                        Kind::Countdown, 1, columns};
+        for (int cell : {72, 80, 88}) {
+            const int w = columns * cell, h = cell * 5 / 4;
+            const CdRect safe{6, 6, double(w - 12), double(h - 12)};
+            const auto layout = modernCountdownLayout(columns == 4, safe.width, safe.height);
+            check(layout.readout.x >= 0 && layout.readout.x + layout.readout.width <= safe.width &&
+                      layout.readout.y + layout.readout.height <= safe.height,
+                  "Countdown readout inside panel");
+            check(columns == 4 ? layout.title.y + layout.title.height < layout.date.y
+                               : layout.title.y + layout.title.height < layout.readout.y,
+                  "Countdown title does not overlap date or day group");
+            for (double dpi : {1., 1.5, 2.}) {
+                std::vector<uint8_t> pixels(size_t(w * dpi) * size_t(h * dpi) * 4);
+                CdFrame frame{sizeof(frame),
+                              uint32_t(w * dpi),
+                              uint32_t(h * dpi),
+                              uint32_t(w * dpi) * 4,
+                              pixels.size(),
+                              pixels.data(),
+                              dpi};
+                for (int mode : {0, 1, 2}) {
+                    const auto colors =
+                        mode == 2 ? cdsdk::widgetFullColorPalette(spec.id) : cdsdk::widgetThemePalette(mode == 1);
+                    auto settings = defaults(Kind::Countdown);
+                    settings.define({{"background", CD_SETTING_COLOR, colors.surface},
+                                     {"background_fill",
+                                      CD_SETTING_CHOICE,
+                                      0,
+                                      0,
+                                      colors.gradient ? "linear" : "solid",
+                                      0,
+                                      0,
+                                      {"solid", "linear"}},
+                                     {"background_gradient_end", CD_SETTING_COLOR, colors.gradientEnd},
+                                     {"foreground", CD_SETTING_COLOR, colors.foreground},
+                                     {"secondary", CD_SETTING_COLOR, colors.secondary},
+                                     {"accent", CD_SETTING_COLOR, colors.accent}});
+                    const int64_t cases[]{51, 0, -51, 9999, 3652058, -3652058};
+                    for (int state = 0; state < 6; ++state) {
+                        Data data;
+                        data.days = cases[state];
+                        if (state == 4) {
+                            const CdSettingValue title{sizeof(title),
+                                                       CD_SETTING_TEXT,
+                                                       "title",
+                                                       0,
+                                                       0,
+                                                       "这是一个很长的纪念日标题，需要保持在分配给标题的区域内"};
+                            check(settings.apply(&title, 1) == CD_OK, "Long countdown title");
+                        } else if (state == 5) {
+                            const CdSettingValue options[]{
+                                {sizeof(CdSettingValue), CD_SETTING_CHOICE, "language", 0, 0, "en"},
+                                {sizeof(CdSettingValue), CD_SETTING_TEXT, "title", 0, 0,
+                                 "A long anniversary event title"},
+                                {sizeof(CdSettingValue), CD_SETTING_TOGGLE, "show_background", 0}};
+                            check(settings.apply(options, 3) == CD_OK, "Transparent English countdown");
+                        }
+                        check(renderer.render(spec, settings, data, frame, safe), "Countdown grid/DPI/theme render");
+                        bool margins = true, premultiplied = true;
+                        for (uint32_t y = 0; y < frame.height; ++y) {
+                            for (uint32_t x = 0; x < frame.width; ++x) {
+                                const auto* pixel = pixels.data() + size_t(y) * frame.stride + x * 4;
+                                premultiplied &= pixel[0] <= pixel[3] && pixel[1] <= pixel[3] && pixel[2] <= pixel[3];
+                                if (x < 6 * dpi || y < 6 * dpi || x >= frame.width - 6 * dpi ||
+                                    y >= frame.height - 6 * dpi) {
+                                    margins &= pixel[3] <= 90 && pixel[0] == 0 && pixel[1] == 0 && pixel[2] == 0;
+                                }
+                            }
+                        }
+                        check(premultiplied && margins,
+                              "Countdown preserves four six-pixel margins and premultiplied output");
+                        if (state != 5) {
+                            const auto alpha = [&](uint32_t x, uint32_t y) {
+                                return pixels[size_t(y) * frame.stride + x * 4 + 3];
+                            };
+                            check(alpha(uint32_t(6 * dpi), frame.height / 2) > 200 &&
+                                      alpha(frame.width - uint32_t(6 * dpi) - 1, frame.height / 2) > 200 &&
+                                      alpha(frame.width / 2, uint32_t(6 * dpi)) > 200 &&
+                                      alpha(frame.width / 2, frame.height - uint32_t(6 * dpi) - 1) > 200,
+                                  "All countdown panel edges begin at six logical pixels");
+                        }
+
+                        struct Bounds {
+                            int left, right, top, bottom;
+                        };
+
+                        Bounds number{int(frame.width), -1, int(frame.height), -1}, unit = number;
+                        for (int y = int((safe.y + layout.readout.y - 1) * dpi);
+                             y < int((safe.y + layout.readout.y + layout.readout.height + 1) * dpi); ++y) {
+                            for (int x = int((safe.x + layout.readout.x - 1) * dpi);
+                                 x < int((safe.x + layout.readout.x + layout.readout.width + 1) * dpi); ++x) {
+                                const auto* pixel = pixels.data() + size_t(y) * frame.stride + size_t(x) * 4;
+                                const auto record = [&](uint32_t color, Bounds& bounds) {
+                                    if (pixel[3] == 255 && std::abs(int(pixel[0]) - int(color >> 24)) < 3 &&
+                                        std::abs(int(pixel[1]) - int((color >> 16) & 255)) < 3 &&
+                                        std::abs(int(pixel[2]) - int((color >> 8) & 255)) < 3) {
+                                        bounds.left = std::min(bounds.left, x);
+                                        bounds.right = std::max(bounds.right, x);
+                                        bounds.top = std::min(bounds.top, y);
+                                        bounds.bottom = std::max(bounds.bottom, y);
+                                    }
+                                };
+                                record(colors.accent, number);
+                                record(colors.secondary, unit);
+                            }
+                        }
+                        const double center =
+                            (std::min(number.left, unit.left) + std::max(number.right, unit.right) + 1) / (2 * dpi);
+                        check(number.right >= number.left && unit.right >= unit.left &&
+                                  std::abs(center - safe.x - layout.readout.x - layout.readout.width / 2) < 1.5,
+                              "Countdown number and unit ink stay centered as a group");
+                        check(unit.left > number.right + 4 * layout.scale * dpi ||
+                                  unit.top > number.bottom + 3 * layout.scale * dpi,
+                              "Countdown unit cannot overlap large day numbers");
+                        const auto before = pixels;
+                        check(renderer.render(spec, settings, data, frame, safe) && before == pixels,
+                              "Unchanged countdown frame is deterministic");
+                        ++renders;
+                    }
+                }
+            }
+        }
+        Native instance(spec);
+        instance.layout(columns * 80, 100);
+        const auto redraws = instance.host.redraws;
+        const auto timers = instance.host.timers;
+        for (const auto& [token, callback] : timers) {
+            callback.first(callback.second, GetTickCount64());
+        }
+        check(instance.host.redraws == redraws, "Unchanged countdown does not repaint on idle ticks");
+        const auto saved = instance.save();
+        instance.click(10, 10);
+        check(instance.save() == saved, "Countdown calendar icon does not add a new action");
+        instance.api.set_paused(instance.api.instance, 1);
+        check(instance.host.timers.empty(), "Hidden countdown releases its timer");
+    }
+    std::cout << renders
+              << " countdown renders: real grids, DPI, palettes, margins, large and past day groups passed\n";
+}
+
 struct ClipboardTest {
     HDESK desktop;
     bool passed = false;
@@ -197,6 +480,8 @@ int wmain(int argc, wchar_t** argv) {
             invalid = true;
         }
         check(invalid, "invalid calendar date");
+        timerVisualChecks();
+        countdownVisualChecks();
         Data tasks;
         reconcileTasks(tasks, "A\nA\nB");
         tasks.tasks[1].done = true;

@@ -16,7 +16,7 @@ cd_plugin_sdk_tool(cd_widget_sdk_tool CD_WIDGET_LICENSE)
 cd_plugin_canvas_license(tweeny CD_WIDGET_TWEENY_LICENSE)
 cd_plugin_canvas_license(yoga CD_WIDGET_YOGA_LICENSE)
 
-add_library(cd_widget_core STATIC Instance.cpp Canvas.cpp Matrix.cpp MatrixViews.inl Player.cpp PlayerViews.inl InputStatsViews.inl Spectrum.cpp Calendar.cpp Album.cpp)
+add_library(cd_widget_core STATIC Instance.cpp Canvas.cpp Matrix.cpp MatrixView.cpp MatrixView.h Player.cpp PlayerViews.inl ModernInputStats.cpp ModernInputStats.h Spectrum.cpp Calendar.cpp Album.cpp)
 target_link_libraries(cd_widget_core PUBLIC CyberDesktopSDK::SDK PRIVATE CyberCanvas::Effects d2d1 dwrite windowscodecs ole32 shell32 propsys)
 target_include_directories(cd_widget_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/../..")
 target_compile_definitions(cd_widget_core PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE)
@@ -32,10 +32,17 @@ foreach(index RANGE ${last})
     endforeach()
     string(APPEND widget_catalog "{{\"${id}\", Kind(${kind}), ${rows}, ${columns}}, L\"${folder}\"},\n")
     string(REPLACE "-" "_" target "cd_widget_${folder}")
+    set(widget_descriptor "${CMAKE_CURRENT_SOURCE_DIR}/packages/${folder}/plugin.textproto")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${widget_descriptor}")
+    file(STRINGS "${widget_descriptor}" widget_version_line REGEX "^version: \"[^\"]+\"$")
+    if(NOT widget_version_line)
+        message(FATAL_ERROR "Missing widget version in ${widget_descriptor}")
+    endif()
+    string(REGEX REPLACE "^version: \"([^\"]+)\"$" "\\1" widget_version "${widget_version_line}")
     set(package_input "${CMAKE_CURRENT_BINARY_DIR}/package-input/${id}")
     add_library(${target} MODULE Plugin.cpp)
     target_link_libraries(${target} PRIVATE cd_widget_core)
-    target_compile_definitions(${target} PRIVATE CD_PLUGIN_BUILD CD_WIDGET_ID="${id}" CD_WIDGET_KIND=${kind} CD_WIDGET_ROWS=${rows} CD_WIDGET_COLUMNS=${columns})
+    target_compile_definitions(${target} PRIVATE CD_PLUGIN_BUILD CD_WIDGET_ID="${id}" CD_WIDGET_VERSION="${widget_version}" CD_WIDGET_KIND=${kind} CD_WIDGET_ROWS=${rows} CD_WIDGET_COLUMNS=${columns})
     target_compile_options(${target} PRIVATE /utf-8)
     target_link_options(${target} PRIVATE /INCREMENTAL:NO)
     set_target_properties(${target} PROPERTIES PREFIX "" OUTPUT_NAME plugin MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
@@ -90,7 +97,7 @@ if(CD_WIDGET_BUILD_TESTS)
 endif()
 
 # Implementations shared by this plugin family.
-target_sources(cd_widget_core PRIVATE AlbumArtwork.cpp InputCounter.cpp MechanicalInputCounter.cpp MechanicalSpectrum.cpp PlayerArtwork.cpp
+target_sources(cd_widget_core PRIVATE AlbumArtwork.cpp ModernAlbum.cpp ModernAlbum.h ModernCalendar.cpp ModernCalendar.h ModernRadial.cpp ModernRadial.h ModernPlayer.cpp ModernPlayer.h InputCounter.cpp MechanicalInputCounter.cpp MechanicalSpectrum.cpp PlayerArtwork.cpp
     ThemedController.h ThemedController.cpp MediaController.h MediaController.cpp)
 add_executable(cd_themed_widget_tests EXCLUDE_FROM_ALL tools/ThemedControllerTests.cpp)
 target_link_libraries(cd_themed_widget_tests PRIVATE cd_widget_core)
@@ -98,6 +105,11 @@ target_compile_options(cd_themed_widget_tests PRIVATE /utf-8 /W4)
 set_target_properties(cd_themed_widget_tests PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
     DISABLE_PRECOMPILE_HEADERS ON UNITY_BUILD OFF)
 enable_testing()
+add_executable(cd_matrix_render_tests EXCLUDE_FROM_ALL tools/MatrixTests.cpp)
+target_link_libraries(cd_matrix_render_tests PRIVATE cd_widget_core)
+target_compile_options(cd_matrix_render_tests PRIVATE /utf-8 /W4)
+set_target_properties(cd_matrix_render_tests PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
+    MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" DISABLE_PRECOMPILE_HEADERS ON UNITY_BUILD OFF)
 add_test(NAME themed_widget_controller COMMAND cd_themed_widget_tests)
 set_tests_properties(themed_widget_controller PROPERTIES TIMEOUT 30)
 
@@ -111,3 +123,29 @@ set_tests_properties(themed_media_controller PROPERTIES TIMEOUT 30)
 
 include("${CMAKE_CURRENT_LIST_DIR}/../common/Artwork.cmake")
 target_link_libraries(cd_widget_core PUBLIC cd_mechanical_art)
+
+if(TARGET cd_sdk_tool_support)
+    if(TARGET CyberGlass::Widgets)
+        add_executable(cd_modern_player_design EXCLUDE_FROM_ALL tools/ModernPlayerDesign.cpp)
+        target_link_libraries(cd_modern_player_design PRIVATE cd_widget_core cd_sdk_tool_support CyberGlass::Widgets)
+        target_compile_options(cd_modern_player_design PRIVATE /utf-8 /W4)
+        set_target_properties(cd_modern_player_design PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
+            MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" DISABLE_PRECOMPILE_HEADERS ON UNITY_BUILD OFF)
+    endif()
+    add_executable(cd_radial_hourglass_design EXCLUDE_FROM_ALL tools/RadialHourglassDesign.cpp)
+    target_link_libraries(cd_radial_hourglass_design PRIVATE cd_widget_core cd_hourglass_core)
+    target_compile_options(cd_radial_hourglass_design PRIVATE /utf-8 /W4)
+    set_target_properties(cd_radial_hourglass_design PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
+        MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" DISABLE_PRECOMPILE_HEADERS ON UNITY_BUILD OFF)
+    find_package(nlohmann_json 3.12 CONFIG REQUIRED)
+    add_executable(cd_modern_calendar_design EXCLUDE_FROM_ALL tools/ModernCalendarDesign.cpp)
+    target_link_libraries(cd_modern_calendar_design PRIVATE cd_widget_core cd_sdk_tool_support nlohmann_json::nlohmann_json)
+    target_compile_options(cd_modern_calendar_design PRIVATE /utf-8 /W4)
+    set_target_properties(cd_modern_calendar_design PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
+        MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" DISABLE_PRECOMPILE_HEADERS ON UNITY_BUILD OFF)
+    add_executable(cd_modern_album_design EXCLUDE_FROM_ALL tools/ModernAlbumDesign.cpp)
+    target_link_libraries(cd_modern_album_design PRIVATE cd_widget_core cd_sdk_tool_support nlohmann_json::nlohmann_json)
+    target_compile_options(cd_modern_album_design PRIVATE /utf-8 /W4)
+    set_target_properties(cd_modern_album_design PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
+        DISABLE_PRECOMPILE_HEADERS ON UNITY_BUILD OFF)
+endif()

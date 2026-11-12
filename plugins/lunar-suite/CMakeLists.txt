@@ -20,7 +20,7 @@ target_include_directories(cd_lunar_calendar PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}
 target_compile_options(cd_lunar_calendar PRIVATE /utf-8 /w)
 target_compile_definitions(cd_lunar_calendar PRIVATE _CRT_SECURE_NO_WARNINGS)
 set_target_properties(cd_lunar_calendar PROPERTIES MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
-add_library(cd_lunar_core STATIC Calendar.cpp Renderer.cpp Instance.cpp)
+add_library(cd_lunar_core STATIC Calendar.cpp Renderer.cpp ModernLunar.cpp ModernLunar.h Instance.cpp)
 target_link_libraries(cd_lunar_core PUBLIC CyberDesktopSDK::SDK PRIVATE cd_lunar_calendar d2d1 dwrite windowscodecs ole32)
 target_include_directories(cd_lunar_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/../..")
 target_compile_definitions(cd_lunar_core PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE)
@@ -67,6 +67,11 @@ foreach(target cd_lunar_tests cd_lunar_design)
     target_compile_options(${target} PRIVATE /utf-8 /W4)
     set_target_properties(${target} PROPERTIES MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
 endforeach()
+
+if(TARGET CyberGlass::Widgets)
+    target_link_libraries(cd_lunar_design PRIVATE CyberGlass::Widgets)
+    target_compile_definitions(cd_lunar_design PRIVATE CD_LUNAR_DESIGN_ICONS)
+endif()
 
 # Implementations shared by this plugin family.
 target_sources(cd_lunar_core PRIVATE MechanicalLunar.cpp)

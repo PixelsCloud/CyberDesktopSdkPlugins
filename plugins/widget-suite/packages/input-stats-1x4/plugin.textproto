@@ -37,32 +37,32 @@ settings_page {
     }
     fields {
         id: "keyboard_color"
-        label: "键盘数字颜色"
+        label: "键盘强调色"
         type: COLOR
         section: "设置"
         color_default: 1273213951
         localized {
             key: "en"
-            value { label: "Keyboard count color" section: "Settings" }
+            value { label: "Keyboard accent color" section: "Settings" }
         }
         localized {
             key: "zh-TW"
-            value { label: "鍵盤數字顏色" section: "設定" }
+            value { label: "鍵盤強調色" section: "設定" }
         }
     }
     fields {
         id: "mouse_color"
-        label: "鼠标数字颜色"
+        label: "鼠标强调色"
         type: COLOR
         section: "设置"
         color_default: 1740046335
         localized {
             key: "en"
-            value { label: "Mouse count color" section: "Settings" }
+            value { label: "Mouse accent color" section: "Settings" }
         }
         localized {
             key: "zh-TW"
-            value { label: "滑鼠數字顏色" section: "設定" }
+            value { label: "滑鼠強調色" section: "設定" }
         }
     }
     fields {
@@ -204,16 +204,16 @@ settings_page {
     }
     fields {
         id: "foreground"
-        label: "键鼠标题颜色"
+        label: "主要文字颜色"
         type: COLOR
-        description: "键盘、鼠标栏目标题与中间分隔线；计数分别使用键盘和鼠标颜色。"
+        description: "栏目标题与计数的基础颜色；键盘和鼠标强调色用于图标及计数色调。"
         section: "外观"
         color_default: 539109119
         localized {
             key: "en"
             value {
-                label: "Keyboard and mouse heading color"
-                description: "Keyboard/mouse headings and divider; counters use their dedicated keyboard and mouse colors."
+                label: "Primary text color"
+                description: "Base color for headings and counters; keyboard and mouse accents tint the icons and counts."
                 section: "Appearance"
             }
         }

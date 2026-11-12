@@ -13,8 +13,12 @@
 #include <map>
 #include <sstream>
 #include <stdexcept>
+#include <string_view>
 
 #include "plugins/clock-suite/Clock.h"
+#include "plugins/clock-suite/DotClock.h"
+#include "plugins/clock-suite/LcdClock.h"
+#include "plugins/clock-suite/ModernAnalog.h"
 #include "sdk/Canvas.h"
 
 namespace clockplugin {
@@ -98,6 +102,9 @@ struct Renderer::Impl {
     double dpr = 1;
     std::wstring digitalFamily = L"Segoe UI";
     double relief = .65;
+    std::unique_ptr<DotClock> dots;
+    std::unique_ptr<ModernAnalog> modernAnalog;
+    std::unique_ptr<LcdClock> lcd;
 
     Impl() {
         fonts = std::make_unique<cdsdk::WindowsFonts>(write.Get());
@@ -282,6 +289,23 @@ Renderer::~Renderer() = default;
 
 void Renderer::bindOutput(const CdCreateContext& context) {
     m_impl->canvas.bindGpu(context);
+    if (context.plugin_id && std::string_view(context.plugin_id).starts_with("com.cyberdesktop.clock.lcd.")) {
+        if (!m_impl->lcd) {
+            m_impl->lcd = std::make_unique<LcdClock>();
+        }
+        m_impl->lcd->bind(context);
+    }
+}
+
+bool Renderer::animateDots(Time time, const Options& options, uint64_t now, bool enabled) {
+    if (!m_impl->dots) {
+        m_impl->dots = std::make_unique<DotClock>();
+    }
+    return m_impl->dots->update(time, options, now, enabled);
+}
+
+void Renderer::resetDotMotion() {
+    m_impl->dots.reset();
 }
 
 void Renderer::drawElectronic(cybercanvas::Canvas& canvas, Spec spec, const Options& options, Time time,
@@ -327,6 +351,28 @@ bool Renderer::render(Spec spec, const Options& options, Time time, const CdFram
         safe.width = std::clamp(safe.width, 0.0, width - safe.x);
         safe.height = std::clamp(safe.height, 0.0, height - safe.y);
         auto painting = p.canvas.frame(frame, {safe.x, safe.y, safe.width, safe.height});
+        if (options.modern && spec.analog && spec.display == Display::Classic && !spec.flip &&
+            ((spec.rows == 1 && (spec.columns == 2 || spec.columns == 4)) || (spec.rows == 2 && spec.columns == 2))) {
+            if (!p.modernAnalog) {
+                p.modernAnalog = std::make_unique<ModernAnalog>();
+            }
+            p.modernAnalog->paint(p.canvas, *p.fonts, spec, options, time, safe.width, safe.height);
+            painting.finish();
+            return true;
+        }
+        if (options.modern && spec.display == Display::Lcd && spec.rows == 1 &&
+            (spec.columns == 2 || spec.columns == 4)) {
+            if (!p.lcd) {
+                p.lcd = std::make_unique<LcdClock>();
+            }
+            const auto value = timeText(time, options);
+            const auto caption = dateText(time, options, true, false, false);
+            p.lcd->paint(p.canvas, *p.fonts, spec, options, time,
+                         {value, caption, weekdayText(time.weekday, options.language == "en")}, safe.width,
+                         safe.height);
+            painting.finish();
+            return true;
+        }
         if (options.modern) {
             cdsdk::widgetBackground(p.canvas, options.appearance, {0, 0, safe.width, safe.height});
         }

@@ -245,7 +245,7 @@ layouts {
     allowed_rotations: 0
 }
 footprint_rules { min_cells: 4 max_cells: 42 max_columns: 6 max_rows: 7 }
-description: "内置 Mao、Haru、Hiyori、Wanko 和鲸鱼娘，鼠标跟随、点击切换动作、自动轮播待机，支持自定义模型。"
+description: "内置 Mao、Haru、Hiyori、Wanko，鼠标跟随、点击切换动作、自动轮播待机，支持自定义模型。"
 settings_page {
     title: "Live2D 角色"
     description: "默认显示内置角色。填写自定义模型目录后优先使用该目录，清空即可恢复内置角色。"
@@ -257,7 +257,6 @@ settings_page {
         choices { value: "haru" label: "Haru · 春" }
         choices { value: "hiyori" label: "Hiyori · 桃濑日和" }
         choices { value: "wanko" label: "Wanko · 麻薯犬" }
-        choices { value: "whale-girl" label: "DS 鲸鱼娘" }
         text_default: "mao"
     }
     fields { id: "directory" label: "自定义模型目录（可留空）" type: TEXT max_length: 4096 text_editor: DIRECTORY }

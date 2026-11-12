@@ -1,10 +1,15 @@
+#include <CyberCanvas/DesktopWidgets.h>
 #include <Windows.h>
+#include <sdk/Appearance.h>
 
+#include <algorithm>
+#include <cmath>
 #include <iostream>
 #include <stdexcept>
 #include <vector>
 
 #include "plugins/lunar-suite/Lunar.h"
+#include "plugins/lunar-suite/ModernLunar.h"
 
 namespace {
 void check(bool value, const char* message) {
@@ -41,6 +46,79 @@ struct Host {
 
     CdHostApi api{sizeof(api), CD_PLUGIN_ABI_VERSION, redraw, nullptr, nullptr, nullptr, stop, timer};
 };
+
+void applyPalette(cdsdk::Settings& settings, const cdsdk::WidgetAppearance& colors) {
+    settings.define({{"background", CD_SETTING_COLOR, colors.surface},
+                     {"background_gradient_end", CD_SETTING_COLOR, colors.gradientEnd},
+                     {"foreground", CD_SETTING_COLOR, colors.foreground},
+                     {"secondary", CD_SETTING_COLOR, colors.secondary},
+                     {"accent", CD_SETTING_COLOR, colors.accent}});
+}
+
+void centeredDay(const CdFrame& frame, CdRect safe, uint32_t accent) {
+    const auto area = lunarplugin::modernLunarLayout({"test", 2, 2}, safe.width, safe.height).day;
+    const auto dpi = frame.device_pixel_ratio;
+    int left = int(frame.width), right = -1;
+    for (int y = int((safe.y + area.y) * dpi); y < int((safe.y + area.y + area.height) * dpi); ++y) {
+        for (int x = int((safe.x + area.x) * dpi); x < int((safe.x + area.x + area.width) * dpi); ++x) {
+            const auto* pixel = frame.rgba + size_t(y) * frame.stride + size_t(x) * 4;
+            if (pixel[3] == 255 && std::abs(int(pixel[0]) - int(accent >> 24)) < 3 &&
+                std::abs(int(pixel[1]) - int((accent >> 16) & 255)) < 3 &&
+                std::abs(int(pixel[2]) - int((accent >> 8) & 255)) < 3) {
+                left = std::min(left, x);
+                right = std::max(right, x);
+            }
+        }
+    }
+    check(right >= left, "Day number missing");
+    check(std::abs((left + right + 1) / (2 * dpi) - (safe.x + area.x + area.width / 2)) < 1.5,
+          "Day number ink not horizontally centered");
+}
+
+void navigation(lunarplugin::Spec spec) {
+    if (spec.rows == 1) {
+        return;
+    }
+    Host host;
+    const CdCreateContext context{sizeof(context), CD_PLUGIN_ABI_VERSION, spec.id, "input", "", &host.api, &host};
+    lunarplugin::Renderer renderer;
+    uint32_t activated = 0;
+    renderer.bind(context, [&](uint32_t id) {
+        activated = id;
+    });
+    const CdRect safe{6, 6, double(spec.columns * 80 - 12), double(spec.rows * 100 - 12)};
+    auto settings = lunarplugin::defaults();
+    renderer.syncInput(spec, settings, {{2026, 11, 11}, {2026, 11, 11}, false}, safe);
+    const auto layout = lunarplugin::modernLunarLayout(spec, safe.width, safe.height);
+    const auto click = [&](cybercanvas::Rect bounds, uint32_t expected) {
+        activated = 0;
+        CdInput event{};
+        event.struct_size = sizeof(event);
+        event.x = safe.x + bounds.x + bounds.width / 2;
+        event.y = safe.y + bounds.y + bounds.height / 2;
+        event.buttons = CD_BUTTON_LEFT;
+        event.kind = CD_INPUT_PRESS;
+        renderer.input(event);
+        event.kind = CD_INPUT_RELEASE;
+        event.buttons = 0;
+        renderer.input(event);
+        if (activated != expected) {
+            throw std::runtime_error("Navigation mismatch rows=" + std::to_string(spec.rows) +
+                                     " expected=" + std::to_string(expected) + " actual=" + std::to_string(activated));
+        }
+    };
+    click(layout.previous, 1);
+    click(layout.next, 2);
+    click(layout.header, 3);
+    if (spec.rows >= 4) {
+        click(layout.today, 4);
+        const auto month = lunarplugin::monthGrid({2026, 11, 11}, true);
+        const cybercanvas::CalendarGrid grid{layout.dates, size_t(month.rows)};
+        click(grid.cell(10), 110);
+    }
+    renderer.syncInput(spec, settings, {{2026, 11, 11}, {1900, 1, 1}, false}, safe);
+    click(layout.previous, 0);
+}
 }  // namespace
 
 int main() {
@@ -69,8 +147,8 @@ int main() {
         int count = 0;
         for (const auto spec : {Spec{"test", 1, 2}, Spec{"test", 2, 2}, Spec{"test", 4, 4}}) {
             for (double dpi : {1., 1.5, 2.}) {
-                for (int cellH : {72, 100, 150}) {
-                    const int w = spec.columns * 72, h = spec.rows * cellH;
+                for (int cell : {72, 80, 88}) {
+                    const int w = spec.columns * cell, h = spec.rows * cell * 5 / 4;
                     std::vector<uint8_t> pixels(size_t(w * dpi) * size_t(h * dpi) * 4);
                     CdFrame frame{sizeof(frame),
                                   uint32_t(w * dpi),
@@ -79,12 +157,17 @@ int main() {
                                   pixels.size(),
                                   pixels.data(),
                                   dpi};
-                    for (bool dark : {false, true}) {
+                    for (int mode : {0, 1, 2}) {
+                        const auto colors = mode == 2 ? cdsdk::widgetFullColorPalette("calendar.lunar.4x4")
+                                                      : cdsdk::widgetThemePalette(mode == 1);
+                        applyPalette(settings, colors);
+                        const CdRect safe{6, 6, double(w - 12), double(h - 12)};
                         for (int background : {0, 1}) {
                             const CdSettingValue option{sizeof(option), CD_SETTING_TOGGLE, "show_background",
                                                         background};
                             check(settings.apply(&option, 1) == CD_OK, "Background setting");
-                            check(renderer.render(spec, settings, {{2026, 2, 17}, {2026, 2, 17}, dark}, frame, {}),
+                            check(renderer.render(spec, settings, {{2026, 11, 11}, {2026, 11, 11}, mode == 1}, frame,
+                                                  safe),
                                   "DPI render");
                             size_t alpha = 0;
                             for (size_t i = 3; i < pixels.size(); i += 4) {
@@ -94,8 +177,26 @@ int main() {
                                       "Nonpremultiplied output");
                             }
                             check(alpha > 20, "Empty calendar");
+                            for (uint32_t y = 0; y < frame.height; ++y) {
+                                for (uint32_t x = 0; x < frame.width; ++x) {
+                                    if (x < 6 * dpi || y < 6 * dpi || x >= frame.width - 6 * dpi ||
+                                        y >= frame.height - 6 * dpi) {
+                                        const auto* pixel = pixels.data() + size_t(y) * frame.stride + x * 4;
+                                        check(pixel[3] <= 90 && pixel[0] == 0 && pixel[1] == 0 && pixel[2] == 0,
+                                              "Only faint neutral shadow may enter six-pixel outer margin");
+                                    }
+                                }
+                            }
+                            if (background) {
+                                check(pixels[size_t(frame.height / 2) * frame.stride + size_t(6 * dpi) * 4 + 3] > 200,
+                                      "Panel edge is farther than six logical pixels");
+                            }
+                            if (spec.rows == 2) {
+                                centeredDay(frame, safe, colors.accent);
+                            }
                             const auto before = pixels;
-                            check(renderer.render(spec, settings, {{2026, 2, 17}, {2026, 2, 17}, dark}, frame, {}) &&
+                            check(renderer.render(spec, settings, {{2026, 11, 11}, {2026, 11, 11}, mode == 1}, frame,
+                                                  safe) &&
                                       pixels == before,
                                   "Identical calendar frame changed");
                             ++count;
@@ -103,6 +204,7 @@ int main() {
                     }
                 }
             }
+            navigation(spec);
             Host host;
             CdCreateContext c{sizeof(c), CD_PLUGIN_ABI_VERSION, spec.id, "test", "", &host.api, &host};
             CdInstanceApi instance{};

@@ -1,6 +1,6 @@
 id: "com.cyberdesktop.hourglass.pixel.1x2"
 name: "电子像素沙漏 2×1"
-version: "1.2.1"
+version: "1.3.0"
 author: "CyberDesktop"
 abi_version: 1
 entry: "plugin.dll"
@@ -316,46 +316,46 @@ settings_page {
     }
     fields {
         id: "foreground"
-        label: "沙粒与倒计时颜色"
+        label: "时间与横梁颜色"
         type: COLOR
-        description: "主要沙粒和倒计时点阵数字。"
+        description: "大号像素时间与沙漏上下横梁。"
         section: "外观"
         color_default: 539109119
         localized {
             key: "en"
             value {
-                label: "Sand and timer color"
-                description: "Primary sand grains and pixel timer digits."
+                label: "Timer and end-cap color"
+                description: "Large pixel timer digits and the hourglass end caps."
                 section: "Appearance"
             }
         }
     }
     fields {
         id: "secondary"
-        label: "计时说明颜色"
+        label: "玻璃轮廓颜色"
         type: COLOR
-        description: "计时说明和相关操作文字。"
+        description: "沙漏玻璃的轮廓颜色。"
         section: "外观"
         color_default: 1651144447
         localized {
             key: "en"
-            value { label: "Timer caption color" description: "Timer captions and action text." section: "Appearance" }
+            value {
+                label: "Glass outline color"
+                description: "Outline color of the hourglass glass."
+                section: "Appearance"
+            }
         }
     }
     fields {
         id: "accent"
-        label: "沙粒高光与框架颜色"
+        label: "玻璃边缘着色"
         type: COLOR
-        description: "下落沙粒、高光沙粒与沙漏边框。"
+        description: "玻璃边缘的轻微着色。"
         section: "外观"
         color_default: 627305471
         localized {
             key: "en"
-            value {
-                label: "Sand highlight and frame color"
-                description: "Falling/highlighted grains and the hourglass frame."
-                section: "Appearance"
-            }
+            value { label: "Glass edge tint" description: "Subtle tint along the glass edge." section: "Appearance" }
         }
     }
     fields {
@@ -366,7 +366,7 @@ settings_page {
         section: "外观"
         maximum: 32.0
         step: 1.0
-        integer_default: 12
+        integer_default: 14
         localized {
             key: "en"
             value {

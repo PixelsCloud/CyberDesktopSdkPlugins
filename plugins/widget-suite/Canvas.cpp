@@ -15,15 +15,21 @@
 
 #include <algorithm>
 #include <cmath>
-#include <map>
-#include <optional>
+#include <functional>
+#include <memory>
 #include <stdexcept>
-#include <tuple>
+#include <vector>
 
 #include "plugins/mechanical-instruments/Artwork.h"
 #include "plugins/widget-suite/AlbumArtwork.h"
+#include "plugins/widget-suite/MatrixView.h"
 #include "plugins/widget-suite/MechanicalInputCounter.h"
 #include "plugins/widget-suite/MechanicalSpectrum.h"
+#include "plugins/widget-suite/ModernAlbum.h"
+#include "plugins/widget-suite/ModernCalendar.h"
+#include "plugins/widget-suite/ModernInputStats.h"
+#include "plugins/widget-suite/ModernPlayer.h"
+#include "plugins/widget-suite/ModernRadial.h"
 #include "plugins/widget-suite/PlayerArtwork.h"
 #include "plugins/widget-suite/Widget.h"
 
@@ -57,8 +63,13 @@ struct Canvas::Impl {
     bool albumHovered = false;
     bool albumEnglish = false;
     bool mechanicalAlbumInput = false;
+    bool modernAlbumInput = false;
+    std::unique_ptr<ModernAlbumView> modernAlbum;
+    std::unique_ptr<ModernPlayer> modernPlayer;
+    std::unique_ptr<ModernRadial> modernRadial;
     CdRect albumInputBounds{};
     std::function<void()> invalidate;
+    std::unique_ptr<MatrixView> matrixView;
     cybercanvas::ShadowPainter recordShadow;
     cybercanvas::Scene recordLabelScene;
     cybercanvas::Scene::Node recordLabelNode = 0;
@@ -71,7 +82,7 @@ struct Canvas::Impl {
         }
         // Matrix sprites remain a native extension; image uploads belong to Canvas.
         // The shared Canvas owns the main surface and resets it after this hook.
-        matrixCache = {};
+        matrixView.reset();
         width = frame.width;
         height = frame.height;
         dpr = frame.device_pixel_ratio;
@@ -103,7 +114,12 @@ struct Canvas::Impl {
         target->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(1, 1, w - 3, h - 4), radius, radius), brush.Get());
     }
 
-#include "plugins/widget-suite/MatrixViews.inl"
+    void matrix(Spec spec, const cdsdk::Settings& settings, const Spectrum& spectrum, float w, float h) {
+        if (!matrixView) {
+            matrixView = std::make_unique<MatrixView>(canvas);
+        }
+        matrixView->draw(spec, settings, spectrum, w, h, dpr, modernStyle, appearance);
+    }
 
     void modernMusic(Spec spec, const cdsdk::Settings& settings, const Spectrum& spectrum, float w, float h) {
         cdsdk::widgetBackground(canvas, appearance, {0, 0, w, h});
@@ -246,7 +262,6 @@ struct Canvas::Impl {
                      {cover ? cybercanvas::ImageFit::Cover : cybercanvas::ImageFit::Contain, 0, 1, opacity, false});
     }
 
-#include "plugins/widget-suite/InputStatsViews.inl"
 #include "plugins/widget-suite/MechanicalAlbumViews.inl"
 #include "plugins/widget-suite/ObjectPlayerViews.inl"
 #include "plugins/widget-suite/PlayerViews.inl"
@@ -295,6 +310,11 @@ struct Canvas::Impl {
     }
 
     void calendar(const cdsdk::Settings& settings, Date today, int offset, float w, float h) {
+        if (modernStyle) {
+            drawModernCalendar(canvas, *fonts, controls, appearance, settings, arrangeModernCalendar(w, h), today,
+                               offset);
+            return;
+        }
         const auto date = shiftMonth(today, offset);
         const bool english = settings.at("language").text == "en", monday = settings.at("week_start").text == "monday";
         const auto background = uint32_t(settings.at("background").integer),
@@ -392,7 +412,7 @@ void Canvas::pause(bool paused) {
 
 void Canvas::input(const CdInput& input) {
     auto& p = *impl;
-    if (p.mechanicalAlbumInput) {
+    if (p.mechanicalAlbumInput || p.modernAlbumInput) {
         const auto r = p.albumInputBounds;
         const bool hovered = input.kind != CD_INPUT_LEAVE && input.kind != CD_INPUT_CANCEL && input.x >= r.x &&
                              input.y >= r.y && input.x < r.x + r.width && input.y < r.y + r.height;
@@ -417,10 +437,13 @@ void Canvas::cancelInput() {
 void Canvas::syncInput(Spec spec, const Media& media, CdRect safe, const Photo& photo, AlbumPlayback album) {
     auto& p = *impl;
     p.mechanicalAlbumInput = spec.mechanical && spec.kind == Kind::Album;
+    p.modernAlbumInput = !spec.mechanical && p.modernStyle && spec.kind == Kind::Album;
     p.albumInputBounds = safe;
     std::vector<cdsdk::Controls::Item> items;
     if (spec.kind == Kind::Player) {
-        const auto layout = arrangePlayer(spec, float(safe.width), float(safe.height));
+        const auto layout = p.modernStyle && !spec.mechanical
+                                ? arrangeModernPlayer(spec, safe.width, safe.height)
+                                : arrangePlayer(spec, float(safe.width), float(safe.height));
         constexpr uint32_t flags[]{CD_MEDIA_CAN_PREVIOUS, CD_MEDIA_CAN_TOGGLE, CD_MEDIA_CAN_NEXT};
         for (int i = 0; i < 3; ++i) {
             const auto r = layout.buttons[i];
@@ -433,8 +456,10 @@ void Canvas::syncInput(Spec spec, const Media& media, CdRect safe, const Photo& 
                                                     : "Play",
                  !media.source.empty() && (media.controls & flags[i]) && media.commandResult != CD_ERROR_BUSY});
         }
-    } else if (p.mechanicalAlbumInput) {
-        const auto layout = arrangeAlbum(safe.width, safe.height);
+    } else if (p.mechanicalAlbumInput || p.modernAlbumInput) {
+        const auto buttons = p.mechanicalAlbumInput
+                                 ? arrangeAlbum(safe.width, safe.height).buttons
+                                 : arrangeModernAlbum(safe.width, safe.height, p.appearance.radius).buttons;
         for (unsigned i = 0; i < 3; ++i) {
             const char* name = p.albumEnglish ? (i == 0         ? "Previous photo"
                                                  : i == 2       ? "Next photo"
@@ -444,13 +469,19 @@ void Canvas::syncInput(Spec spec, const Media& media, CdRect safe, const Photo& 
                                                  : i == 2       ? "下一张"
                                                  : album.paused ? "继续轮播"
                                                                 : "暂停轮播");
-            items.push_back({i + 1, layout.buttons[i], name,
-                             bool(photo.bitmap) && (i == 1 || (photo.count > 1 && !album.pending))});
+            items.push_back(
+                {i + 1, buttons[i], name, bool(photo.bitmap) && (i == 1 || (photo.count > 1 && !album.pending))});
         }
     } else if (spec.kind == Kind::Calendar) {
-        const double header = std::clamp(safe.height * .18, 22., 40.);
-        items = {{1, {safe.width - 57, 0, 26, header}, "Previous month"},
-                 {2, {safe.width - 31, 0, 31, header}, "Next month"}};
+        if (p.modernStyle) {
+            const auto layout = arrangeModernCalendar(safe.width, safe.height);
+            items = {{1, layout.buttons[0], p.albumEnglish ? "Previous month" : "上个月"},
+                     {2, layout.buttons[1], p.albumEnglish ? "Next month" : "下个月"}};
+        } else {
+            const double header = std::clamp(safe.height * .18, 22., 40.);
+            items = {{1, {safe.width - 57, 0, 26, header}, "Previous month"},
+                     {2, {safe.width - 31, 0, 31, header}, "Next month"}};
+        }
     }
     p.controls.items(std::move(items), {safe.x, safe.y});
 }
@@ -488,25 +519,53 @@ bool Canvas::render(Spec spec, const cdsdk::Settings& settings, const Spectrum& 
                     drawMechanicalInputCounter(p.canvas, p.artwork, inputStats, counterDrums, safe.width, safe.height,
                                                GetTickCount64());
                 } else {
-                    p.inputStats(settings, inputStats, float(safe.width), float(safe.height));
+                    drawInputStats(p.canvas, *p.fonts, p.controls, p.appearance, settings, inputStats,
+                                   arrangeInputStats(safe.width, safe.height));
                 }
-            } else if (spec.kind == Kind::Player)
-                p.player(spec, settings, media, pressed, float(safe.width), float(safe.height));
-            else if (spec.kind == Kind::Album) {
+            } else if (spec.kind == Kind::Player) {
+                if (p.modernStyle && !spec.mechanical) {
+                    if (!p.modernPlayer) {
+                        p.modernPlayer = std::make_unique<ModernPlayer>();
+                    }
+                    p.modernPlayer->draw(p.canvas, *p.fonts, p.controls, spec, settings, p.appearance, media,
+                                         safe.width, safe.height, pressed);
+                } else {
+                    p.player(spec, settings, media, pressed, float(safe.width), float(safe.height));
+                }
+            } else if (spec.kind == Kind::Album) {
                 if (spec.mechanical) {
                     p.mechanicalAlbum(settings, photo, previous, fade, albumPlayback, safe.width, safe.height);
+                } else if (p.modernStyle) {
+                    if (!p.modernAlbum) {
+                        p.modernAlbum = std::make_unique<ModernAlbumView>();
+                    }
+                    p.modernAlbum->draw(p.canvas, *p.fonts, p.controls, p.appearance, settings,
+                                        arrangeModernAlbum(safe.width, safe.height, p.appearance.radius), photo,
+                                        previous, fade, albumPlayback, p.albumHovered);
                 } else {
                     p.album(settings, photo, previous, fade, float(safe.width), float(safe.height));
                 }
             } else if (spec.kind == Kind::Calendar)
                 p.calendar(settings, date, offset, float(safe.width), float(safe.height));
-            else
+            else if (spec.kind == Kind::Radial && p.modernStyle) {
+                if (!p.modernRadial) {
+                    p.modernRadial = std::make_unique<ModernRadial>();
+                }
+                p.modernRadial->draw(p.canvas, *p.fonts, p.controls, settings, p.appearance, spectrum, media,
+                                     safe.width, safe.height);
+            } else
                 p.music(spec, settings, spectrum, float(safe.width), float(safe.height));
         }
         auto focusTheme = cybercanvas::WidgetTheme::dark();
         if (p.mechanicalAlbumInput) {
             focusTheme.accent = mechanicalart::kBrass;
             focusTheme.radius = arrangeAlbum(safe.width, safe.height).buttons[0].width / 2;
+        } else if (p.modernAlbumInput) {
+            focusTheme.accent = p.appearance.accent;
+            focusTheme.radius = 6;
+        } else if (spec.kind == Kind::Calendar && p.modernStyle) {
+            focusTheme.accent = p.appearance.accent;
+            focusTheme.radius = 7 * arrangeModernCalendar(safe.width, safe.height).unit;
         }
         p.controls.drawFocus(p.canvas, focusTheme);
         painting.finish();

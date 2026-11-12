@@ -44,7 +44,7 @@ cdsdk::Settings defaults(Spec spec) {
                           : spec.display == Display::PixelRound ? cdsdk::WidgetColorway::Rose
                           : spec.analog                         ? cdsdk::WidgetColorway::Sky
                                                                 : cdsdk::WidgetColorway::Teal;
-    return cdsdk::modernSettings(
+    auto settings = cdsdk::modernSettings(
         {{{"format", CD_SETTING_CHOICE, 0, 0, spec.flip ? "12" : "24", 0, 0, {"24", "12"}},
           {"timezone", CD_SETTING_CHOICE, 0, 0, "local", 0, 0, {"local", "utc", "offset"}},
           {"utc_offset", CD_SETTING_INTEGER, 480, 0, "", -720, 840},
@@ -54,6 +54,7 @@ cdsdk::Settings defaults(Spec spec) {
                : 0},
           {"seconds_visibility", CD_SETTING_CHOICE, 0, 0, "auto", 0, 0, {"auto", "always"}},
           {"seconds_motion", CD_SETTING_CHOICE, 0, 0, "tick", 0, 0, {"tick", "smooth"}},
+          {"dot_physics", CD_SETTING_TOGGLE, isPixel(spec.display) ? 1 : 0},
           {"date", CD_SETTING_TOGGLE, isPixel(spec.display) ? 0 : 1},
           {"weekday", CD_SETTING_TOGGLE, isPixel(spec.display) ? 0 : 1},
           {"date_format", CD_SETTING_CHOICE, 0, 0, "auto", 0, 0, {"auto", "short", "long"}},
@@ -70,9 +71,11 @@ cdsdk::Settings defaults(Spec spec) {
                                           : 0xC96E37FF},
           {"content_scale", CD_SETTING_NUMBER, 0, 100, "", 70, 100},
           {"relief_strength", CD_SETTING_NUMBER, 0, 65, "", 0, 100},
-          {"font_family", CD_SETTING_FONT, 0, 0, spec.flip ? "@zqk-free" : "@siyuan-heavy"},
+          {"font_family", CD_SETTING_FONT, 0, 0, spec.flip ? "Arial" : "@siyuan-heavy"},
           {"language", CD_SETTING_CHOICE, 0, 0, "zh-CN", 0, 0, {"zh-CN", "en"}},
           {"flip_duration", CD_SETTING_NUMBER, 0, 500, "", 200, 900},
+          {"flip_style", CD_SETTING_CHOICE, 0, 0, "pair", 0, 0, {"pair", "digits"}},
+          {"flip_detail", CD_SETTING_CHOICE, 0, 0, "precise", 0, 0, {"precise", "soft"}},
           {"card_color", CD_SETTING_COLOR,
            isPixel(spec.display)          ? 0x171219FF
            : spec.display == Display::Lcd ? 0xD7DDD0FF
@@ -80,6 +83,16 @@ cdsdk::Settings defaults(Spec spec) {
           {"glow_strength", CD_SETTING_NUMBER, 0, 70, "", 0, 100},
           {"background_corner_radius", CD_SETTING_INTEGER, 5, 0, "", 0, 32}}},
         spec.id && std::string_view(spec.id).starts_with("com.cyberdesktop.clock."), colorway);
+    if (spec.id && std::string_view(spec.id).starts_with("com.cyberdesktop.clock.analog.") &&
+        ((spec.rows == 1 && (spec.columns == 2 || spec.columns == 4)) || (spec.rows == 2 && spec.columns == 2))) {
+        settings.define({{"background_corner_radius", CD_SETTING_INTEGER, 14, 0, "", 0, 32}});
+    }
+    if (spec.flip) {
+        settings.define({{"background_corner_radius", CD_SETTING_INTEGER, 9, 0, "", 0, 32},
+                         {"flip_duration", CD_SETTING_NUMBER, 0, 680, "", 200, 1000},
+                         {"font_family", CD_SETTING_FONT, 0, 0, "Bahnschrift"}});
+    }
+    return settings;
 }
 
 Options options(const cdsdk::Settings& values, CdColor themeText) {
@@ -88,6 +101,7 @@ Options options(const cdsdk::Settings& values, CdColor themeText) {
     result.timezone = values.at("timezone").text;
     result.utcOffset = int(values.at("utc_offset").integer);
     result.seconds = values.at("seconds").integer != 0;
+    result.dotPhysics = values.at("dot_physics").integer != 0;
     result.smooth = values.at("seconds_motion").text == "smooth";
     result.adaptiveSeconds = values.at("seconds_visibility").text == "auto";
 
@@ -104,6 +118,8 @@ Options options(const cdsdk::Settings& values, CdColor themeText) {
     result.language = values.at("language").text;
 
     result.flipDurationMs = values.at("flip_duration").number;
+    result.flipStyle = values.at("flip_style").text;
+    result.flipFineDetails = values.at("flip_detail").text == "precise";
     result.glowPercent = values.at("glow_strength").number;
     result.cornerRadius = values.at("background_corner_radius").integer;
 
@@ -286,6 +302,8 @@ struct Instance {
     CdHostApi host{};
     void* hostContext = nullptr;
     cdsdk::Timer token;
+    cdsdk::Timer dotToken;
+    cdsdk::Timer flipToken;
     cdsdk::Environment environment;
     uint32_t interval = 0;
     bool paused = false;
@@ -296,6 +314,10 @@ struct Instance {
     FlipTimeline flipTimeline;
     uint64_t pausedAt = 0;
     bool flipAnimating = false;
+    uint64_t flipLastPainted = 0;
+    bool flipCachesRetired = true;
+    bool dotAnimating = false;
+    bool clockAligned = false;
     cdsdk::FrameCache output;
     uint64_t contentStamp = 1;
     uint64_t revision = 1, renderedRevision = 0;
@@ -309,6 +331,8 @@ struct Instance {
     }
 
     ~Instance() {
+        flipToken.stop();
+        dotToken.stop();
         token.stop();
     }
 
@@ -318,7 +342,7 @@ struct Instance {
 
     uint32_t desiredInterval() const {
         const auto o = option();
-        return spec.flip ? 16 : spec.analog && o.seconds && o.smooth ? 33 : 1000;
+        return spec.analog && o.seconds && o.smooth ? 33 : 1000;
     }
 
     void redraw() {
@@ -333,8 +357,15 @@ void CD_CALL tick(void* pointer, uint64_t) noexcept try {
     if (self->hasTime) {
         const auto o = self->option();
         const auto time = currentTime(o, self->environment.snapshot());
+        if (self->spec.flip && !self->flipAnimating && !self->flipCachesRetired) {
+            const auto now = self->environment.snapshot().monotonic_ms;
+            if (now >= self->flipLastPainted && now - self->flipLastPainted >= 3000) {
+                self->flipRenderer->trimCaches();
+                self->flipCachesRetired = true;
+            }
+        }
         const bool smooth = self->spec.analog && o.seconds && o.smooth;
-        if ((!self->spec.flip || !self->flipAnimating) && time.year == self->lastTime.year &&
+        if (!self->dotAnimating && (!self->spec.flip || !self->flipAnimating) && time.year == self->lastTime.year &&
             time.month == self->lastTime.month && time.day == self->lastTime.day && time.hour == self->lastTime.hour &&
             time.minute == self->lastTime.minute && (!o.seconds || time.second == self->lastTime.second) &&
             (!smooth || time.millisecond / 33 == self->lastTime.millisecond / 33))
@@ -377,10 +408,17 @@ void CD_CALL pause(void* pointer, uint32_t value) noexcept {
         self.hasTime = true;
     }
     self.paused = value != 0;
+    self.renderer.resetDotMotion();
+    self.dotAnimating = false;
+    self.dotToken.stop();
+    self.flipToken.stop();
+    self.clockAligned = false;
     if (self.spec.flip) {
-        if (self.paused)
+        if (self.paused) {
             self.pausedAt = self.environment.snapshot().monotonic_ms;
-        else {
+            self.flipRenderer->trimCaches();
+            self.flipCachesRetired = true;
+        } else {
             self.flipTimeline.reset(currentTime(self.option(), self.environment.snapshot()), self.option(),
                                     self.environment.snapshot().monotonic_ms);
             self.flipAnimating = false;
@@ -413,6 +451,9 @@ CdResult CD_CALL apply(void* pointer, const CdSettingValue* values, uint32_t cou
         if (applied != CD_OK)
             return applied;
         cdsdk::normalizeModernColors(self.settings);
+        self.renderer.resetDotMotion();
+        self.dotAnimating = false;
+        self.dotToken.stop();
         const auto desired = self.desiredInterval();
         if (!self.paused && (!self.token || desired != self.interval)) {
             cdsdk::Timer token;
@@ -426,10 +467,13 @@ CdResult CD_CALL apply(void* pointer, const CdSettingValue* values, uint32_t cou
         }
         if (self.spec.flip && (self.settings.at("format").text != previous.at("format").text ||
                                self.settings.at("timezone").text != previous.at("timezone").text ||
-                               self.settings.at("utc_offset").integer != previous.at("utc_offset").integer))
+                               self.settings.at("utc_offset").integer != previous.at("utc_offset").integer)) {
             self.flipTimeline.reset(
                 self.paused ? self.lastTime : currentTime(self.option(), self.environment.snapshot()), self.option(),
                 self.paused ? self.pausedAt : self.environment.snapshot().monotonic_ms);
+            self.flipAnimating = false;
+            self.flipToken.stop();
+        }
         ++self.revision;
         self.redraw();
         return CD_OK;
@@ -472,12 +516,57 @@ CdResult CD_CALL render(void* pointer, const CdFrame* frame) noexcept {
             return CD_ERROR_ARGUMENT;
         auto& self = *static_cast<Instance*>(pointer);
         const auto o = self.option();
-        const auto now = self.paused && self.hasTime ? self.lastTime : currentTime(o, self.environment.snapshot());
-        const uint64_t flipNow = self.paused ? self.pausedAt : self.environment.snapshot().monotonic_ms;
-        const auto pose = self.spec.flip ? self.flipTimeline.sample(now, o, flipNow) : FlipPose{};
-        const bool animating = self.spec.flip && self.flipTimeline.active(flipNow, o.flipDurationMs);
+        const auto environment = self.environment.snapshot();
+        const auto now = self.paused && self.hasTime ? self.lastTime : currentTime(o, environment);
+        const uint64_t flipNow = self.paused ? self.pausedAt : environment.monotonic_ms;
+        if ((isPixel(self.spec.display) || self.spec.flip) && !self.paused &&
+            (!self.clockAligned || !self.hasTime || now.second != self.lastTime.second)) {
+            // Align to the next wall-clock second, including startup or resume
+            // between seconds. Animation completion never reschedules this clock.
+            const uint32_t delay = std::max(16u, 1000u - uint32_t(environment.unix_ms % 1000));
+            if (delay != 1000 || self.interval != 1000) {
+                cdsdk::Timer token;
+                if (subscribe(self, delay, &token) == CD_OK) {
+                    self.token = std::move(token);
+                    self.interval = delay;
+                    self.clockAligned = true;
+                }
+            } else {
+                self.clockAligned = true;
+            }
+        }
+        auto pose = self.spec.flip ? self.flipTimeline.sample(now, o, flipNow) : FlipPose{};
+        bool animating = self.spec.flip && self.flipTimeline.active(flipNow, o.flipDurationMs);
+        if (animating && !self.paused && !self.flipToken) {
+            cdsdk::Timer token;
+            if (subscribe(self, 16, &token) == CD_OK) {
+                self.flipToken = std::move(token);
+            } else {
+                // A host that cannot supply animation ticks still gets current
+                // time rather than a permanently half-open flap.
+                self.flipTimeline.reset(now, o, flipNow);
+                pose = self.flipTimeline.sample(now, o, flipNow);
+                animating = false;
+            }
+        }
+        if (!animating || self.paused) {
+            self.flipToken.stop();
+        }
+        self.dotAnimating = isPixel(self.spec.display) && o.modern &&
+                            self.renderer.animateDots(now, o, flipNow, o.dotPhysics && o.seconds && !self.paused);
+        // Animation must never reset the one-second clock: doing so postpones
+        // subsequent ticks and can skip a second after every completed effect.
+        if (self.dotAnimating && !self.dotToken) {
+            cdsdk::Timer token;
+            if (subscribe(self, 16, &token) == CD_OK) {
+                self.dotToken = std::move(token);
+            }
+        } else if (!self.dotAnimating) {
+            self.dotToken.stop();
+        }
         const int second = o.seconds ? now.second : 0,
-                  milli = self.spec.flip ? (animating ? int((flipNow % 1000000000) / 16) + 1 : 0)
+                  milli = self.dotAnimating ? int((flipNow % 1000000000) / 16) + 1
+                          : self.spec.flip  ? (animating ? int((flipNow % 1000000000) / 16) + 1 : 0)
                           : self.spec.analog && o.seconds && o.smooth ? now.millisecond / 33
                                                                       : 0;
         const auto key = std::make_tuple(now.year, now.month, now.day, now.hour, now.minute, second, milli);
@@ -490,6 +579,10 @@ CdResult CD_CALL render(void* pointer, const CdFrame* frame) noexcept {
         self.lastTime = now;
         self.hasTime = true;
         return self.output.render(*frame, self.contentStamp, [&](const CdFrame& target) {
+            if (self.spec.flip) {
+                self.flipLastPainted = flipNow;
+                self.flipCachesRetired = false;
+            }
             const bool painted = self.spec.flip ? self.flipRenderer->render(self.spec, o, now, pose, target, self.safe)
                                                 : self.renderer.render(self.spec, o, now, target, self.safe);
             return painted ? CD_OK : CD_ERROR_INTERNAL;

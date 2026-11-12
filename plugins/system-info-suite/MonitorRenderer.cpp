@@ -19,6 +19,7 @@
 #include <utility>
 
 #include "plugins/mechanical-instruments/InstrumentPlates.h"
+#include "plugins/system-info-suite/ModernMonitor.h"
 #include "plugins/system-info-suite/Monitor.h"
 #include "sdk/WindowsRendering.h"
 
@@ -48,6 +49,7 @@ struct Renderer::Impl {
     ComPtr<ID2D1SolidColorBrush>& brush = canvas.brush;
 
     std::array<cybercanvas::DashboardGauge, 4> gauges;
+    std::unique_ptr<ModernMonitor> modernMonitor;
 
     void text(const std::wstring& source, bool number, float baseline, CdColor color) {
         const auto value = cdsdk::displayText(source);
@@ -163,34 +165,10 @@ bool Renderer::render(Spec spec, const Options& options, Values values, const Cd
         }
 
         if (options.modern && !spec.mechanical) {
-            const auto& style = options.appearance;
-            cdsdk::widgetBackground(p.canvas, style, {0, 0, safe.width, safe.height});
-            const int columns = spec.rows == 1 ? 4 : 2;
-            const double cw = safe.width / columns, rh = safe.height / (4 / columns);
-            for (int metric = 0; metric < 4; ++metric) {
-                const double x = metric % columns * cw, y = metric / columns * rh;
-                const bool valid = (values.valid & bits[metric]) && std::isfinite(numbers[metric]);
-                const double value = valid ? numbers[metric] : 0;
-                const double diameter =
-                    std::floor(std::min(cw - 4, rh - 19) * frame.device_pixel_ratio) / frame.device_pixel_ratio;
-                if (diameter <= 0) {
-                    continue;
-                }
-                const auto snap = [&](double value) {
-                    return std::round(value * frame.device_pixel_ratio) / frame.device_pixel_ratio;
-                };
-                const double gx = snap(x + (cw - diameter) / 2), gy = snap(y + (rh - diameter - 18) / 2);
-                p.canvas.saved([&] {
-                    p.canvas.translate(gx, gy);
-                    p.canvas.scale(diameter / 48, diameter / 48);
-                    p.dial(metric, value, valid, options);
-                });
-                cdsdk::label(
-                    *p.fonts, names[metric], std::min(13., cw * .24),
-                    D2D1::RectF(float(x + 4), float(gy + diameter + 2), float(x + cw - 4), float(gy + diameter + 18)),
-                    style.foreground, true)
-                    .draw(p.canvas);
+            if (!p.modernMonitor) {
+                p.modernMonitor = std::make_unique<ModernMonitor>();
             }
+            p.modernMonitor->draw(p.canvas, *p.fonts, spec, options, values, safe.width, safe.height);
             drawing.finish();
             return true;
         }

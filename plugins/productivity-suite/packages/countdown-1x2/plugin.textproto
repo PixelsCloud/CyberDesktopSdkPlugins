@@ -13,7 +13,7 @@ layouts {
     is_default: true
 }
 footprint_rules { min_cells: 2 max_cells: 2 max_columns: 2 max_rows: 1 }
-description: "Countdown; independent settings and partial content updates."
+description: "日历图标与双栏倒数日，支持默认.亮、默认.暗、默认.彩；完整面板四边各留 6px。"
 icon: "assets/icons/countdown.png"
 settings_page {
     title: "倒数日设置"
@@ -205,7 +205,7 @@ settings_page {
     }
     fields {
         id: "foreground"
-        label: "天数与标题颜色"
+        label: "事件标题颜色"
         type: COLOR
         description: "仅控制此处标明的内容；不改变背景。"
         section: "外观"
@@ -213,7 +213,7 @@ settings_page {
         localized {
             key: "en"
             value {
-                label: "Day count and title color"
+                label: "Event title color"
                 description: "Applies to the named content only; background is unchanged."
                 section: "Appearance"
             }
@@ -236,6 +236,26 @@ settings_page {
         }
     }
     fields {
+        id: "accent"
+        label: "天数与日历图标颜色"
+        type: COLOR
+        description: "控制天数读数和日历图标。"
+        section: "外观"
+        color_default: 627305471
+        localized {
+            key: "en"
+            value {
+                label: "Day count and calendar icon color"
+                description: "Day readout and calendar icon."
+                section: "Appearance"
+            }
+        }
+        localized {
+            key: "zh-TW"
+            value { label: "天數與日曆圖示顏色" description: "控制天數讀數和日曆圖示。" section: "外觀" }
+        }
+    }
+    fields {
         id: "background_corner_radius"
         label: "背景圆角"
         type: INTEGER
@@ -243,7 +263,7 @@ settings_page {
         section: "外观"
         maximum: 32.0
         step: 1.0
-        integer_default: 12
+        integer_default: 14
         localized {
             key: "en"
             value {

@@ -22,18 +22,17 @@ constexpr double kContentInset = 3;
 
 class Live2DPlugin {
 public:
-    cdsdk::Settings settings{
-        {"model", CD_SETTING_CHOICE, 0, 0, "mao", 0, 0, {"mao", "haru", "hiyori", "wanko", "whale-girl"}},
-        {"directory", CD_SETTING_TEXT, 0, 0, {}, 0, 4096},
-        {"motion", CD_SETTING_TEXT, 0, 0, "auto", 0, 256},
-        {"expression", CD_SETTING_TEXT, 0, 0, {}, 0, 256},
-        {"fps", CD_SETTING_CHOICE, 0, 0, "30", 0, 0, {"30", "60"}},
-        {"scale", CD_SETTING_NUMBER, 0, 1, {}, .1, 4},
-        {"x", CD_SETTING_NUMBER, 0, 0, {}, -2, 2},
-        {"y", CD_SETTING_NUMBER, 0, 0, {}, -2, 2},
-        {"paused", CD_SETTING_TOGGLE, 0},
-        {"physics", CD_SETTING_TOGGLE, 1},
-        {"follow", CD_SETTING_TOGGLE, 1}};
+    cdsdk::Settings settings{{"model", CD_SETTING_CHOICE, 0, 0, "mao", 0, 0, {"mao", "haru", "hiyori", "wanko"}},
+                             {"directory", CD_SETTING_TEXT, 0, 0, {}, 0, 4096},
+                             {"motion", CD_SETTING_TEXT, 0, 0, "auto", 0, 256},
+                             {"expression", CD_SETTING_TEXT, 0, 0, {}, 0, 256},
+                             {"fps", CD_SETTING_CHOICE, 0, 0, "30", 0, 0, {"30", "60"}},
+                             {"scale", CD_SETTING_NUMBER, 0, 1, {}, .1, 4},
+                             {"x", CD_SETTING_NUMBER, 0, 0, {}, -2, 2},
+                             {"y", CD_SETTING_NUMBER, 0, 0, {}, -2, 2},
+                             {"paused", CD_SETTING_TOGGLE, 0},
+                             {"physics", CD_SETTING_TOGGLE, 1},
+                             {"follow", CD_SETTING_TOGGLE, 1}};
 
     explicit Live2DPlugin(const CdCreateContext& context)
         : context_(context.host_context), pluginDirectory_(std::filesystem::u8path(context.plugin_directory)) {

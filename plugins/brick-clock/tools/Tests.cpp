@@ -94,7 +94,58 @@ struct Host {
     }
 };
 
+size_t playbackTimerCount(const Host& host) {
+    return std::count_if(host.timers.cbegin(), host.timers.cend(), [](const auto& entry) {
+        // Canvas retires its idle cache after 3 seconds; this is not clock animation.
+        return entry.second.interval != 3000;
+    });
+}
+
+uint32_t playbackInterval(const Host& host) {
+    const auto timer = std::find_if(host.timers.cbegin(), host.timers.cend(), [](const auto& entry) {
+        return entry.second.interval != 3000;
+    });
+    return timer == host.timers.cend() ? 0 : timer->second.interval;
+}
+
 void modelTests() {
+    Model wide(wideDigitEnclosure());
+    const auto& layout = wide.digitLayout();
+    const auto left = digitOrigin(0, layout).x;
+    const auto right = digitOrigin(5, layout).x + 60 * layout.scale;
+    check(left > 48 && kWidth - right > 48 && right - left > kWidth * .88 && std::abs(left - (kWidth - right)) < .01,
+          "default clock fills nearly ninety percent of its width with balanced outer space");
+    check(digitOrigin(5, layout).y + 100 * layout.scale < kFloor - 20,
+          "larger digits retain a separate debris landing area");
+    wide.setTime(10, 28, 45);
+    wide.setTime(10, 28, 46);
+    step(wide, 21);
+    bool aligned = !wide.chips().empty();
+    for (const auto& chip : wide.chips()) {
+        const auto origin = digitOrigin(chip.digit, layout);
+        aligned &= inGlyph(wide.digits()[chip.digit],
+                           {(chip.source.x - origin.x) / layout.scale, (chip.source.y - origin.y) / layout.scale},
+                           layout.face);
+    }
+    check(aligned, "wide digits and physical fragment emitters share exactly the same geometry");
+    check(Model{}.digitLayout().scale == kGlyphScale && digitOrigin(0).x == 154,
+          "illustrated theme models keep their original layout by default");
+    for (int digit = 0; digit < 10; ++digit) {
+        unsigned area = 0;
+        bool bounded = true;
+        for (const auto& contour : glyph(digit, DigitFace::Flat)) {
+            bounded &= contour.size() >= 3;
+            for (const auto point : contour) {
+                bounded &= point.x >= -.01 && point.x <= 60.01 && point.y >= -.01 && point.y <= 100.01;
+            }
+        }
+        for (int y = 0; y < 100; ++y) {
+            for (int x = 0; x < 60; ++x) {
+                area += inGlyph(digit, {x + .5, y + .5}, DigitFace::Flat);
+            }
+        }
+        check(bounded && area > 600 && area < 5000, "flat font outlines fit the unchanged digit and emitter bounds");
+    }
     for (int digit = 0; digit < 10; ++digit) {
         unsigned area = 0;
         for (int y = 0; y < 100; ++y) {
@@ -231,7 +282,7 @@ void lifecycleTests() {
         check(bytes[3] == 0 && bytes[(height - 1) * stride + 3] == 0,
               "drawing respects transparent safe-content margins");
         host.advance(1000);
-        check(host.timers.size() == 1 && host.timers.begin()->second.interval == 33,
+        check(playbackTimerCount(host) == 1 && playbackInterval(host) == 33,
               "a changed second switches the same subscription to animation cadence");
         for (int i = 0; i < 12; ++i) {
             host.advance(33);
@@ -239,20 +290,20 @@ void lifecycleTests() {
         }
         check(bytes != initial, "host updates reveal carved digits and physical fragments");
         host.advance(86400000);
-        check(host.timers.begin()->second.interval > 33,
+        check(playbackInterval(host) > 33,
               "a full-day time jump clears stale motion even when the clock digits repeat");
         instance.setPaused(true);
-        check(host.timers.empty(), "hidden plugin cancels its timer");
+        check(playbackTimerCount(host) == 0, "hidden plugin cancels its animation timer");
         const auto beforeHidden = host.redraws;
         host.advance(3600000);
         check(host.redraws == beforeHidden, "hidden elapsed time generates no redraw work");
         instance.setPaused(false);
-        check(host.timers.size() == 1 && host.timers.begin()->second.interval > 33,
+        check(playbackTimerCount(host) == 1 && playbackInterval(host) > 33,
               "resume synchronizes current wall time without a physics catch-up burst");
         CdSettingValue reduced{sizeof(CdSettingValue), CD_SETTING_TOGGLE, "reduced_motion", 1};
         check(instance.applySettings(&reduced, 1) == CD_OK, "reduced-motion setting is accepted");
         host.advance(1000);
-        check(host.timers.begin()->second.interval > 33, "reduced motion continues time updates without animation");
+        check(playbackInterval(host) > 33, "reduced motion continues time updates without animation");
         instance.render(frame);
         const auto beforeColor = bytes;
         CdSettingValue color{sizeof(CdSettingValue), CD_SETTING_COLOR, "background", 0x204060FF};

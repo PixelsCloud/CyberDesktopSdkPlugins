@@ -285,10 +285,20 @@ int main() {
               "UTC preference overrides the simulated local offset");
         api.set_paused(api.instance, 1);
         host.environment.unix_ms += 60000;
-        check(host.timers.empty() && api.render(api.instance, &first) == CD_OK && a == b,
+        // The SDK's one-shot idle cache retirement may remain; the clock tick
+        // subscription must stop while the last visible frame stays unchanged.
+        check(std::none_of(host.timers.begin(), host.timers.end(),
+                           [](const auto& timer) {
+                               return timer.second.interval == 1000;
+                           }) &&
+                  api.render(api.instance, &first) == CD_OK && a == b,
               "hidden clock preserves its last time");
         api.set_paused(api.instance, 0);
-        check(host.timers.size() == 1 && api.render(api.instance, &first) == CD_OK && a != b,
+        check(std::count_if(host.timers.begin(), host.timers.end(),
+                            [](const auto& timer) {
+                                return timer.second.interval == 1000;
+                            }) == 1 &&
+                  api.render(api.instance, &first) == CD_OK && a != b,
               "resumed clock follows current environment time");
         api.destroy(api.instance);
         check(host.timers.empty(), "owned clock timer is released before instance destruction returns");

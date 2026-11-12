@@ -75,34 +75,22 @@ void modernSymmetry(Renderer& renderer, const std::filesystem::path& out) {
                             const bool footer = captions || seconds && columns == 2;
                             const double bottom = footer ? std::clamp(height * .18, 12., 22.) : 0;
                             const Rect box{6, 6, width - 12., height - 12. - bottom - (footer ? 6 : 0)};
-                            const int glyphColumns = seconds && columns == 4 ? 25 : 17;
-                            const auto grid = arrangePixelGrid(glyphColumns, box, scale);
-                            check(grid.glyphRow == grid.rows - grid.glyphRow - 7,
-                                  "same number of inactive rows above and below digits");
-                            check(grid.glyphColumn == grid.columns - grid.glyphColumn - glyphColumns,
-                                  "same number of inactive columns left and right of digits");
-                            const double top = grid.glyphRow * grid.pitchY;
-                            const double bottomGap = box.height - ((grid.glyphRow + 6) * grid.pitchY + grid.side);
-                            const double left = grid.glyphColumn * grid.pitchX;
-                            const double rightGap =
-                                box.width - ((grid.glyphColumn + glyphColumns - 1) * grid.pitchX + grid.side);
-                            check(std::abs(top - bottomGap) < .0001 && std::abs(left - rightGap) < .0001,
-                                  "glyph and full dot envelope share a center");
                             for (const double dpi : {1., 1.25, 1.5, 2.}) {
                                 auto pixels = draw(renderer, spec, appearance, time, width, height, dpi);
                                 const int w = int(width * dpi), h = int(height * dpi);
-                                for (const bool active : {false, true}) {
+                                {
                                     int x0 = w, y0 = h, x1 = -1, y1 = -1;
-                                    const auto color =
-                                        active ? appearance.appearance.foreground : appearance.appearance.track;
+                                    const auto background = appearance.appearance.surface;
                                     for (int y = int(std::ceil(box.y * dpi)); y < int((box.y + box.height) * dpi);
                                          ++y) {
                                         for (int x = int(std::ceil(box.x * dpi)); x < int((box.x + box.width) * dpi);
                                              ++x) {
                                             const auto* pixel = &pixels[(size_t(y) * w + x) * 4];
-                                            if (std::abs(int(pixel[0]) - int(color >> 24)) < 4 &&
-                                                std::abs(int(pixel[1]) - int((color >> 16) & 255)) < 4 &&
-                                                std::abs(int(pixel[2]) - int((color >> 8) & 255)) < 4) {
+                                            const int contrast =
+                                                std::max({std::abs(int(pixel[0]) - int(background >> 24)),
+                                                          std::abs(int(pixel[1]) - int((background >> 16) & 255)),
+                                                          std::abs(int(pixel[2]) - int((background >> 8) & 255))});
+                                            if (pixel[3] > 250 && contrast > 3) {
                                                 x0 = std::min(x0, x);
                                                 x1 = std::max(x1, x);
                                                 y0 = std::min(y0, y);
@@ -110,10 +98,10 @@ void modernSymmetry(Renderer& renderer, const std::filesystem::path& out) {
                                             }
                                         }
                                     }
-                                    check(x1 >= x0 && y1 >= y0, "visible active and inactive pixel envelopes");
+                                    check(x1 >= x0 && y1 >= y0, "visible combined time and seconds dot envelope");
                                     check(std::abs((x0 + x1 + 1) - (box.x * 2 + box.width) * dpi) <= 2.01 &&
                                               std::abs((y0 + y1 + 1) - (box.y * 2 + box.height) * dpi) <= 2.01,
-                                          "rasterized digits and grid centered to a physical pixel");
+                                          "complete dot composition centered to a physical pixel");
                                 }
                                 ++states;
                                 if (unit == 88 && columns == 2 && scale == 100 && !seconds && !captions && dpi == 2) {

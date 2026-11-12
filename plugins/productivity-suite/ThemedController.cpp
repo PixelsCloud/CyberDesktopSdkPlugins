@@ -64,6 +64,11 @@ struct Instance {
           settings(defaults(s.kind, s.mechanical, defaultAppearance(s))),
           renderer(std::move(view)),
           services(creation.host, creation.host_context) {
+        const std::string_view id = s.id ? s.id : "";
+        if (!s.mechanical && (id == "com.cyberdesktop.timer.2x2" || id == "com.cyberdesktop.countdown.1x2" ||
+                              id == "com.cyberdesktop.countdown.1x4")) {
+            settings.define({{"background_corner_radius", CD_SETTING_INTEGER, 14, 0, "", 0, 32}});
+        }
         if (defaultFont) {
             const CdSettingValue font{sizeof(CdSettingValue), CD_SETTING_FONT, "font_family", 0, 0, defaultFont};
             settings.apply(&font, 1);
@@ -151,7 +156,8 @@ void CD_CALL system(void* pointer, const CdSystemInfo* info) noexcept {
         if (self.data.history.size() > 60) {
             self.data.history.pop_front();
         }
-        history = self.settings.at("history").integer && self.spec.columns >= 4;
+        history = self.settings.at("history").integer &&
+                  (self.spec.columns >= 4 || (!self.spec.mechanical && cdsdk::modernAppearance(self.settings)));
     }
     if (changed || history) {
         self.redraw();

@@ -1,8 +1,15 @@
-像素时钟 1x2 / CyberDesktop C ABI 1, Windows x64 /MT
+像素时钟 2×1 / CyberDesktop C ABI 1, Windows x64 /MT
 
-Static seven-segment LCD or square LED matrix digits, adjustable glow strength,
-background and colors. Date/weekday use shared selectable external fonts.
-Chinese / English, 12/24-hour format, local / UTC / fixed offset time zones.
-Only changed content updates the tile; no continuous glow animation or desktop redraw.
+Light, dark and colorful themes share crisp, proportional dot geometry.
+2×1 uses compact 3×7 hour/minute digits, with optional seconds in its footer.
+Only the digit slots carry faint inactive dots; no extended empty matrix.
 
-Install the self-contained .cdpkg through plugin settings.
+Second digits use anchored Box2D compound bodies and settle within 180 ms.
+Compact footer seconds bounce briefly without particle rain.
+Disable Seconds physics in settings for a fully still display.
+Hidden clocks stop animation; resuming does not replay missed ticks.
+
+Local / UTC / fixed offset time zones, 12/24-hour format, date and weekday.
+Includes CyberDesktop SDK and Box2D MIT license notices.
+
+The one-second clock timer stays independent of the temporary animation timer.

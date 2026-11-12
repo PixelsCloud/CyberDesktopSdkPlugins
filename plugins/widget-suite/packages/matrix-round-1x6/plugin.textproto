@@ -77,6 +77,30 @@ settings_page {
         }
     }
     fields {
+        id: "show_inactive_dots"
+        label: "显示未点亮圆点"
+        type: TOGGLE
+        description: "关闭后仅显示频谱和峰值圆点，隐藏底层圆点阵。"
+        section: "点阵"
+        bool_default: true
+        localized {
+            key: "en"
+            value {
+                label: "Show inactive dots"
+                description: "Hide unlit dots while keeping spectrum and peak dots visible."
+                section: "Matrix"
+            }
+        }
+        localized {
+            key: "zh-TW"
+            value {
+                label: "顯示未點亮圓點"
+                description: "關閉後僅顯示頻譜與峰值圓點，隱藏底層圓點陣。"
+                section: "點陣"
+            }
+        }
+    }
+    fields {
         id: "matrix_rows"
         label: "点阵行数"
         type: INTEGER

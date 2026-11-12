@@ -25,15 +25,19 @@ bool View::poll() {
 
 namespace {
 cdsdk::Settings defaults(bool mechanical = false) {
-    return cdsdk::modernSettings(
-        {{{"interval", CD_SETTING_INTEGER, 1000, 0, "", 500, 5000},
-          {"palette", CD_SETTING_CHOICE, 0, 0, "theme", 0, 0, {"theme", "dark", "light"}},
-          {"animate", CD_SETTING_TOGGLE, 1},
-          {"reduced_motion", CD_SETTING_TOGGLE, 0},
-          {"primary", CD_SETTING_CHOICE, 0, 0, "cpu", 0, 0, {"cpu", "ram", "gpu", "temperature"}},
-          {"font_family", CD_SETTING_FONT, 0, 0, mechanical ? "Microsoft YaHei UI" : "@siyuan-heavy"},
-          {"language", CD_SETTING_CHOICE, 0, 0, "zh-CN", 0, 0, {"zh-CN", "en"}}}},
-        !mechanical, cdsdk::WidgetColorway::Sky);
+    auto settings =
+        cdsdk::modernSettings({{{"interval", CD_SETTING_INTEGER, 1000, 0, "", 500, 5000},
+                                {"palette", CD_SETTING_CHOICE, 0, 0, "theme", 0, 0, {"theme", "dark", "light"}},
+                                {"animate", CD_SETTING_TOGGLE, 1},
+                                {"reduced_motion", CD_SETTING_TOGGLE, 0},
+                                {"primary", CD_SETTING_CHOICE, 0, 0, "cpu", 0, 0, {"cpu", "ram", "gpu", "temperature"}},
+                                {"font_family", CD_SETTING_FONT, 0, 0, mechanical ? "Microsoft YaHei UI" : "Segoe UI"},
+                                {"language", CD_SETTING_CHOICE, 0, 0, "zh-CN", 0, 0, {"zh-CN", "en"}}}},
+                              !mechanical, cdsdk::WidgetColorway::Sky);
+    if (!mechanical) {
+        settings.define({{"background_corner_radius", CD_SETTING_INTEGER, 14, 0, "", 0, 32}});
+    }
+    return settings;
 }
 
 struct Instance;

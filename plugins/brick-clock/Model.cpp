@@ -1,5 +1,7 @@
 #include <algorithm>
 #include <cmath>
+#include <memory>
+#include <random>
 
 #include "plugins/brick-clock/Background.h"
 #include "plugins/brick-clock/Clock.h"
@@ -7,79 +9,27 @@
 
 namespace brickclock {
 
-const Contours& glyph(int digit) {
-    static const std::array<Contours, 10> shapes{{
-        {{{0, 0}, {60, 0}, {60, 100}, {0, 100}}, {{20, 20}, {20, 80}, {40, 80}, {40, 20}}},
-        {{{8, 18}, {30, 0}, {46, 0}, {46, 82}, {60, 82}, {60, 100}, {8, 100}, {8, 82}, {26, 82}, {26, 26}, {8, 38}}},
-        {{{0, 0},
-          {60, 0},
-          {60, 60},
-          {20, 60},
-          {20, 80},
-          {60, 80},
-          {60, 100},
-          {0, 100},
-          {0, 40},
-          {40, 40},
-          {40, 20},
-          {0, 20}}},
-        {{{0, 0},
-          {60, 0},
-          {60, 100},
-          {0, 100},
-          {0, 80},
-          {40, 80},
-          {40, 60},
-          {10, 60},
-          {10, 40},
-          {40, 40},
-          {40, 20},
-          {0, 20}}},
-        {{{0, 0}, {20, 0}, {20, 40}, {40, 40}, {40, 0}, {60, 0}, {60, 100}, {40, 100}, {40, 60}, {0, 60}}},
-        {{{0, 0},
-          {60, 0},
-          {60, 20},
-          {20, 20},
-          {20, 40},
-          {60, 40},
-          {60, 100},
-          {0, 100},
-          {0, 80},
-          {40, 80},
-          {40, 60},
-          {0, 60}}},
-        {{{0, 0}, {60, 0}, {60, 20}, {20, 20}, {20, 40}, {60, 40}, {60, 100}, {0, 100}},
-         {{20, 60}, {20, 80}, {40, 80}, {40, 60}}},
-        {{{0, 0}, {60, 0}, {60, 24}, {30, 100}, {8, 100}, {38, 20}, {0, 20}}},
-        {{{0, 0}, {60, 0}, {60, 100}, {0, 100}},
-         {{20, 20}, {20, 40}, {40, 40}, {40, 20}},
-         {{20, 60}, {20, 80}, {40, 80}, {40, 60}}},
-        {{{0, 0}, {60, 0}, {60, 100}, {0, 100}, {0, 80}, {40, 80}, {40, 60}, {0, 60}},
-         {{20, 20}, {20, 40}, {40, 40}, {40, 20}}},
-    }};
-    return shapes.at(size_t(std::clamp(digit, 0, 9)));
+Point digitOrigin(size_t index, const DigitLayout& layout) {
+    return {layout.origin.x + (double(index) * 74 + double(index / 2) * 32) * layout.scale, layout.origin.y};
 }
 
-bool inGlyph(int digit, Point p) {
-    bool inside = false;
-    for (const auto& contour : glyph(digit)) {
-        for (size_t i = 0, j = contour.size() - 1; i < contour.size(); j = i++) {
-            const Point a = contour[i], b = contour[j];
-            if ((a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) {
-                inside = !inside;
-            }
-        }
-    }
-    return inside;
+EnclosureGeometry wideDigitEnclosure() {
+    EnclosureGeometry geometry;
+    geometry.digits.scale = 1.8;
+    geometry.digits.face = DigitFace::Flat;
+    const double width = (5 * 74 + 2 * 32 + 60) * geometry.digits.scale;
+    geometry.digits.origin = {(kWidth - width) / 2, 26};
+    return geometry;
 }
 
-Point digitOrigin(size_t index) {
-    return {154 + (double(index) * 74 + double(index / 2) * 32) * kGlyphScale, 46};
+const DigitLayout& Model::digitLayout() const {
+    return digitLayout_;
 }
 
 Model::Model(uint32_t seed) : Model(EnclosureGeometry{}, seed) {}
 
-Model::Model(EnclosureGeometry enclosure, uint32_t seed) : world_(std::make_unique<physics::World>()), random_(seed) {
+Model::Model(EnclosureGeometry enclosure, uint32_t seed)
+    : world_(std::make_unique<physics::World>()), digitLayout_(enclosure.digits), random_(seed) {
     initialize(enclosure);
 }
 
@@ -93,7 +43,8 @@ void Model::initialize(EnclosureGeometry enclosure) {
     chips_.reserve(kMaximumChips);
 }
 
-Model::Model(const CdCreateContext& context, EnclosureGeometry enclosure, uint32_t seed) : random_(seed) {
+Model::Model(const CdCreateContext& context, EnclosureGeometry enclosure, uint32_t seed)
+    : digitLayout_(enclosure.digits), random_(seed) {
     if (cdsdk::ownerThreadPhysicsReference()) {
         world_ = std::make_unique<physics::World>();
         initialize(enclosure);
@@ -163,7 +114,7 @@ void Model::beginCarving(size_t index, int previous) {
     // Bounded rejection sampling, using the exact contours also used to draw the cut.
     for (unsigned attempt = 0; attempt < chipCount_ * 200 && carving.samples.size() < chipCount_; ++attempt) {
         Point point{random(2, 58), random(2, 98)};
-        if (inGlyph(digits_[index], point)) {
+        if (inGlyph(digits_[index], point, digitLayout_.face)) {
             carving.samples.push_back(point);
         }
     }
@@ -176,8 +127,8 @@ void Model::emitChip(size_t index, Point sample) {
     if (chips_.size() == kMaximumChips) {
         removeChip(0);
     }
-    const auto origin = digitOrigin(index);
-    const Point source{origin.x + sample.x * kGlyphScale, origin.y + sample.y * kGlyphScale};
+    const auto origin = digitOrigin(index, digitLayout_);
+    const Point source{origin.x + sample.x * digitLayout_.scale, origin.y + sample.y * digitLayout_.scale};
     // At the default 4-column size these become 4-8 pixel chips, rather than subpixel dust.
     const double radius = random(6, 10.5);
     std::vector<Point> vertices{{-radius, 0},

@@ -1,0 +1,19 @@
+Live2D component preview artwork
+
+The preview.png, preview-light.png, preview-dark.png and preview-color.png
+images are transparent, half-body camera renders of the bundled Hiyori model.
+Preview export: native Cubism rendering at 600 x 600 pixels, uniform camera
+zoom and translation. Character design, model, textures, motions and
+expressions are unchanged.
+
+Hiyori Momose / 桃瀬ひより
+Copyright (c) Live2D Inc. All rights reserved.
+Source: official Cubism SDK for Native 5-r.5, Samples/Resources/Hiyori.
+https://www.live2d.com/learn/sample/
+
+Live2D Free Material License Agreement and sample model terms apply.
+https://www.live2d.com/eula/live2d-free-material-license-agreement_en.html
+https://www.live2d.com/eula/live2d-sample-model-terms_en.html
+See Live2D-Free-Material-License.html and Live2D-Sample-Model-Terms.html.
+Hiyori's character design must not be modified. These preview images do not
+remove the material, character or SDK publication licensing conditions.

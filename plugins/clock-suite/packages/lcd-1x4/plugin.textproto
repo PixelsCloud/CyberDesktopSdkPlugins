@@ -15,7 +15,7 @@ layouts {
     is_default: true
 }
 footprint_rules { min_cells: 4 max_cells: 4 max_columns: 4 max_rows: 1 }
-description: "液晶七段显示，柔和电子背光；4×1 格（宽×高），支持正方及竖向长方形格子。"
+description: "七段时分居中，左侧独立日期与星期，右侧独立秒数；4×1 格（宽×高），减少两端空白。"
 settings_page {
     title: "时钟设置"
     description: "只调整当前时钟实例。尺寸由桌面网格决定，内容自动适配实际宽高。"

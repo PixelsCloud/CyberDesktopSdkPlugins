@@ -36,10 +36,13 @@ struct Time {
 struct Options {
     cdsdk::WidgetAppearance appearance{};
     bool modern = false;
+    bool dotPhysics = true;
     bool twelveHour = false, seconds = false, date = true, weekday = true, smooth = false, themeColors = true,
          adaptiveSeconds = true;
     std::string layout = "auto", dateFormat = "auto", timezone = "local";
     std::string fontFamily = "@siyuan-heavy", language = "zh-CN";
+    std::string flipStyle = "pair";
+    bool flipFineDetails = true;
     int utcOffset = 480;
     double sizePercent = 100;
     double reliefPercent = 65;
@@ -77,6 +80,8 @@ public:
     Renderer();
     ~Renderer();
     void bindOutput(const CdCreateContext& context);
+    bool animateDots(Time time, const Options& options, uint64_t now, bool enabled);
+    void resetDotMotion();
     void drawElectronic(cybercanvas::Canvas& canvas, Spec spec, const Options& options, Time time,
                         cybercanvas::Rect area);
     Renderer(const Renderer&) = delete;

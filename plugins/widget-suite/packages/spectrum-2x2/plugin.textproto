@@ -1,6 +1,6 @@
 id: "com.cyberdesktop.music.radial.2x2"
 name: "环形频谱 2×2"
-version: "1.0.0"
+version: "1.1.0"
 author: "CyberDesktop"
 abi_version: 1
 entry: "plugin.dll"
@@ -16,6 +16,7 @@ layouts {
 }
 footprint_rules { min_cells: 4 max_cells: 4 max_columns: 2 max_rows: 2 }
 capabilities: AUDIO_FFT
+capabilities: MEDIA_CONTROL
 description: "固定 2×2 格（宽×高），适配长方形和正方形格子；独立设置，局部刷新。"
 settings_page {
     title: "环形频谱 2×2设置"
@@ -216,32 +217,28 @@ settings_page {
     }
     fields {
         id: "foreground"
-        label: "频谱线条颜色"
+        label: "歌曲名称颜色"
         type: COLOR
-        description: "控制音频频谱图形，不是文字颜色。"
+        description: "歌曲名称的文字颜色。"
         section: "外观"
         color_default: 539109119
         localized {
             key: "en"
-            value {
-                label: "Spectrum line color"
-                description: "Color of the audio spectrum geometry, not text."
-                section: "Appearance"
-            }
+            value { label: "Track title color" description: "Text color of the track title." section: "Appearance" }
         }
     }
     fields {
         id: "secondary"
-        label: "中心图标颜色"
+        label: "辅助信息颜色"
         type: COLOR
-        description: "圆形频谱中央的音乐图标。"
+        description: "播放状态、时间、峰值与缺少封面时的音乐图标。"
         section: "外观"
         color_default: 1651144447
         localized {
             key: "en"
             value {
-                label: "Center icon color"
-                description: "Music icon in the center of the circular spectrum."
+                label: "Secondary information color"
+                description: "Playback state, time, peak caps and the missing-cover music icon."
                 section: "Appearance"
             }
         }
@@ -254,13 +251,58 @@ settings_page {
         section: "外观"
         maximum: 32.0
         step: 1.0
-        integer_default: 12
+        integer_default: 14
         localized {
             key: "en"
             value {
                 label: "Background corner radius"
                 description: "Corner radius of the plugin background, not its content or desktop tile."
                 section: "Appearance"
+            }
+        }
+    }
+    fields {
+        id: "accent"
+        label: "频谱与进度颜色"
+        type: COLOR
+        section: "外观"
+        description: "圆角频谱条及封面外围的播放进度环。"
+        color_default: 627305471
+        localized {
+            key: "en"
+            value { label: "Spectrum and progress color" section: "Appearance" }
+        }
+    }
+    fields {
+        id: "player"
+        label: "播放器"
+        type: CHOICE
+        section: "设置"
+        text_default: "auto"
+        choices { value: "auto" label: "自动" }
+        choices { value: "cyber_player" label: "Cyber Player" }
+        choices { value: "qqmusic" label: "QQ 音乐" }
+        choices { value: "cloudmusic" label: "网易云音乐" }
+        choices { value: "kugou" label: "酷狗音乐" }
+        choices { value: "spotify" label: "Spotify" }
+        localized {
+            key: "en"
+            value { label: "Player" section: "Settings" }
+        }
+    }
+    fields {
+        id: "reduced_motion"
+        label: "减少动态效果"
+        type: TOGGLE
+        section: "设置"
+        description: "停止封面旋转，保留播放进度和音频频谱。"
+        bool_default: false
+        localized {
+            key: "en"
+            value {
+                label: "Reduce motion"
+                description: "Stop cover rotation while retaining progress and audio spectrum."
+                section: "Settings"
             }
         }
     }
