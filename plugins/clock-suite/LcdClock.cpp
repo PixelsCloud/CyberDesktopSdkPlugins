@@ -218,11 +218,17 @@ double LcdClock::text(cdsdk::Canvas& canvas, std::wstring_view value, Rect box, 
 
 void LcdClock::paint(cdsdk::Canvas& canvas, const cdsdk::WindowsFonts& fonts, Spec spec, const Options& options,
                      Time time, LcdClockText text, double width, double height) {
-    const auto layout = arrangeLcdClock(spec, options, width, height);
+    auto layout = arrangeLcdClock(spec, options, width, height);
     const auto& style = options.appearance;
     const double u = layout.unit;
     cdsdk::widgetBackground(canvas, style, {0, 0, width, height});
-    impl_->lcdText(canvas, text.time, clockRect(layout.time), options);
+    const double timeLeft = impl_->lcdText(canvas, text.time, clockRect(layout.time), options);
+    if (!layout.wide) {
+        const double inset = std::max(0., timeLeft - layout.time.x);
+        layout.calendarIcon.x += inset;
+        layout.caption.x += inset;
+        layout.caption.width = std::max(0., layout.caption.width - inset);
+    }
     const uint32_t line = cdsdk::mixColor(style.surface, style.foreground, .10);
     const uint32_t soft = cdsdk::mixColor(style.surface, style.accent, .09);
     if (layout.wide) {

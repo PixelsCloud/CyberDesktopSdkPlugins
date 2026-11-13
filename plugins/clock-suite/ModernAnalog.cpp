@@ -46,8 +46,11 @@ std::wstring date(Time time, const Options& options, bool compact) {
 }
 
 void label(cdsdk::Canvas& canvas, const cdsdk::WindowsFonts& fonts, const std::wstring& value, double size,
-           CanvasRect bounds, uint32_t color, bool centered = true) {
+           CanvasRect bounds, uint32_t color, bool centered = true, bool emphasized = false) {
     auto style = cdsdk::textStyle(fonts, size, centered);
+    if (emphasized) {
+        style.weight = cybercanvas::FontWeight::Medium;
+    }
     cybercanvas::Label item{bounds, cdsdk::displayText(value), style, color};
     item.fit = true;
     item.minimumSize = std::min(8., size);
@@ -151,7 +154,7 @@ struct ModernAnalog::Impl {
         if (minutes) {
             minutes->finish();
         }
-        const double font = (compactDial ? 7.2 : 9) * s;
+        const double font = (compactDial ? 8 : 9) * s;
         for (size_t index = 0; index < labels.size(); ++index) {
             const auto p = point(dial, index * std::numbers::pi / 2, r - 11 * s);
             labels[index] = {p.x - 9 * s, p.y - font, 18 * s, 2 * font};
@@ -172,8 +175,12 @@ void ModernAnalog::paint(cdsdk::Canvas& canvas, const cdsdk::WindowsFonts& fonts
     const auto base = cdsdk::mixColor(appearance.surface, appearance.gradientEnd, appearance.gradient ? .5 : 0);
     const bool dark = (.2126 * (base >> 24) + .7152 * ((base >> 16) & 255) + .0722 * ((base >> 8) & 255)) < 140;
     const auto edge = cdsdk::mixColor(base, appearance.foreground, dark ? .16 : .12);
-    const auto face = cdsdk::mixColor(base, dark ? appearance.foreground : appearance.accent, dark ? .045 : .035);
-    const auto tick = cdsdk::mixColor(face, appearance.secondary, .72);
+    const double faceMix = tall ? (dark ? .045 : .035) : (dark ? .075 : .06);
+    const auto face = cdsdk::mixColor(base, dark ? appearance.foreground : appearance.accent, faceMix);
+    const auto dialEdge = tall ? edge : cdsdk::mixColor(base, appearance.foreground, dark ? .34 : .28);
+    const auto tick =
+        tall ? cdsdk::mixColor(face, appearance.secondary, .72) : cdsdk::mixColor(face, appearance.foreground, .68);
+    const auto numerals = tall ? appearance.secondary : cdsdk::mixColor(face, appearance.foreground, .84);
     const auto tint = cdsdk::mixColor(base, appearance.accent, dark ? .22 : .12);
     cdsdk::widgetBackground(canvas, appearance, {0, 0, width, height});
     if (appearance.background) {
@@ -182,15 +189,15 @@ void ModernAnalog::paint(cdsdk::Canvas& canvas, const cdsdk::WindowsFonts& fonts
     const auto& d = g.dial;
     const double r = d.width / 2;
     canvas.oval(d.x + r, d.y + r, r, r, face);
-    canvas.oval(d.x + r, d.y + r, r, r, edge, .65 * s);
+    canvas.oval(d.x + r, d.y + r, r, r, dialEdge, (tall ? .65 : .9) * s);
     impl_->prepare(canvas, d, !tall);
-    canvas.stroke(*impl_->hours, tick, {.width = .9 * s, .cap = cybercanvas::LineCap::Round});
+    canvas.stroke(*impl_->hours, tick, {.width = (tall ? .9 : 1.15) * s, .cap = cybercanvas::LineCap::Round});
     if (impl_->minutes) {
         canvas.stroke(*impl_->minutes, cdsdk::mixColor(face, tick, .55), {.width = .4 * s});
     }
     constexpr const wchar_t* digits[]{L"12", L"3", L"6", L"9"};
     for (size_t index = 0; index < impl_->labels.size(); ++index) {
-        label(canvas, fonts, digits[index], (tall ? 9 : 7.2) * s, impl_->labels[index], appearance.secondary);
+        label(canvas, fonts, digits[index], (tall ? 9 : 8) * s, impl_->labels[index], numerals, true, !tall);
     }
     const double seconds = time.second + (options.seconds && options.smooth ? time.millisecond / 1000. : 0);
     const double minute = time.minute + seconds / 60., hour = time.hour % 12 + minute / 60.;
