@@ -21,6 +21,7 @@ set(CD_PUBLIC_PLUGIN_FAMILIES
     mechanical-instruments
     mechanical-pixels
     mechanical-sign
+    music-particles
     news-suite
     physics-toys
     pixel-desk
@@ -37,6 +38,7 @@ set(CD_PUBLIC_PLUGIN_FAMILIES
 
 set(CD_PLUGIN_DEPENDENCIES_character-chat
     live2d-suite)
+set(CD_PLUGIN_DEPENDENCIES_music-particles beat-machine widget-suite)
 set(CD_PLUGIN_DEPENDENCIES_deep-whale
     air-quality-suite
     ambience-suite

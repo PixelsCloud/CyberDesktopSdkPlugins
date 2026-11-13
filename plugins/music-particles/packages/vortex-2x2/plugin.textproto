@@ -1,0 +1,198 @@
+id: "com.cyberdesktop.music.particle-vortex.2x2"
+name: "回旋粒子 2×2"
+version: "1.0.0"
+author: "CyberDesktop"
+abi_version: 1
+entry: "plugin.dll"
+layouts {
+    id: "2x2"
+    name: "2×2（宽×高）"
+    cells {}
+    cells { a: 1 }
+    cells { b: 1 }
+    cells { a: 1 b: 1 }
+    allowed_rotations: 0
+    is_default: true
+}
+footprint_rules { min_cells: 4 max_cells: 4 max_columns: 2 max_rows: 2 }
+capabilities: AUDIO_FFT
+capabilities: BACKGROUND_COMPUTE
+required_services { id: "audio.spectrum" version: 1 }
+required_services { id: "host.background" version: 1 }
+description: "默认亮、暗、彩主题。粒子固定跟随各自频段，真实碰撞、弹开与撞壁反弹，保留惯性与运动拖尾；四边各保留 6px。"
+content_padding: 6
+preview: "preview.png"
+tags: "简约"
+tags: "音乐"
+settings_page {
+    title: "回旋粒子 2×2设置"
+    fields {
+        id: "gain"
+        label: "灵敏度"
+        type: NUMBER
+        section: "音频"
+        minimum: 0.25
+        maximum: 5
+        step: 0.1
+        number_default: 1.8
+    }
+    fields { id: "reduced_motion" label: "减少动态" type: TOGGLE section: "显示" bool_default: false }
+    fields {
+        id: "show_background"
+        label: "显示背景"
+        type: TOGGLE
+        section: "外观"
+        bool_default: true
+
+        localized {
+            key: "en"
+            value { label: "Show background" section: "Appearance" }
+        }
+    }
+    fields {
+        id: "show_shadow"
+        label: "背景阴影"
+        type: TOGGLE
+        section: "外观"
+        bool_default: true
+
+        localized {
+            key: "en"
+            value { label: "Background shadow" section: "Appearance" }
+        }
+    }
+    fields {
+        id: "background"
+        label: "背景颜色"
+        type: COLOR
+        section: "外观"
+        color_default: 4160289535
+
+        localized {
+            key: "en"
+            value { label: "Background color" section: "Appearance" }
+        }
+    }
+    fields {
+        id: "background_fill"
+        label: "背景填充"
+        type: CHOICE
+        section: "外观"
+        text_default: "solid"
+        choices {
+            value: "solid"
+            label: "纯色"
+            localized_labels { key: "en" value: "Solid" }
+        }
+        choices {
+            value: "linear"
+            label: "线性渐变"
+            localized_labels { key: "en" value: "Linear gradient" }
+        }
+        localized {
+            key: "en"
+            value { label: "Background fill" section: "Appearance" }
+        }
+    }
+    fields {
+        id: "background_gradient_end"
+        label: "渐变终点颜色"
+        type: COLOR
+        section: "外观"
+        color_default: 4160289535
+        description: "仅在线性渐变背景下生效。"
+        localized {
+            key: "en"
+            value {
+                label: "Gradient end color"
+                description: "Used only with a linear gradient background."
+                section: "Appearance"
+            }
+        }
+    }
+    fields {
+        id: "background_gradient_angle"
+        label: "渐变角度（°）"
+        type: INTEGER
+        section: "外观"
+        integer_default: 90
+        minimum: 0
+        maximum: 360
+        step: 1
+        description: "仅控制背景渐变方向。"
+        localized {
+            key: "en"
+            value {
+                label: "Gradient angle"
+                description: "Changes only the background gradient direction."
+                section: "Appearance"
+            }
+        }
+    }
+    fields {
+        id: "accent"
+        label: "小球颜色"
+        type: COLOR
+        section: "外观"
+        color_default: 1570171903
+
+        localized {
+            key: "en"
+            value { label: "Ball color" section: "Appearance" }
+        }
+    }
+    fields {
+        id: "ball_shading"
+        label: "小球颜色层次"
+        type: TOGGLE
+        section: "外观"
+        bool_default: true
+        description: "关闭后，所有小球使用所选的同一颜色。"
+        localized {
+            key: "en"
+            value {
+                label: "Tonal ball colors"
+                description: "Disable to use the same selected color for every ball."
+                section: "Appearance"
+            }
+        }
+    }
+    fields {
+        id: "secondary"
+        label: "轨道颜色"
+        type: COLOR
+        section: "外观"
+        color_default: 2579359743
+
+        localized {
+            key: "en"
+            value { label: "Enclosure color" section: "Appearance" }
+        }
+    }
+    fields {
+        id: "foreground"
+        label: "中心与撞击颜色"
+        type: COLOR
+        section: "外观"
+        color_default: 1873275391
+
+        localized {
+            key: "en"
+            value { label: "Center and impact color" section: "Appearance" }
+        }
+    }
+    fields {
+        id: "background_corner_radius"
+        label: "背景圆角"
+        type: INTEGER
+        section: "外观"
+        integer_default: 12
+        minimum: 0
+        maximum: 32
+        step: 1
+        localized {
+            key: "en"
+            value { label: "Background corner radius" section: "Appearance" }
+        }
+    }
+}

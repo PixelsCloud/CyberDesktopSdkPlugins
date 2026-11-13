@@ -1,0 +1,4 @@
+[
+  {"folder":"bounce-4x2","id":"com.cyberdesktop.music.particle-bounce.4x2","name":"节拍弹珠 4×2","kind":0,"rows":2,"columns":4},
+  {"folder":"vortex-2x2","id":"com.cyberdesktop.music.particle-vortex.2x2","name":"回旋粒子 2×2","kind":1,"rows":2,"columns":2}
+]

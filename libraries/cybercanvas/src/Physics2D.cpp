@@ -783,6 +783,11 @@ std::vector<Event> World::takeEvents() {
     return result;
 }
 
+std::span<const Event> World::events() const {
+    impl_->check();
+    return impl_->events;
+}
+
 void World::discardEvents() {
     impl_->check();
     impl_->events.clear();

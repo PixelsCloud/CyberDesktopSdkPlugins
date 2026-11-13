@@ -177,6 +177,8 @@ public:
     // sleeping world's next advance. Paused worlds retain their command queue.
     void enqueue(std::function<void(World&)> command);
     std::vector<Event> takeEvents();
+    // Borrowed until advance(), takeEvents() or discardEvents(); no copy/allocation.
+    std::span<const Event> events() const;
     // Visual-only scenes must drain events too. Retain the storage for reuse
     // instead of moving and reallocating the event vector every update.
     void discardEvents();
