@@ -11,7 +11,11 @@
 #include <array>
 #include <bit>
 #include <cmath>
+#include <cstdint>
+#include <memory>
+#include <span>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace cybercanvas {

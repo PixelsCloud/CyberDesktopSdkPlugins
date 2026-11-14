@@ -1,5 +1,10 @@
 #include "CyberCanvas/Particles.h"
 
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+#include <utility>
+
 namespace cybercanvas {
 auto ParticleDynamics::active() const -> bool {
     return false;

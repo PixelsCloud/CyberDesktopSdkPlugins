@@ -6,6 +6,9 @@
 #include <cmath>
 #include <limits>
 #include <map>
+#include <memory>
+#include <span>
+#include <stdexcept>
 #include <tuple>
 #include <vector>
 
