@@ -1,0 +1,46 @@
+[
+  {
+    "folder": "bilateral-4x2",
+    "id": "com.cyberdesktop.music.bilateral-spectrum.4x2"
+  },
+  {
+    "folder": "segmented-2x2",
+    "id": "com.cyberdesktop.music.segmented-spectrum.2x2"
+  },
+  {
+    "folder": "crystal-4x2",
+    "id": "com.cyberdesktop.music.crystal-spectrum.4x2"
+  },
+  {
+    "folder": "square-2x2",
+    "id": "com.cyberdesktop.music.square-spectrum.2x2"
+  },
+  {
+    "folder": "spiral-2x2",
+    "id": "com.cyberdesktop.music.spiral-spectrum.2x2"
+  },
+  {
+    "folder": "zigzag-4x2",
+    "id": "com.cyberdesktop.music.zigzag-spectrum.4x2"
+  },
+  {
+    "folder": "drum-2x2",
+    "id": "com.cyberdesktop.music.rhythm-drum.2x2"
+  },
+  {
+    "folder": "flaps-4x2",
+    "id": "com.cyberdesktop.music.rhythm-flaps.4x2"
+  },
+  {
+    "folder": "pads-2x2",
+    "id": "com.cyberdesktop.music.rhythm-pads.2x2"
+  },
+  {
+    "folder": "trail-4x2",
+    "id": "com.cyberdesktop.music.rhythm-trail.4x2"
+  },
+  {
+    "folder": "heart-2x2",
+    "id": "com.cyberdesktop.music.heart-spectrum.2x2"
+  }
+]

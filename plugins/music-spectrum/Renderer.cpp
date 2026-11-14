@@ -1,0 +1,325 @@
+#include "plugins/music-spectrum/Renderer.h"
+
+#include <CyberCanvas/Native.h>
+#include <CyberCanvas/Path.h>
+#include <d2d1.h>
+#include <sdk/Appearance.h>
+#include <sdk/Canvas.h>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <memory>
+#include <utility>
+
+#include "plugins/music-spectrum/Pattern.h"
+#include "plugins/music-spectrum/Rhythm.h"
+#include "plugins/music-spectrum/RhythmPainter.h"
+#include "plugins/music-spectrum/View.h"
+
+namespace musicspectrum {
+namespace {
+uint32_t opacity(uint32_t color, double amount) {
+    return (color & 0xFFFFFF00u) | uint32_t(std::lround((color & 255u) * std::clamp(amount, 0., 1.)));
+}
+}  // namespace
+
+cdsdk::WidgetAppearance spectrumPalette(Kind kind, const cdsdk::WidgetAppearance& source) {
+    const auto matches = [&](const cdsdk::WidgetAppearance& preset) {
+        return source.surface == preset.surface && (!usesThirdColor(kind) || source.foreground == preset.foreground) &&
+               source.secondary == preset.secondary && source.accent == preset.accent &&
+               source.gradient == preset.gradient && source.gradientEnd == preset.gradientEnd &&
+               source.gradientAngle == preset.gradientAngle;
+    };
+    auto result = source;
+    if (matches(cdsdk::widgetThemePalette(false))) {
+        result.surface = result.gradientEnd = 0xF7FAFDFF;
+        result.accent = 0x79ACEDFF;
+        result.secondary = 0x82C7C6FF;
+        result.foreground = 0xE7B393FF;
+    } else if (matches(cdsdk::widgetThemePalette(true))) {
+        result.surface = result.gradientEnd = 0x29394DFF;
+        result.accent = 0x8EBBFAFF;
+        result.secondary = 0x8FD4CEFF;
+        result.foreground = 0xEDC29FFF;
+    } else if (matches(cdsdk::widgetFullColorPalette(pluginId(kind)))) {
+        result.surface = 0xECF5F7FF;
+        result.gradientEnd = 0xE4EEF9FF;
+        result.accent = 0x719DE5FF;
+        result.secondary = 0x70BCB6FF;
+        result.foreground = 0xDFA57CFF;
+    }
+    result.track = cdsdk::mixColor(result.surface, result.accent, .11);
+    return result;
+}
+
+struct Renderer::Impl {
+    cdsdk::Canvas canvas;
+    cdsdk::WidgetAppearance appearance = spectrumPalette(Kind::Bilateral, cdsdk::widgetThemePalette(false));
+    RhythmPainter rhythmPainter;
+    cybercanvas::ComPtr<ID2D1Factory> crystalFactory;
+    cybercanvas::ComPtr<ID2D1RectangleGeometry> crystalFace;
+    cybercanvas::ComPtr<ID2D1PathGeometry> crystalCap;
+    std::array<size_t, 32> crystalOrder{};
+    cybercanvas::ComPtr<ID2D1Factory> patternFactory;
+    cybercanvas::ComPtr<ID2D1StrokeStyle> patternStroke;
+    std::array<cybercanvas::ComPtr<ID2D1PathGeometry>, 4> patternGuides;
+    void drawCrystals(const View& view, double unit, double ox, double oy);
+    void drawPattern(Kind kind, const View& view, double unit, double ox, double oy, bool compact);
+};
+
+void Renderer::Impl::drawPattern(Kind kind, const View& view, double unit, double ox, double oy, bool compact) {
+    const auto& layout = pattern(kind, compact);
+    if (patternFactory.Get() != canvas.factory.Get()) {
+        cybercanvas::ComPtr<ID2D1StrokeStyle> stroke;
+        auto properties = D2D1::StrokeStyleProperties();
+        properties.startCap = properties.endCap = properties.dashCap = D2D1_CAP_STYLE_ROUND;
+        properties.lineJoin = D2D1_LINE_JOIN_ROUND;
+        cdsdk::require(canvas.factory->CreateStrokeStyle(properties, nullptr, 0, &stroke));
+        patternStroke = std::move(stroke);
+        for (auto& guide : patternGuides) {
+            guide.Reset();
+        }
+        patternFactory = canvas.factory;
+    }
+    const size_t guideIndex = kind == Kind::Heart ? 3 : (kind == Kind::Spiral ? 0 : (compact ? 2 : 1));
+    if (layout.guideCount && !patternGuides[guideIndex]) {
+        cybercanvas::Path path(canvas.factory.Get());
+        path.moveTo(layout.guide[0], false);
+        for (size_t i = 1; i < layout.guideCount; ++i) {
+            path.lineTo(layout.guide[i]);
+        }
+        path.finish();
+        patternGuides[guideIndex] = path.geometry(canvas.factory.Get());
+    }
+    canvas.saved([&] {
+        D2D1::Matrix3x2F original;
+        canvas.target->GetTransform(&original);
+        canvas.target->SetTransform(D2D1::Matrix3x2F(float(unit), 0, 0, float(unit), float(ox), float(oy)) * original);
+        const auto guideColor = cdsdk::mixColor(appearance.surface, appearance.secondary, .24);
+        canvas.ink(guideColor);
+        if (kind == Kind::Square) {
+            canvas.target->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(53, 73, 107, 127), 7, 7),
+                                                canvas.brush.Get(), .65f);
+        } else if (layout.guideCount) {
+            canvas.target->DrawGeometry(patternGuides[guideIndex].Get(), canvas.brush.Get(), .65f, patternStroke.Get());
+        }
+        for (size_t i = 0; i < layout.count; ++i) {
+            const auto& bar = layout.bars[i];
+            const auto response = [kind](float value) {
+                const double limited = std::clamp(double(value), 0., 1.);
+                return kind == Kind::Heart ? std::pow(limited, .78) : limited;
+            };
+            const double level = response(view.levels[i]);
+            const double peak = std::clamp(response(view.peaks[i]), level, 1.);
+            const double extent = bar.rest + bar.amplitude * level;
+            const double start = bar.centered ? -extent : 0;
+            const auto at = [&](double offset) {
+                return D2D1::Point2F(float(bar.origin.x + bar.normal.x * offset),
+                                     float(bar.origin.y + bar.normal.y * offset));
+            };
+            const auto color = cdsdk::mixColor(appearance.accent, appearance.secondary, double(i) / (layout.count - 1));
+            canvas.ink(color);
+            canvas.target->DrawLine(at(start), at(extent), canvas.brush.Get(), float(bar.width), patternStroke.Get());
+            // The spiral shows its subtle cap only while a peak lingers, keeping
+            // the tight inner turn clear during a sustained signal.
+            const bool denseCurve = kind == Kind::Spiral || kind == Kind::Heart;
+            if (bar.peaks && peak > .005 && (!denseCurve || peak > level + .04)) {
+                const double distance = bar.rest + bar.amplitude * peak + (denseCurve ? 3 : 4);
+                const auto point = at(distance);
+                const double half = denseCurve ? .65 : .8;
+                canvas.ink(opacity(color, kind == Kind::Heart ? .7 : (kind == Kind::Spiral ? .55 : .85)));
+                canvas.target->DrawLine(
+                    D2D1::Point2F(float(point.x - bar.normal.y * half), float(point.y + bar.normal.x * half)),
+                    D2D1::Point2F(float(point.x + bar.normal.y * half), float(point.y - bar.normal.x * half)),
+                    canvas.brush.Get(), .8f, patternStroke.Get());
+            }
+        }
+    });
+}
+
+void Renderer::Impl::drawCrystals(const View& view, double unit, double ox, double oy) {
+    if (crystalFactory.Get() != canvas.factory.Get()) {
+        // Retained unit geometry is independent of column heights, target and
+        // DPI. Each frame changes only affine transforms and solid brush colors.
+        cybercanvas::ComPtr<ID2D1RectangleGeometry> face;
+        cdsdk::require(canvas.factory->CreateRectangleGeometry(D2D1::RectF(0, 0, 1, 1), &face));
+        cybercanvas::Path cap(canvas.factory.Get());
+        cap.moveTo({-1, 0}).lineTo({0, -1}).lineTo({1, 0}).lineTo({0, 1}).close().finish();
+        crystalCap = cap.geometry(canvas.factory.Get());
+        crystalFace = std::move(face);
+        crystalFactory = canvas.factory;
+        for (size_t i = 0; i < crystalOrder.size(); ++i) {
+            crystalOrder[i] = i;
+        }
+        // Rear columns first, regardless of their current audio-driven heights.
+        std::sort(crystalOrder.begin(), crystalOrder.end(), [](size_t a, size_t b) {
+            const double ay = 136 + double(a / 8) * 10 - double(a % 8) * 5.5;
+            const double by = 136 + double(b / 8) * 10 - double(b % 8) * 5.5;
+            return ay == by ? a < b : ay < by;
+        });
+    }
+    canvas.saved([&] {
+        D2D1::Matrix3x2F original;
+        canvas.target->GetTransform(&original);
+        const double w = 6.7 * unit, v = 3.5 * unit;
+        for (const size_t i : crystalOrder) {
+            const double cx = ox + (36 + double(i % 8) * 27 + double(i / 8) * 18) * unit;
+            const double cy = oy + (136 + double(i / 8) * 10 - double(i % 8) * 5.5) * unit;
+            const double level = std::clamp(double(view.levels[i]), 0., 1.);
+            const double peak = std::clamp(double(view.peaks[i]), level, 1.);
+            const double h = (9 + 38 * level) * unit;
+            const auto base =
+                cdsdk::mixColor(appearance.accent, appearance.secondary, double(i) / (crystalOrder.size() - 1));
+            const auto tint = [&](double amount) {
+                return (cdsdk::mixColor(base, 0xFFFFFFFF, amount) & 0xFFFFFF00u) | (base & 255u);
+            };
+            canvas.ink(base);
+            canvas.target->SetTransform(D2D1::Matrix3x2F(float(w), float(v), 0, float(-h), float(cx - w), float(cy)) *
+                                        original);
+            canvas.target->FillGeometry(crystalFace.Get(), canvas.brush.Get());
+            canvas.ink(tint(.22));
+            canvas.target->SetTransform(D2D1::Matrix3x2F(float(w), float(-v), 0, float(-h), float(cx), float(cy + v)) *
+                                        original);
+            canvas.target->FillGeometry(crystalFace.Get(), canvas.brush.Get());
+            canvas.ink(tint(.43));
+            canvas.target->SetTransform(D2D1::Matrix3x2F(float(w), 0, 0, float(v), float(cx), float(cy - h)) *
+                                        original);
+            canvas.target->FillGeometry(crystalCap.Get(), canvas.brush.Get());
+            canvas.target->SetTransform(original);
+            if (peak > .005) {
+                const double py = cy - (9 + 38 * peak + 7) * unit;
+                canvas.box(cx - 2 * unit, py - .4 * unit, 4 * unit, .8 * unit, .4 * unit, tint(.1));
+            }
+        }
+    });
+}
+
+Renderer::Renderer() : impl_(std::make_unique<Impl>()) {}
+
+Renderer::~Renderer() = default;
+
+void Renderer::bind(const CdCreateContext& context) {
+    impl_->canvas.bindGpu(context, true);
+}
+
+void Renderer::configure(const cdsdk::WidgetAppearance& appearance) {
+    impl_->appearance = appearance;
+}
+
+bool Renderer::render(Kind kind, const View& view, const CdFrame& frame, CdRect safe, const RhythmFrame* rhythm,
+                      uint32_t layoutRows) {
+    auto& p = *impl_;
+    const size_t count = bandCount(kind);
+    if (!p.canvas.valid(frame) || (view.count && view.count != count)) {
+        return false;
+    }
+    // Layout safe_content is supplied in logical pixels by the host. Retain
+    // the outer six-pixel inset even for a fallback/oversized safe rectangle.
+    const double width = frame.width / frame.device_pixel_ratio;
+    const double height = frame.height / frame.device_pixel_ratio;
+    const double left = std::max(6., safe.width > 0 ? safe.x : 6.);
+    const double top = std::max(6., safe.height > 0 ? safe.y : 6.);
+    const double right = std::min(width - 6, safe.width > 0 ? safe.x + safe.width : width - 6);
+    const double bottom = std::min(height - 6, safe.height > 0 ? safe.y + safe.height : height - 6);
+    safe = {left, top, std::max(0., right - left), std::max(0., bottom - top)};
+    if (safe.width < 1 || safe.height < 1) {
+        return false;
+    }
+    try {
+        auto scope = p.canvas.frame(frame, safe);
+        const bool compact =
+            (kind == Kind::Flaps || kind == Kind::Trail || kind == Kind::Zigzag || kind == Kind::Bilateral) &&
+            (layoutRows == 1 || (!layoutRows && width / height > 2.4));
+        const double canonicalWidth = logicalWidth(kind);
+        const double canonicalHeight = compact ? 100 : 200;
+        const double unit = std::min(safe.width / (canonicalWidth - 12), safe.height / (canonicalHeight - 12));
+        const double ox = (safe.width - (canonicalWidth - 12) * unit) / 2 - 6 * unit;
+        const double oy = (safe.height - (canonicalHeight - 12) * unit) / 2 - 6 * unit;
+        const auto x = [ox, unit](double value) {
+            return ox + value * unit;
+        };
+        const auto y = [oy, unit](double value) {
+            return oy + value * unit;
+        };
+        auto style = p.appearance;
+        style.radius *= unit;
+        cdsdk::widgetBackground(p.canvas, style, {0, 0, safe.width, safe.height});
+        p.canvas.clipped(CdRect{0, 0, safe.width, safe.height}, [&] {
+            if (isRhythm(kind)) {
+                const RhythmFrame resting;
+                p.rhythmPainter.draw(p.canvas, kind, rhythm ? *rhythm : resting, style, unit, ox, oy, compact,
+                                     std::max(1., safe.width - 12) / unit);
+            } else if (kind == Kind::Bilateral) {
+                const double center = canonicalHeight / 2;
+                const double halfGap = compact ? 1.5 : 2;
+                const double rest = compact ? 3 : 5, amplitude = compact ? 28 : 57;
+                p.canvas.line(x(22), y(center), x(298), y(center), opacity(style.secondary, .18), .6 * unit);
+                for (size_t i = 0; i < count; ++i) {
+                    const double position = 26 + double(i) * 8.65;
+                    const double level = std::clamp(double(view.levels[i]), 0., 1.);
+                    const double peak = std::clamp(double(view.peaks[i]), level, 1.);
+                    const double h = rest + amplitude * level;
+                    const auto color = cdsdk::mixColor(style.accent, style.secondary, double(i) / (count - 1));
+                    const auto soft = cdsdk::mixColor(color, style.surface, .34);
+                    // Cache a unit-space brush per band, then move its ends.
+                    // Changing bar heights must not create new GPU resources.
+                    const D2D1_GRADIENT_STOP stops[]{{0, cdsdk::color(soft)}, {1, cdsdk::color(color)}};
+                    const auto brush = p.canvas.linearGradient({0, 0}, {0, 1}, stops);
+                    for (const bool upper : {true, false}) {
+                        const double start = upper ? center - halfGap : center + halfGap;
+                        const double end = upper ? start - h : start + h;
+                        brush->SetStartPoint(D2D1::Point2F(float(x(position)), float(y(start))));
+                        brush->SetEndPoint(D2D1::Point2F(float(x(position)), float(y(end))));
+                        const auto rect = D2D1::RectF(float(x(position - 2.6)), float(y(std::min(start, end))),
+                                                      float(x(position + 2.6)), float(y(std::max(start, end))));
+                        p.canvas.target->FillRoundedRectangle(
+                            D2D1::RoundedRect(rect, float(2.6 * unit), float(2.6 * unit)), brush.Get());
+                    }
+                    brush->SetStartPoint(D2D1::Point2F(0, 0));
+                    brush->SetEndPoint(D2D1::Point2F(0, 1));
+                    if (peak > .005) {
+                        const double offset = rest + amplitude * peak + 5;
+                        for (const double sign : {-1., 1.}) {
+                            p.canvas.box(x(position - 2.2), y(center + sign * offset - .7), 4.4 * unit, 1.4 * unit,
+                                         .7 * unit, opacity(color, .9));
+                        }
+                    }
+                }
+            } else if (kind == Kind::Crystal) {
+                p.drawCrystals(view, unit, ox, oy);
+            } else if (kind == Kind::Square || kind == Kind::Spiral || kind == Kind::Zigzag || kind == Kind::Heart) {
+                p.drawPattern(kind, view, unit, ox, oy, compact);
+            } else {
+                for (size_t row = 0; row < count; ++row) {
+                    const double t = double(row) / (count - 1);
+                    const auto color = t < .65 ? cdsdk::mixColor(style.accent, style.secondary, t / .65)
+                                               : cdsdk::mixColor(style.secondary, style.foreground, (t - .65) / .35);
+                    const double level = std::clamp(double(view.levels[row]), 0., 1.);
+                    const double peak = std::clamp(double(view.peaks[row]), level, 1.);
+                    const int lit = int(std::ceil(level * 16));
+                    const int held = peak > .005 ? std::clamp(int(std::ceil(peak * 16)) - 1, 0, 15) : -1;
+                    for (int column = 0; column < 16; ++column) {
+                        const double px = 17 + column * 8, py = 22.5 + double(row) * 13.5;
+                        const auto fill = column < lit ? color : (column == held ? opacity(color, .55) : style.track);
+                        p.canvas.box(x(px), y(py), 6 * unit, 6.5 * unit, 1.5 * unit, fill);
+                        if (column < lit || column == held) {
+                            p.canvas.box(x(px + 1), y(py + .55), 4 * unit, .6 * unit, .3 * unit,
+                                         opacity(cdsdk::mixColor(color, 0xFFFFFFFF, .5), .7));
+                        }
+                    }
+                }
+            }
+        });
+        scope.finish();
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
+bool Renderer::save(const std::wstring& path, const CdFrame& frame) {
+    return impl_->canvas.save(path, frame);
+}
+}  // namespace musicspectrum

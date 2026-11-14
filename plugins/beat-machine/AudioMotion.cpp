@@ -1,7 +1,7 @@
+#include "plugins/beat-machine/AudioMotion.h"
+
 #include <algorithm>
 #include <cmath>
-
-#include "plugins/beat-machine/Machine.h"
 
 namespace beatmachine {
 void AudioMotion::feed(std::span<const float> bands, uint32_t sampleRate) {

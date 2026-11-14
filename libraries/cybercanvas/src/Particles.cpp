@@ -5,12 +5,6 @@ auto ParticleDynamics::active() const -> bool {
     return false;
 }
 
-ParticleEmitter::~ParticleEmitter() {
-    if (dynamics_) {
-        dynamics_->reset();
-    }
-}
-
 auto ParticleEmitter::origin(Point value) -> void {
     guard();
     point(value);
@@ -37,6 +31,9 @@ auto ParticleEmitter::paused(bool value) -> void {
         return;
     }
     paused_ = value;
+    if (value) {
+        releaseDrawBuffer();
+    }
     resetInterpolation();
 }
 
@@ -46,6 +43,9 @@ auto ParticleEmitter::visible(bool value) -> void {
         return;
     }
     visible_ = value;
+    if (!value) {
+        releaseDrawBuffer();
+    }
     resetInterpolation();
 }
 
@@ -55,6 +55,9 @@ auto ParticleEmitter::reducedMotion(bool value) -> void {
         return;
     }
     reduced_ = value;
+    if (value) {
+        releaseDrawBuffer();
+    }
     resetInterpolation();
 }
 
@@ -70,13 +73,14 @@ auto ParticleEmitter::reset(uint32_t seed) -> void {
         dynamics_->reset();
     }
     particles_.clear();
+    releaseDrawBuffer();
     accumulator_ = emission_ = elapsed_ = 0;
     counters_ = {};
 }
 
 auto ParticleEmitter::burst(uint32_t count) -> void {
     guard();
-    if (count > 4096) {
+    if (count > 65536) {
         throw std::length_error("Particle burst exceeds limit");
     }
     spawn(count);
@@ -126,31 +130,6 @@ auto ParticleEmitter::particles() const -> std::vector<ParticleView> {
         result.push_back(sample(particle, alpha));
     }
     return result;
-}
-
-auto ParticleEmitter::draw(Canvas& canvas) const -> void {
-    const auto alpha = accumulator_ / step_;
-    for (const auto& state : particles_) {
-        const auto particle = sample(state, alpha);
-        if (particle.size <= 0 || !(particle.color & 255)) {
-            continue;
-        }
-        if (settings_.atlas) {
-            const auto cell =
-                std::min(settings_.atlasCells - 1, uint32_t(particle.age / particle.lifetime * settings_.atlasCells));
-            canvas.saved([&] {
-                canvas.translate(particle.position.x, particle.position.y);
-                canvas.rotate(particle.rotation);
-                canvas.image(*settings_.atlas, {-particle.size / 2, -particle.size / 2, particle.size, particle.size},
-                             {.cell = cell,
-                              .cells = settings_.atlasCells,
-                              .opacity = (particle.color & 255) / 255.,
-                              .clip = false});
-            });
-        } else {
-            canvas.oval(particle.position.x, particle.position.y, particle.size / 2, particle.size / 2, particle.color);
-        }
-    }
 }
 
 auto ParticleEmitter::sample(const Particle& particle, double alpha) const -> ParticleView {
@@ -307,37 +286,4 @@ auto ParticleEmitter::simulate() -> void {
     elapsed_ += step_;
 }
 
-ParticleEmitter::ParticleEmitter(ParticleSettings settings, std::unique_ptr<ParticleDynamics> dynamics)
-    : settings_(std::move(settings)), random_(settings_.seed), dynamics_(std::move(dynamics)) {
-    if (static_cast<unsigned>(settings_.shape) > 3 || static_cast<unsigned>(settings_.space) > 1 ||
-        !settings_.maximum || settings_.maximum > 1024 || !settings_.atlasCells || settings_.atlasCells > 256 ||
-        (settings_.atlas && settings_.atlas->width() % settings_.atlasCells)) {
-        throw std::invalid_argument("Invalid particle capacity or atlas");
-    }
-    validate(settings_.rate, 0, 4096);
-    validate(settings_.minimumLife, .01, 3600);
-    validate(settings_.maximumLife, settings_.minimumLife, 3600);
-    validate(settings_.minimumSpeed, 0, 10000);
-    validate(settings_.maximumSpeed, settings_.minimumSpeed, 10000);
-    validate(settings_.direction, -36000, 36000);
-    validate(settings_.spread, 0, 360);
-    point(settings_.gravity);
-    validate(settings_.extent.width, 0, 100000);
-    validate(settings_.extent.height, 0, 100000);
-    if (settings_.size.duration() > 1 || settings_.opacity.duration() > 1 || settings_.colors.empty() ||
-        settings_.colors.size() > 256 || settings_.colors.front().fraction != 0) {
-        throw std::invalid_argument("Particle curves use normalized lifetime 0..1");
-    }
-    double previous = -1;
-    for (const auto& key : settings_.colors) {
-        validate(key.fraction, 0, 1);
-        if (key.fraction <= previous) {
-            throw std::invalid_argument("Invalid particle color curve");
-        }
-        previous = key.fraction;
-    }
-    particles_.reserve(settings_.maximum);
-    winds_.reserve(settings_.maximum);
-    motions_.reserve(settings_.maximum);
-}
 }  // namespace cybercanvas

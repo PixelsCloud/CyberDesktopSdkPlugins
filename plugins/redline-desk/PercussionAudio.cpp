@@ -1,5 +1,8 @@
 #include "plugins/redline-desk/PercussionAudio.h"
 
+#include <algorithm>
+#include <cmath>
+
 namespace redline {
 auto PercussionAudio::feed(std::span<const float> bands, uint32_t sampleRate) -> void {
     std::array<std::array<float, 63>, 3> mapped{};
@@ -26,5 +29,11 @@ auto PercussionAudio::clear() -> void {
     for (auto& detector : detectors_) {
         detector.clear();
     }
+}
+
+bool PercussionAudio::active() const {
+    return std::any_of(detectors_.begin(), detectors_.end(), [](const auto& detector) {
+        return detector.active();
+    });
 }
 }  // namespace redline

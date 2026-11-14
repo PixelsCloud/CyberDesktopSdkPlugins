@@ -116,6 +116,83 @@ void physics(const std::filesystem::path& directory) {
     }
 }
 
+void windmills(const std::filesystem::path& directory) {
+    Model model(Kind::Bounce);
+    auto previous = model.frame();
+    check(previous.physicsBodies == 98 && previous.paddles.size() == 6 && previous.rotors.size() == 3,
+          "six lower paddles and three four-blade windmills share the bounded Box2D world");
+    check(std::abs(previous.rotors[1].x - previous.rotors[0].x - (previous.rotors[2].x - previous.rotors[1].x)) < .001,
+          "three windmills remain evenly spaced horizontally");
+    std::array<float, 88> contactY{};
+    double maximumRise = 0;
+    unsigned observedContacts = 0;
+    std::ofstream trace(directory / "windmills.csv");
+    trace << "seconds,boosts,left_angle,center_angle,right_angle,maximum_rise_px\n";
+    for (int tick = 0; tick < 1200; ++tick) {
+        model.drive(signal(uint64_t(tick / 60 + 1)));
+        model.advance(1. / 120);
+        const auto frame = model.frame();
+        containment(frame, Kind::Bounce);
+        if (frame.boosts > previous.boosts) {
+            for (size_t i = 0; i < frame.count; ++i) {
+                const auto& ball = frame.particles[i];
+                for (const auto& rotor : frame.rotors) {
+                    if (rotor.pulse > .99 && std::hypot(ball.x - rotor.x, ball.y - rotor.y) < 28) {
+                        contactY[i] = ball.y;
+                        ++observedContacts;
+                    }
+                }
+            }
+        }
+        for (size_t i = 0; i < frame.count; ++i) {
+            if (contactY[i] > 0) {
+                maximumRise = std::max(maximumRise, double(contactY[i] - frame.particles[i].y));
+            }
+        }
+        if (tick % 12 == 0) {
+            trace << tick / 120. << ',' << frame.boosts << ',' << frame.rotors[0].angle << ',' << frame.rotors[1].angle
+                  << ',' << frame.rotors[2].angle << ',' << maximumRise << '\n';
+        }
+        previous = frame;
+    }
+    check(previous.boosts > 10 && observedContacts > 10, "real rotating blade contacts trigger bounded upward boosts");
+    check(maximumRise > 28, "a rotating blade sends the contacted ball visibly higher");
+    const auto boosts = previous.boosts;
+    model.drive({});
+    for (int i = 0; i < 3600 && model.frame().active; ++i) {
+        model.advance(1. / 120);
+    }
+    const auto silent = model.frame();
+    check(silent.boosts == boosts, "silent blade contacts never add another upward impulse");
+    check(!silent.active, "windmills gradually brake and the physics world naturally sleeps");
+    model.advance(.1);
+    const auto stopped = model.frame();
+    for (size_t i = 0; i < silent.rotors.size(); ++i) {
+        check(std::abs(silent.rotors[i].angle - stopped.rotors[i].angle) < .001,
+              "silent windmills stop rotating without background polling");
+    }
+    Model isolated(Kind::Bounce);
+    const auto initial = isolated.frame();
+    Drive drive;
+    drive.energy = 1;
+    drive.bands[0] = drive.bands[1] = 1;
+    isolated.drive(drive);
+    for (int tick = 0; tick < 30; ++tick) {
+        isolated.drive(drive);
+        isolated.advance(1. / 120);
+    }
+    const auto first = isolated.frame();
+    check(first.rotors[0].angle < initial.rotors[0].angle - .8 && first.rotors[1].angle == initial.rotors[1].angle &&
+              first.rotors[2].angle == initial.rotors[2].angle,
+          "only the windmill assigned to the excited frequency pair starts rotating");
+    isolated.drive(signal());
+    isolated.advance(1. / 120);
+    const auto opposite = isolated.frame();
+    check(opposite.rotors[0].angle < first.rotors[0].angle && opposite.rotors[1].angle > first.rotors[1].angle &&
+              opposite.rotors[2].angle < first.rotors[2].angle,
+          "adjacent windmills rotate in opposite directions");
+}
+
 double meanRadius(const Frame& frame) {
     double sum = 0;
     for (size_t i = 0; i < frame.count; ++i) {
@@ -784,6 +861,7 @@ int wmain(int argc, wchar_t** argv) {
             return 0;
         }
         physics(output);
+        windmills(output);
         rhythm(output);
         desktopFftDelivery(output);
         lifecycle();

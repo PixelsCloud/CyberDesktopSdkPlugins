@@ -64,7 +64,8 @@ endif()
 add_library(cybercanvas STATIC src/Canvas.cpp src/Surface.cpp src/Gradients.cpp src/PanelShadow.cpp src/Sprites.cpp src/Path.cpp
   src/GpuInterop.cpp src/ResourceAccount.cpp src/MemoryBudget.cpp src/Animation.cpp src/InstrumentMotion.cpp src/Diagnostics.cpp
   src/FrameSlices.cpp src/Image.cpp src/ImageTracing.cpp src/Interaction.cpp src/Layout.cpp src/Mechanical.cpp src/Motion.cpp
-  src/PanelDrawing.cpp src/PanelLayout.cpp src/Particles.cpp src/ReadableSurface.cpp src/Widgets.cpp)
+  src/PanelDrawing.cpp src/PanelLayout.cpp src/Particles.cpp src/ParticleEmitter.cpp src/ParticleBatch.cpp
+  src/ParticleBatch.h src/ReadableSurface.cpp src/Widgets.cpp)
 set_target_properties(cybercanvas PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
   MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 add_library(CyberCanvas::CyberCanvas ALIAS cybercanvas)
@@ -124,6 +125,14 @@ foreach(module particles charts)
     add_test(NAME cybercanvas_${module} COMMAND cybercanvas_${module}_tests)
   endif()
 endforeach()
+
+add_executable(cybercanvas_particle_batch_tests EXCLUDE_FROM_ALL tests/ParticleBatchTest.cpp)
+target_link_libraries(cybercanvas_particle_batch_tests PRIVATE CyberCanvas::Particles d3d11)
+set_target_properties(cybercanvas_particle_batch_tests PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
+  MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" DISABLE_PRECOMPILE_HEADERS ON UNITY_BUILD OFF)
+if(PROJECT_IS_TOP_LEVEL)
+  add_test(NAME cybercanvas_particle_batch COMMAND cybercanvas_particle_batch_tests "${CMAKE_BINARY_DIR}/Testing/particle-batch")
+endif()
 target_link_libraries(cybercanvas_charts_tests PRIVATE CyberCanvas::Charts)
 set_target_properties(cybercanvas_motion PROPERTIES EXPORT_NAME Motion)
 target_link_libraries(cybercanvas_motion INTERFACE CyberCanvas::CyberCanvas)

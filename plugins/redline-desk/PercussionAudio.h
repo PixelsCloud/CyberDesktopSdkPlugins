@@ -1,11 +1,9 @@
 #pragma once
 
-#include <algorithm>
 #include <array>
-#include <cmath>
 #include <span>
 
-#include "plugins/beat-machine/Machine.h"
+#include "plugins/beat-machine/AudioMotion.h"
 
 namespace redline {
 // Feed each musical register through the established raw-onset detector. Its
@@ -27,6 +25,7 @@ public:
     }
 
     void clear();
+    bool active() const;
 
 private:
     std::array<beatmachine::AudioMotion, 3> detectors_;

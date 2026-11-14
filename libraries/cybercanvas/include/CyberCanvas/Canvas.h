@@ -19,6 +19,9 @@
 #include "CyberCanvas/Types.h"
 
 namespace cybercanvas {
+class ParticleBatch;
+struct ParticleView;
+
 class Canvas {
     class Scope;
 
@@ -213,6 +216,17 @@ public:
                  std::span<const D2D1_MATRIX_3X2_F> transforms = {}, ImageSampling sampling = ImageSampling::Smooth,
                  std::span<const float> opacities = {});
 
+    // Straight RGBA modulation, preserving instance order. Returns false without
+    // drawing on targets without D2D 1.3; callers retain their vector/image path.
+    bool trySprites(ID2D1Bitmap* atlas, std::span<const D2D1_RECT_F> destinations, std::span<const D2D1_RECT_U> sources,
+                    std::span<const D2D1_MATRIX_3X2_F> transforms, std::span<const D2D1_COLOR_F> colors,
+                    ImageSampling sampling = ImageSampling::Smooth);
+
+    // CPU/physics-owned snapshots, borrowed synchronously. GPU caches belong to
+    // this render-thread Canvas, never to the simulator. At most 65,536 per call.
+    // No atlas means colored circles; atlas frames retain their aspect and RGB.
+    void particles(std::span<const ParticleView> particles, const ImageData* atlas = nullptr, uint32_t cells = 1);
+
     void end(const FrameBuffer& f);
 
     void cancel() noexcept;
@@ -321,6 +335,8 @@ public:
 
 private:
     struct LayerTag {};
+    friend class ParticleBatch;
+    SurfaceImage imageBitmap(const ImageData& image);
 
     Canvas(LayerTag, Canvas& owner, ID2D1RenderTarget* destination, SurfaceSize size);
 

@@ -1,6 +1,15 @@
 CyberDesktop music particles — default light, dark and color themes — 1.0.0
 
-Beat marbles: 4×2 cells, 88 colliding round bodies and six frequency-driven paddles.
+Beat marbles: 4×2 cells, 88 colliding round bodies, six lower paddles and three
+evenly spaced four-blade windmills. Each windmill follows its own paired frequency
+bands, with adjacent rotors turning in opposite directions. Four curled paper
+blades have curved edges, shaded folds and a round hub. Each cubic silhouette
+is approximated by eight convex triangles for real rotating Box2D collisions;
+all three windmills retain four leaves. Paths and gradient brushes are cached.
+Upward-sweeping contacts provide bounded extra lift
+and briefly brighten the rotor; contacts have a cooldown and silence adds no
+impulses. Rotors gradually brake to rest with silence. The same Box2D world handles
+all paddles, blades and ball collisions. No per-frame geometry or texture rebuild.
 Vortex particles: 2×2 cells, 64 colliding rigid bodies inside a circular enclosure.
 Each vortex particle is permanently bound to one of 64 logarithmic frequency
 centers in 20Hz..16kHz, interpolated from the host's existing 63 spectrum bands.

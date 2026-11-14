@@ -1,5 +1,6 @@
 #include <CyberCanvas/Canvas.h>
 #include <CyberCanvas/PanelShadow.h>
+#include <d2d1_3.h>
 
 #include <algorithm>
 #include <cmath>
@@ -7,6 +8,8 @@
 #include <map>
 #include <tuple>
 #include <vector>
+
+#include "src/ParticleBatch.h"
 #if defined(_M_X64) || defined(__x86_64__)
 #include <emmintrin.h>
 #endif
@@ -31,6 +34,9 @@ struct Canvas::Impl {
     bool hostDrawScope_ = false;
     ComPtr<ID2D1Factory> cpuFactory_;
     ComPtr<ID2D1SpriteBatch> spriteBatch_;
+    std::vector<D2D1_COLOR_F> spriteColors_;
+    std::vector<D2D1_MATRIX_3X2_F> spriteTransforms_;
+    std::unique_ptr<ParticleBatch> particles_;
     bool drawing_ = false;
     bool rootFrame_ = false;
     Rect rootClip_{};
@@ -413,6 +419,11 @@ void Canvas::popScope() noexcept {
 
 void Canvas::releaseResources() noexcept {
     impl_->panelShadow_.reset();
+    impl_->particles_.reset();
+    impl_->spriteBatch_.Reset();
+    std::vector<D2D1_COLOR_F>().swap(impl_->spriteColors_);
+    std::vector<D2D1_MATRIX_3X2_F>().swap(impl_->spriteTransforms_);
+    impl_->stats_.particleAtlasBytes = impl_->stats_.particleScratchBytes = 0;
     clearImageUploads();
     impl_->labels_.clear();
     impl_->images_.clear();
@@ -432,7 +443,6 @@ void Canvas::releaseResources() noexcept {
     impl_->bitmapLease_.Reset();
     factory.Reset();
     impl_->cpuFactory_.Reset();
-    impl_->spriteBatch_.Reset();
     impl_->write_.Reset();
     impl_->wic_.Reset();
 }
@@ -455,6 +465,11 @@ bool Canvas::trimCaches() noexcept {
         return false;
     }
     impl_->panelShadow_.reset();
+    impl_->particles_.reset();
+    impl_->spriteBatch_.Reset();
+    std::vector<D2D1_COLOR_F>().swap(impl_->spriteColors_);
+    std::vector<D2D1_MATRIX_3X2_F>().swap(impl_->spriteTransforms_);
+    impl_->stats_.particleAtlasBytes = impl_->stats_.particleScratchBytes = 0;
     clearImageUploads();
     impl_->labels_.clear();
     impl_->images_.clear();
@@ -493,6 +508,8 @@ void Canvas::targetForFrame(ID2D1RenderTarget* external, const FrameBuffer& fram
     impl_->panelShadow_.reset();
     impl_->masks_.reset();
     impl_->spriteBatch_.Reset();
+    impl_->particles_.reset();
+    impl_->stats_.particleAtlasBytes = impl_->stats_.particleScratchBytes = 0;
     impl_->states_.clear();
     impl_->strokes_.clear();
     impl_->images_.clear();
@@ -606,30 +623,15 @@ void Canvas::sprites(ID2D1Bitmap* atlas, std::span<const D2D1_RECT_F> destinatio
     if (destinations.empty()) {
         return;
     }
-    ComPtr<ID2D1DeviceContext3> context;
-    const auto interpolation = sampling == ImageSampling::Nearest ? D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR
-                                                                  : D2D1_BITMAP_INTERPOLATION_MODE_LINEAR;
-    if (SUCCEEDED(target.As(&context))) {
-        if (!impl_->spriteBatch_) {
-            require(context->CreateSpriteBatch(&impl_->spriteBatch_));
-        }
-        impl_->spriteBatch_->Clear();
-        std::vector<D2D1_COLOR_F> colors;
-        for (const float alpha : opacities) {
-            colors.push_back(D2D1::ColorF(1, 1, 1, alpha));
-        }
-        require(impl_->spriteBatch_->AddSprites(UINT32(destinations.size()), destinations.data(), sources.data(),
-                                                colors.empty() ? nullptr : colors.data(),
-                                                transforms.empty() ? nullptr : transforms.data()));
-        const auto antialias = context->GetAntialiasMode();
-        context->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
-        context->DrawSpriteBatch(impl_->spriteBatch_.Get(), 0, UINT32(destinations.size()), atlas, interpolation,
-                                 D2D1_SPRITE_OPTIONS_CLAMP_TO_SOURCE_RECTANGLE);
-        context->SetAntialiasMode(antialias);
-        ++impl_->stats_.spriteBatches;
-        impl_->stats_.spriteInstances += destinations.size();
+    impl_->spriteColors_.clear();
+    for (const float alpha : opacities) {
+        impl_->spriteColors_.push_back(D2D1::ColorF(1, 1, 1, alpha));
+    }
+    if (trySprites(atlas, destinations, sources, transforms, impl_->spriteColors_, sampling)) {
         return;
     }
+    const auto interpolation = sampling == ImageSampling::Nearest ? D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR
+                                                                  : D2D1_BITMAP_INTERPOLATION_MODE_LINEAR;
     const auto pixels = atlas->GetPixelSize();
     const auto logical = atlas->GetSize();
     for (size_t i = 0; i < destinations.size(); ++i) {
@@ -652,6 +654,106 @@ void Canvas::sprites(ID2D1Bitmap* atlas, std::span<const D2D1_RECT_F> destinatio
             });
         }
     }
+}
+
+bool Canvas::trySprites(ID2D1Bitmap* atlas, std::span<const D2D1_RECT_F> destinations,
+                        std::span<const D2D1_RECT_U> sources, std::span<const D2D1_MATRIX_3X2_F> transforms,
+                        std::span<const D2D1_COLOR_F> colors, ImageSampling sampling) {
+    active();
+    if (!atlas || destinations.size() != sources.size() || destinations.size() > 100000 ||
+        (!transforms.empty() && transforms.size() != destinations.size()) ||
+        (!colors.empty() && colors.size() != destinations.size()) ||
+        static_cast<unsigned>(sampling) > static_cast<unsigned>(ImageSampling::Nearest)) {
+        throw std::invalid_argument("Invalid colored sprite batch");
+    }
+    if (destinations.empty()) {
+        return true;
+    }
+    const auto pixels = atlas->GetPixelSize();
+    for (size_t i = 0; i < destinations.size(); ++i) {
+        const auto& rectangle = destinations[i];
+        const auto& source = sources[i];
+        if (rectangle.left > rectangle.right || rectangle.top > rectangle.bottom || source.left > source.right ||
+            source.top > source.bottom || source.right > pixels.width || source.bottom > pixels.height) {
+            throw std::invalid_argument("Invalid sprite rectangle");
+        }
+        for (const float value : {rectangle.left, rectangle.top, rectangle.right, rectangle.bottom}) {
+            if (!std::isfinite(value)) {
+                throw std::invalid_argument("Non-finite sprite rectangle");
+            }
+        }
+    }
+    for (const auto& transform : transforms) {
+        for (const float value :
+             {transform._11, transform._12, transform._21, transform._22, transform._31, transform._32}) {
+            if (!std::isfinite(value)) {
+                throw std::invalid_argument("Non-finite sprite transform");
+            }
+        }
+    }
+    for (const auto& tint : colors) {
+        for (const auto value : {tint.r, tint.g, tint.b, tint.a}) {
+            if (!std::isfinite(value) || value < 0 || value > 1) {
+                throw std::invalid_argument("Invalid sprite color");
+            }
+        }
+    }
+    ComPtr<ID2D1DeviceContext3> context;
+    if (FAILED(target.As(&context))) {
+        return false;
+    }
+    if (!impl_->spriteBatch_) {
+        require(context->CreateSpriteBatch(&impl_->spriteBatch_));
+    }
+    if (colors.empty()) {
+        impl_->spriteColors_.assign(destinations.size(), D2D1::ColorF(1, 1, 1, 1));
+        colors = impl_->spriteColors_;
+    }
+    if (transforms.empty()) {
+        impl_->spriteTransforms_.assign(destinations.size(), D2D1::Matrix3x2F::Identity());
+        transforms = impl_->spriteTransforms_;
+    }
+    const auto existing = impl_->spriteBatch_->GetSpriteCount();
+    const auto count = UINT32(destinations.size());
+    if (existing < count) {
+        require(impl_->spriteBatch_->AddSprites(count - existing, destinations.data() + existing,
+                                                sources.data() + existing, colors.data() + existing,
+                                                transforms.data() + existing));
+    }
+    if (existing) {
+        require(impl_->spriteBatch_->SetSprites(0, std::min(existing, count), destinations.data(), sources.data(),
+                                                colors.data(), transforms.data()));
+    }
+    const auto antialias = context->GetAntialiasMode();
+    context->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
+    context->DrawSpriteBatch(impl_->spriteBatch_.Get(), 0, count, atlas,
+                             sampling == ImageSampling::Nearest ? D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR
+                                                                : D2D1_BITMAP_INTERPOLATION_MODE_LINEAR,
+                             D2D1_SPRITE_OPTIONS_CLAMP_TO_SOURCE_RECTANGLE);
+    context->SetAntialiasMode(antialias);
+    ++impl_->stats_.spriteBatches;
+    impl_->stats_.spriteInstances += count;
+    return true;
+}
+
+void Canvas::particles(std::span<const ParticleView> particles, const ImageData* atlas, uint32_t cells) {
+    active();
+    if (!cells || cells > 256 || particles.size() > 65536) {
+        throw std::invalid_argument("Invalid particle batch size or atlas cells");
+    }
+    if (particles.empty() && !impl_->particles_) {
+        return;
+    }
+    if (!impl_->particles_) {
+        impl_->particles_ = std::make_unique<ParticleBatch>();
+    }
+    const auto counters = impl_->particles_->draw(*this, particles, atlas, cells);
+    impl_->stats_.particleAtlasBuilds += counters.atlasBuilds;
+    impl_->stats_.particleFallbacks += counters.fallbacks;
+    impl_->stats_.particleCulled += counters.culled;
+    impl_->stats_.particleAtlasBytes = counters.atlasBytes;
+    impl_->stats_.particleScratchBytes = counters.scratchBytes;
+    trackMemory();
 }
 
 void Canvas::end(const FrameBuffer& f) {
@@ -1005,15 +1107,8 @@ void Canvas::image(const std::wstring& filename, Rect area, uint32_t cell, uint3
     target->DrawBitmap(cached->second.Get(), destination, 1, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, source);
 }
 
-void Canvas::image(const ImageData& image, Rect area, ImagePlacement placement) {
+SurfaceImage Canvas::imageBitmap(const ImageData& image) {
     active();
-    detail::layoutRect(area);
-    if (area.width <= 0 || area.height <= 0 || !placement.cells || placement.cell >= placement.cells ||
-        placement.cells > image.width() || !image.id() || !std::isfinite(placement.opacity) || placement.opacity < 0 ||
-        placement.opacity > 1 || static_cast<unsigned>(placement.fit) > static_cast<unsigned>(ImageFit::Stretch) ||
-        static_cast<unsigned>(placement.sampling) > static_cast<unsigned>(ImageSampling::Nearest)) {
-        throw std::invalid_argument("Invalid resource image placement");
-    }
     auto found = impl_->uploads_.find(image.id());
     if (found == impl_->uploads_.end()) {
         const auto bytes = uint64_t(image.width()) * image.height() * 4;
@@ -1047,6 +1142,19 @@ void Canvas::image(const ImageData& image, Rect area, ImagePlacement placement) 
         ++impl_->stats_.bitmapCacheHits;
     }
     found->second.age = ++impl_->uploadClock_;
+    return found->second.bitmap;
+}
+
+void Canvas::image(const ImageData& image, Rect area, ImagePlacement placement) {
+    active();
+    detail::layoutRect(area);
+    if (area.width <= 0 || area.height <= 0 || !placement.cells || placement.cell >= placement.cells ||
+        placement.cells > image.width() || !image.id() || !std::isfinite(placement.opacity) || placement.opacity < 0 ||
+        placement.opacity > 1 || static_cast<unsigned>(placement.fit) > static_cast<unsigned>(ImageFit::Stretch) ||
+        static_cast<unsigned>(placement.sampling) > static_cast<unsigned>(ImageSampling::Nearest)) {
+        throw std::invalid_argument("Invalid resource image placement");
+    }
+    const auto bitmap = imageBitmap(image);
     const double sourceWidth = double(image.width()) / placement.cells, sourceHeight = image.height();
     double width = area.width, height = area.height;
     if (placement.fit != ImageFit::Stretch) {
@@ -1061,7 +1169,7 @@ void Canvas::image(const ImageData& image, Rect area, ImagePlacement placement) 
     const auto source = D2D1::RectF(float(placement.cell * sourceWidth), 0, float((placement.cell + 1) * sourceWidth),
                                     float(sourceHeight));
     const auto paint = [&] {
-        target->DrawBitmap(found->second.bitmap.Get(), destination, float(placement.opacity),
+        target->DrawBitmap(bitmap.Get(), destination, float(placement.opacity),
                            placement.sampling == ImageSampling::Nearest
                                ? D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR
                                : D2D1_BITMAP_INTERPOLATION_MODE_LINEAR,
@@ -1443,7 +1551,10 @@ Canvas::Canvas(LayerTag, Canvas& owner, ID2D1RenderTarget* destination, SurfaceS
 
 uint64_t Canvas::trackedBytes() const {
     return impl_->stats_.surfaceBytes + impl_->uploadedBytes_ + impl_->stats_.pixelBytes +
-           impl_->stats_.legacyBitmapBytes + impl_->stats_.legacySourceBytes + impl_->transientBytes_;
+           impl_->stats_.legacyBitmapBytes + impl_->stats_.legacySourceBytes + impl_->transientBytes_ +
+           impl_->stats_.particleAtlasBytes + impl_->stats_.particleScratchBytes +
+           impl_->spriteColors_.capacity() * sizeof(D2D1_COLOR_F) +
+           impl_->spriteTransforms_.capacity() * sizeof(D2D1_MATRIX_3X2_F);
 }
 
 void Canvas::trackMemory() {

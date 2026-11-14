@@ -1,0 +1,191 @@
+id: "com.cyberdesktop.music.zigzag-spectrum.4x2"
+name: "折线频谱"
+version: "1.0.0"
+author: "CyberDesktop"
+abi_version: 1
+entry: "plugin.dll"
+layouts {
+    id: "4x2"
+    name: "4×2（宽×高）"
+    cells {}
+    cells { a: 1 }
+    cells { a: 2 }
+    cells { a: 3 }
+    cells { b: 1 }
+    cells { a: 1 b: 1 }
+    cells { a: 2 b: 1 }
+    cells { a: 3 b: 1 }
+    allowed_rotations: 0
+    is_default: true
+}
+layouts {
+    id: "4x1"
+    name: "4×1（宽×高）"
+    cells {}
+    cells { a: 1 }
+    cells { a: 2 }
+    cells { a: 3 }
+    allowed_rotations: 0
+}
+footprint_rules { min_cells: 4 max_cells: 8 max_columns: 4 max_rows: 2 }
+capabilities: AUDIO_FFT
+required_services { id: "audio.spectrum" version: 1 }
+description: "48 根频谱柱沿折线轨道伸缩，独立响应频段与峰值回落。支持 4×1、4×2；亮、暗、彩主题，四边各留 6px。"
+content_padding: 6
+preview: "preview.png"
+tags: "简约"
+tags: "音乐"
+settings_page {
+    title: "折线频谱设置"
+    fields {
+        id: "gain"
+        label: "灵敏度"
+        type: NUMBER
+        section: "音频"
+        minimum: 0.25
+        maximum: 5
+        step: 0.1
+        number_default: 1.8
+    }
+    fields { id: "reduced_motion" label: "减少动态" type: TOGGLE section: "显示" bool_default: false }
+    fields {
+        id: "show_background"
+        label: "显示背景"
+        type: TOGGLE
+        section: "外观"
+        bool_default: true
+
+        localized {
+            key: "en"
+            value { label: "Show background" section: "Appearance" }
+        }
+    }
+    fields {
+        id: "show_shadow"
+        label: "背景阴影"
+        type: TOGGLE
+        section: "外观"
+        bool_default: true
+
+        localized {
+            key: "en"
+            value { label: "Background shadow" section: "Appearance" }
+        }
+    }
+    fields {
+        id: "background"
+        label: "背景颜色"
+        type: COLOR
+        section: "外观"
+        color_default: 4160421375
+
+        localized {
+            key: "en"
+            value { label: "Background color" section: "Appearance" }
+        }
+    }
+    fields {
+        id: "background_fill"
+        label: "背景填充"
+        type: CHOICE
+        section: "外观"
+        text_default: "solid"
+        choices {
+            value: "solid"
+            label: "纯色"
+            localized_labels { key: "en" value: "Solid" }
+        }
+        choices {
+            value: "linear"
+            label: "线性渐变"
+            localized_labels { key: "en" value: "Linear gradient" }
+        }
+        localized {
+            key: "en"
+            value { label: "Background fill" section: "Appearance" }
+        }
+    }
+    fields {
+        id: "background_gradient_end"
+        label: "渐变终点颜色"
+        type: COLOR
+        section: "外观"
+        color_default: 4160421375
+        description: "仅在线性渐变背景下生效。"
+        localized {
+            key: "en"
+            value {
+                label: "Gradient end color"
+                description: "Used only with a linear gradient background."
+                section: "Appearance"
+            }
+        }
+    }
+    fields {
+        id: "background_gradient_angle"
+        label: "渐变角度（°）"
+        type: INTEGER
+        section: "外观"
+        integer_default: 90
+        minimum: 0
+        maximum: 360
+        step: 1
+        description: "仅控制背景渐变方向。"
+        localized {
+            key: "en"
+            value {
+                label: "Gradient angle"
+                description: "Changes only the background gradient direction."
+                section: "Appearance"
+            }
+        }
+    }
+    fields {
+        id: "accent"
+        label: "频谱起始颜色"
+        type: COLOR
+        section: "外观"
+        color_default: 2041376255
+
+        localized {
+            key: "en"
+            value { label: "Spectrum start color" section: "Appearance" }
+        }
+    }
+    fields {
+        id: "release_ms"
+        label: "回落时间（毫秒）"
+        type: NUMBER
+        section: "音频"
+        minimum: 60
+        maximum: 500
+        step: 10
+        number_default: 170
+    }
+    fields {
+        id: "secondary"
+        label: "频谱末端颜色"
+        type: COLOR
+        section: "外观"
+        color_default: 2194130687
+
+        localized {
+            key: "en"
+            value { label: "Spectrum end color" section: "Appearance" }
+        }
+    }
+    fields {
+        id: "background_corner_radius"
+        label: "背景圆角"
+        type: INTEGER
+        section: "外观"
+        integer_default: 12
+        minimum: 0
+        maximum: 32
+        step: 1
+        localized {
+            key: "en"
+            value { label: "Background corner radius" section: "Appearance" }
+        }
+    }
+}

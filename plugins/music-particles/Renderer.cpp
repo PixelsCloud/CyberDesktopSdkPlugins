@@ -1,5 +1,6 @@
 #include "plugins/music-particles/Renderer.h"
 
+#include <CyberCanvas/Path.h>
 #include <CyberCanvas/Sprites.h>
 #include <sdk/Appearance.h>
 #include <sdk/Canvas.h>
@@ -9,8 +10,10 @@
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <numbers>
 
 #include "plugins/music-particles/Model.h"
+#include "plugins/music-particles/RotorGeometry.h"
 
 namespace musicparticles {
 namespace {
@@ -63,7 +66,66 @@ struct Renderer::Impl {
     cdsdk::WidgetAppearance appearance = particlePalette(Kind::Vortex, cdsdk::widgetThemePalette(false));
     std::array<uint32_t, 4> colors{};
     uint64_t revision = 0;
+    cybercanvas::ComPtr<ID2D1Factory> rotorFactory;
+    cybercanvas::ComPtr<ID2D1PathGeometry> rotorBlade;
+    cybercanvas::ComPtr<ID2D1PathGeometry> rotorFold;
+    cybercanvas::ComPtr<ID2D1PathGeometry> rotorCrease;
+    void drawRotors(const Frame& frame, double unit, double ox, double oy);
 };
+
+void Renderer::Impl::drawRotors(const Frame& frame, double unit, double ox, double oy) {
+    if (!rotorBlade || rotorFactory.Get() != canvas.factory.Get()) {
+        cybercanvas::Path path(canvas.factory.Get());
+        const auto at = [](cybercanvas::Point point) {
+            return cybercanvas::Point{point.x * 100, point.y * 100};
+        };
+        path.moveTo(at(kRotorLeading[0]));
+        path.cubicTo(at(kRotorLeading[1]), at(kRotorLeading[2]), at(kRotorLeading[3]));
+        path.cubicTo(at(kRotorTrailing[2]), at(kRotorTrailing[1]), at(kRotorTrailing[0]));
+        path.close().finish();
+        rotorBlade = path.geometry(canvas.factory.Get());
+        cybercanvas::Path fold(canvas.factory.Get());
+        fold.moveTo(at(kRotorLeading[0]));
+        fold.cubicTo(at(kRotorLeading[1]), at(kRotorLeading[2]), at(kRotorLeading[3]));
+        fold.cubicTo({14, -10}, {12, -1}, {0, 0});
+        fold.close().finish();
+        rotorFold = fold.geometry(canvas.factory.Get());
+        cybercanvas::Path crease(canvas.factory.Get());
+        crease.moveTo({0, 0}, false).cubicTo({12, -1}, {14, -10}, at(kRotorLeading[3])).finish();
+        rotorCrease = crease.geometry(canvas.factory.Get());
+        rotorFactory = canvas.factory;
+    }
+    for (const auto& rotor : frame.rotors) {
+        const double x = ox + rotor.x * unit, y = oy + rotor.y * unit;
+        canvas.saved([&] {
+            D2D1::Matrix3x2F original;
+            canvas.target->GetTransform(&original);
+            for (int blade = 0; blade < 4; ++blade) {
+                const double angle = rotor.angle * 180 / std::numbers::pi + blade * 90;
+                canvas.target->SetTransform(D2D1::Matrix3x2F::Scale(float(unit), float(unit)) *
+                                            D2D1::Matrix3x2F::Rotation(float(angle)) *
+                                            D2D1::Matrix3x2F::Translation(float(x), float(y)) * original);
+                const auto color =
+                    cdsdk::mixColor(appearance.secondary, appearance.foreground, .15 + .25 * (blade % 2));
+                const D2D1_GRADIENT_STOP faceStops[]{{0, cdsdk::color(cdsdk::mixColor(color, 0xFFFFFFFF, .55))},
+                                                     {.5f, cdsdk::color(color)},
+                                                     {1, cdsdk::color(cdsdk::mixColor(color, appearance.accent, .6))}};
+                const auto face = canvas.linearGradient({18, -10}, {1, 0}, faceStops);
+                canvas.target->FillGeometry(rotorBlade.Get(), face.Get());
+                const D2D1_GRADIENT_STOP foldStops[]{{0, cdsdk::color(cdsdk::mixColor(color, appearance.accent, .45))},
+                                                     {.5f, cdsdk::color(cdsdk::mixColor(color, 0xFFFFFFFF, .38))},
+                                                     {1, cdsdk::color(cdsdk::mixColor(color, 0xFFFFFFFF, .7))}};
+                const auto fold = canvas.linearGradient({2, -8}, {10, -13}, foldStops);
+                canvas.target->FillGeometry(rotorFold.Get(), fold.Get());
+                canvas.ink(opacity(cdsdk::mixColor(color, 0xFFFFFFFF, .6), .65));
+                canvas.target->DrawGeometry(rotorCrease.Get(), canvas.brush.Get(), .55f);
+            }
+        });
+        canvas.oval(x, y, kRotorHubRadius * 100 * unit, kRotorHubRadius * 100 * unit,
+                    cdsdk::mixColor(appearance.surface, appearance.secondary, .35));
+        canvas.oval(x, y, (2.5 + .6 * rotor.pulse) * unit, (2.5 + .6 * rotor.pulse) * unit, appearance.foreground);
+    }
+}
 
 Renderer::Renderer() : impl_(std::make_unique<Impl>()) {
     configure(impl_->appearance);
@@ -125,6 +187,7 @@ bool Renderer::render(Kind kind, const Frame& particles, const CdFrame& frame, C
                         p.canvas.box(x(paddle.x - 18), y(paddle.y - 2), 36 * unit, 1.3 * unit, unit,
                                      opacity(style.foreground, .5));
                     }
+                    p.drawRotors(particles, unit, ox, oy);
                 } else if (kind == Kind::Vortex) {
                     const double pulse = std::clamp(double(particles.beatPulse), 0., 1.);
                     p.canvas.oval(x(80), y(100), 61.2 * unit, 61.2 * unit, opacity(style.secondary, .55), 1.6 * unit);

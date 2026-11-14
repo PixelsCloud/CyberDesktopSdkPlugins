@@ -35,15 +35,21 @@ struct Paddle {
     float x = 0, y = 172;
 };
 
+struct Rotor {
+    float x = 0, y = 124, angle = 0, pulse = 0;
+};
+
 struct Frame {
     std::array<Particle, 88> particles{};
     std::array<Paddle, 6> paddles{};
+    std::array<Rotor, 3> rotors{};
     std::array<Impact, 8> impacts{};
     uint32_t count = 0, awake = 0, physicsBodies = 0;
     float beatPulse = 0;
     bool active = false;
     uint64_t steps = 0, physicsNs = 0, maximumPhysicsNs = 0;
     uint64_t particleHits = 0, wallHits = 0;
+    uint64_t boosts = 0;
 };
 
 class Model final {

@@ -1,9 +1,13 @@
 #pragma once
 
+#include <cstddef>
+#include <cstdint>
+#include <functional>
 #include <memory>
 #include <numbers>
 #include <random>
 #include <span>
+#include <vector>
 
 #include "CyberCanvas/Canvas.h"
 #include "CyberCanvas/Motion.h"
@@ -18,6 +22,8 @@ struct ParticleColorKey {
 };
 
 struct ParticleSettings {
+    // Render/simulation capacity is bounded to 65,536. Physics adapters retain
+    // their separate rigid-body budgets; raising this does not raise those.
     uint32_t maximum = 256, seed = 1;
     double rate = 30, minimumLife = 1, maximumLife = 2;
     double minimumSpeed = 10, maximumSpeed = 30, direction = -90, spread = 45;
@@ -107,6 +113,10 @@ public:
     void draw(Canvas& canvas) const;
 
 private:
+    struct DrawBuffer;
+    mutable std::unique_ptr<DrawBuffer> drawBuffer_;
+    void releaseDrawBuffer();
+
     struct Particle {
         Point position, previous, velocity;
         double age = 0, life = 1;

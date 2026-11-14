@@ -9,6 +9,8 @@
 #include <memory>
 #include <numbers>
 
+#include "plugins/music-particles/RotorGeometry.h"
+
 namespace musicparticles {
 namespace {
 namespace physics = cybercanvas::physics;
@@ -27,10 +29,14 @@ struct Model::Impl {
     std::array<physics::Shape, kParticleBands> particleShapes{};
     std::array<double, 88> radii{};
     std::array<physics::Body, 6> paddles{};
+    std::array<physics::Body, 3> rotors{};
+    std::array<double, 3> rotorPulses{};
+    std::array<double, 88> rotorCooldowns{};
     std::array<cybercanvas::Point, 88> previous{};
     std::array<double, kParticleBands> hitLight{};
     std::array<Impact, 8> impacts{};
     uint64_t particleHits = 0, wallHits = 0;
+    uint64_t boosts = 0;
     size_t count;
     Drive input{};
     std::array<double, kParticleBands> bandPulses{}, attacks{}, cooldowns{};
@@ -39,6 +45,7 @@ struct Model::Impl {
     Impl(Kind value, bool measure);
     void step();
     void collectHits();
+    void rotorContacts();
 };
 
 Model::Impl::Impl(Kind value, bool measure) : kind(value), count(value == Kind::Vortex ? kParticleBands : 88) {
@@ -49,7 +56,7 @@ Model::Impl::Impl(Kind value, bool measure) : kind(value), count(value == Kind::
                                                                    .maximumBodies = 150,
                                                                    .maximumDynamicBodies = 100,
                                                                    .maximumShapes = 220,
-                                                                   .collectEvents = kind == Kind::Vortex,
+                                                                   .collectEvents = true,
                                                                    .measureTimings = measure});
     if (kind == Kind::Vortex) {
         const auto enclosure = world->createBody({.type = physics::BodyType::Static});
@@ -85,13 +92,31 @@ Model::Impl::Impl(Kind value, bool measure) : kind(value), count(value == Kind::
     world->box(walls, {1.45, .025}, {1.6, .23}, 0, material);
     world->box(walls, {1.45, .025}, {1.6, 1.78}, 0, material);
     for (size_t i = 0; i < paddles.size(); ++i) {
-        paddles[i] = world->createBody(
-            {.type = physics::BodyType::Kinematic, .position = {.36 + static_cast<double>(i) * .496, 1.72}});
+        paddles[i] =
+            world->createBody({.type = physics::BodyType::Kinematic, .position = {.36 + double(i) * .496, 1.72}});
         world->box(paddles[i], {.205, .022}, {}, 0, material);
+    }
+    for (size_t i = 0; i < rotors.size(); ++i) {
+        rotors[i] = world->createBody({.type = physics::BodyType::Kinematic,
+                                       .position = {.72 + double(i) * .88, 1.24},
+                                       .angle = double(i) * .35});
+        world->circle(rotors[i], {}, kRotorHubRadius, material);
+        for (size_t blade = 0; blade < 4; ++blade) {
+            const double angle = double(blade) * std::numbers::pi / 2;
+            for (const auto& triangle : rotorBladeMesh()) {
+                std::array<cybercanvas::Point, 3> vertices{};
+                for (size_t point = 0; point < vertices.size(); ++point) {
+                    const auto v = triangle[point];
+                    vertices[point] = {v.x * std::cos(angle) - v.y * std::sin(angle),
+                                       v.x * std::sin(angle) + v.y * std::cos(angle)};
+                }
+                world->polygon(rotors[i], vertices, material);
+            }
+        }
     }
     for (size_t i = 0; i < count; ++i) {
         radii[i] = 2.7 + (i % 4) * .3;
-        const cybercanvas::Point position{.29 + (i % 22) * .126, 1.30 + (i / 22) * .10};
+        const cybercanvas::Point position{.29 + (i % 22) * .126, 1.46 + (i / 22) * .067};
         particles[i] =
             world->createBody({.position = position, .linearDamping = .12, .angularDamping = .5, .bullet = true});
         world->circle(particles[i], {}, radii[i] / 100, material);
@@ -108,9 +133,22 @@ void Model::Impl::step() {
     if (kind == Kind::Bounce) {
         for (size_t i = 0; i < paddles.size(); ++i) {
             const auto state = world->state(paddles[i]);
-            const double target = 1.72 - .045 * input.bands[i];
-            const double distance = target - state.position.y;
+            const double distance = 1.72 - .045 * input.bands[i] - state.position.y;
             world->velocity(paddles[i], {0, std::abs(distance) < .0003 ? 0 : std::clamp(distance * 18, -.8, .8)});
+        }
+        for (size_t i = 0; i < rotors.size(); ++i) {
+            const auto state = world->state(rotors[i]);
+            const double energy = (input.bands[i * 2] + input.bands[i * 2 + 1]) * .5;
+            const double direction = i % 2 ? 1 : -1;
+            const double target = energy > .01 ? direction * (1.1 + 5.5 * energy) : 0;
+            const double speed = state.angularVelocity + (target - state.angularVelocity) * (1 - std::exp(-14 * kStep));
+            world->velocity(rotors[i], {}, std::abs(speed) < .002 ? 0 : speed);
+        }
+        for (auto& light : rotorPulses) {
+            light *= std::exp(-kStep / .12);
+            if (light < .005) {
+                light = 0;
+            }
         }
     }
     const bool kick = sound && input.beat != lastBeat;
@@ -126,6 +164,9 @@ void Model::Impl::step() {
         impact.life = std::max(0.f, impact.life - float(kStep / .16));
     }
     for (size_t i = 0; i < count; ++i) {
+        if (kind == Kind::Bounce) {
+            rotorCooldowns[i] = std::max(0., rotorCooldowns[i] - kStep);
+        }
         if (kind == Kind::Vortex) {
             // Audio excites only this fixed band. Box2D contacts transfer the
             // resulting momentum to other particles without changing identities.
@@ -180,12 +221,54 @@ void Model::Impl::step() {
     world->advance(kStep);
     if (kind == Kind::Vortex) {
         collectHits();
+    } else {
+        rotorContacts();
     }
     pulse *= std::exp(-kStep / (kind == Kind::Vortex ? .11 : .14));
     if (pulse < .005) {
         pulse = 0;
     }
     sinceInput += kStep;
+}
+
+void Model::Impl::rotorContacts() {
+    // Rotating kinematic blade shapes transfer momentum through Box2D. A
+    // bounded extra lift is allowed only on a real upward-sweeping contact.
+    for (const auto& event : world->events()) {
+        if ((event.kind != physics::EventKind::ContactBegin && event.kind != physics::EventKind::Hit) ||
+            sinceInput > .25 || input.energy <= .003) {
+            continue;
+        }
+        const auto first = world->owner(event.first), second = world->owner(event.second);
+        for (size_t rotor = 0; rotor < rotors.size(); ++rotor) {
+            if (first != rotors[rotor] && second != rotors[rotor]) {
+                continue;
+            }
+            const auto body = first == rotors[rotor] ? second : first;
+            const auto particle = std::find(particles.begin(), particles.begin() + count, body);
+            if (particle == particles.begin() + count) {
+                continue;
+            }
+            const auto index = size_t(particle - particles.begin());
+            const auto state = world->state(body), hub = world->state(rotors[rotor]);
+            const double energy = (input.bands[rotor * 2] + input.bands[rotor * 2 + 1]) * .5;
+            const double upwardSweep = hub.angularVelocity * (state.position.x - hub.position.x);
+            if (energy <= .01 || rotorCooldowns[index] > 0 || upwardSweep >= -.05 ||
+                state.position.y > hub.position.y + .10) {
+                continue;
+            }
+            const double target = -(1.65 + .85 * energy);
+            const double delta = std::clamp(target - state.velocity.y, -1.8, 0.);
+            if (delta < -.001) {
+                const double mass = std::numbers::pi * std::pow(radii[index] / 100, 2);
+                world->impulse(body, {0, mass * delta});
+                rotorPulses[rotor] = 1;
+                rotorCooldowns[index] = .12;
+                ++boosts;
+            }
+        }
+    }
+    world->discardEvents();
 }
 
 void Model::Impl::collectHits() {
@@ -261,9 +344,14 @@ void Model::suspend() {
     p.cooldowns.fill(0);
     p.hitLight.fill(0);
     p.impacts = {};
+    p.rotorPulses.fill(0);
+    p.rotorCooldowns.fill(0);
     if (p.kind == Kind::Bounce) {
         for (const auto body : p.paddles) {
             p.world->velocity(body, {});
+        }
+        for (const auto body : p.rotors) {
+            p.world->velocity(body, {}, 0);
         }
     }
 }
@@ -283,6 +371,7 @@ Frame Model::frame() const {
     result.impacts = p.impacts;
     result.particleHits = p.particleHits;
     result.wallHits = p.wallHits;
+    result.boosts = p.boosts;
     // An idle host delivers commands with elapsed=0. Keep one future tick
     // scheduled so new audio can apply its forces and wake the sleeping world.
     if (p.sinceInput <= .25) {
@@ -319,6 +408,13 @@ Frame Model::frame() const {
         for (size_t i = 0; i < p.paddles.size(); ++i) {
             const auto position = p.world->state(p.paddles[i]).position;
             result.paddles[i] = {float(position.x * 100), float(position.y * 100)};
+        }
+    }
+    if (p.kind == Kind::Bounce) {
+        for (size_t i = 0; i < p.rotors.size(); ++i) {
+            const auto state = p.world->state(p.rotors[i]);
+            result.rotors[i] = {float(state.position.x * 100), float(state.position.y * 100),
+                                float(std::remainder(state.angle, 2 * std::numbers::pi)), float(p.rotorPulses[i])};
         }
     }
     return result;

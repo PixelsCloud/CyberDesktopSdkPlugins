@@ -102,8 +102,18 @@ int main() {
         wind.advance(.02);
         check("wind applies acceleration", wind.particles()[0].velocity.x > 0);
         check("hard capacity cannot be exceeded", rejects([] {
-                  ParticleEmitter invalid({.maximum = 1025});
+                  ParticleEmitter invalid({.maximum = 65537});
               }));
+        {
+            ParticleSettings large;
+            large.maximum = 10000;
+            large.rate = 0;
+            ParticleEmitter many(large);
+            many.burst(10000);
+            check("large visual emitters retain their explicitly budgeted capacity", many.stats().alive == 10000);
+            many.burst(20);
+            check("large visual emitters still enforce their configured budget", many.stats().dropped == 20);
+        }
         check("unknown emission shape rejected", rejects([] {
                   ParticleEmitter invalid({.shape = static_cast<EmissionShape>(99)});
               }));

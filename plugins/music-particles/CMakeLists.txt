@@ -4,7 +4,7 @@ cd_plugin_canvas_license(box2d CD_PARTICLE_BOX_LICENSE)
 cd_plugin_canvas_license(tweeny CD_PARTICLE_TWEENY_LICENSE)
 cd_plugin_canvas_license(yoga CD_PARTICLE_YOGA_LICENSE)
 
-add_library(cd_music_particles_core STATIC AudioBands.cpp Model.cpp Worker.cpp Renderer.cpp Instance.cpp)
+add_library(cd_music_particles_core STATIC AudioBands.cpp Model.cpp Worker.cpp Renderer.cpp RotorGeometry.cpp Instance.cpp)
 target_link_libraries(cd_music_particles_core PUBLIC CyberDesktopSDK::SDK PRIVATE
     CyberCanvas::Physics2D cd_beat_machine_core cd_widget_core)
 target_include_directories(cd_music_particles_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/../..")

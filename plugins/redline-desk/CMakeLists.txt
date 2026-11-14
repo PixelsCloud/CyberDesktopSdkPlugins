@@ -83,11 +83,8 @@ add_custom_target(cd_redline_modules DEPENDS ${modules})
 add_custom_target(cd_redline_packages DEPENDS ${packages})
 
 
-add_library(cd_redline_percussion STATIC PercussionAudio.cpp)
-target_link_libraries(cd_redline_percussion PUBLIC cd_beat_machine_core)
-target_compile_options(cd_redline_percussion PRIVATE /utf-8 /W4)
-set_target_properties(cd_redline_percussion PROPERTIES MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>"
-  AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
+add_library(cd_redline_percussion ALIAS cd_percussion_audio)
+
 target_link_libraries(cd_redline_runtime PRIVATE cd_redline_percussion)
 
 include("${CMAKE_CURRENT_LIST_DIR}/../common/ThemedPhysicsTests.cmake")
