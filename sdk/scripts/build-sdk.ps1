@@ -1,6 +1,6 @@
 param([string]$VcpkgRoot = $env:VCPKG_ROOT, [string]$InstalledDirectory,
     [string]$BuildDirectory = "$PWD/build/sdk-native",
-    [string]$InstallDirectory, [ValidateRange(1, 16)][int]$Jobs = 16,
+    [string]$InstallDirectory, [ValidateRange(1, 10)][int]$Jobs = 10,
     [switch]$LibraryOnly, [switch]$SkipTests, [switch]$SkipExamples,
     [switch]$DisablePrecompiledHeaders,
     [switch]$FullPreview, [string]$QtDirectory, [string]$CubismRoot)
@@ -82,15 +82,28 @@ if (!$mask) {
     throw 'No build CPU available'
 }
 $prefix = @($InstalledDirectory)
-$previewArguments = @('-DCD_SDK_PREVIEW_LIVE2D=OFF')
+$previewArguments = @('-DCD_SDK_PREVIEW_LIVE2D=OFF', '-DCD_SDK_PREVIEW_SCENE3D=OFF')
 if ($FullPreview) {
     if ($LibraryOnly -or !$QtDirectory -or !$CubismRoot) {
         throw 'FullPreview requires QtDirectory and CubismRoot and cannot be combined with LibraryOnly.'
     }
     $prefix += $QtDirectory
-    $previewArguments = @('-DCD_SDK_PREVIEW_LIVE2D=ON', "-DCD_CUBISM_ROOT=$CubismRoot")
+    if (!(Test-Path "$InstalledDirectory/include/DiligentFX/PBR/interface/GLTF_PBR_Renderer.hpp")) {
+        throw 'FullPreview requires the pinned diligent-core[scene] static dependency. See docs/SCENE3D.md.'
+    }
+    $previewArguments = @('-DCD_SDK_PREVIEW_LIVE2D=ON', '-DCD_SDK_PREVIEW_SCENE3D=ON', "-DCD_CUBISM_ROOT=$CubismRoot")
 }
+$serial = [Threading.Mutex]::new($false, 'Local\CyberDesktop.Build.Serial')
+$ownsSerial = $false
 try {
+    while (!$ownsSerial) {
+        try {
+            $ownsSerial = $serial.WaitOne(1000)
+        }
+        catch [Threading.AbandonedMutexException] {
+            $ownsSerial = $true
+        }
+    }
     $process.ProcessorAffinity = [IntPtr]$mask
     & cmake -S $sdkRoot -B $BuildDirectory -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$($prefix -join ';')" @previewArguments "-DCD_SDK_BUILD_TOOLS=$toolsValue" "-DCD_SDK_BUILD_EXAMPLES=$examplesValue" "-DCD_SDK_BUILD_TESTS=$testsValue" "-DCMAKE_DISABLE_PRECOMPILE_HEADERS=$pchValue"
     if ($LASTEXITCODE) {
@@ -107,8 +120,21 @@ try {
         if ($LASTEXITCODE) {
             throw 'SDK install failed'
         }
+        if ($FullPreview) {
+            foreach ($executable in @('cd-sdk.exe', 'cd-sdk-preview.exe', 'cyber_scene3d_host.exe', 'cyber_live2d_host.exe')) {
+                & "$QtDirectory/bin/windeployqt.exe" --release --no-translations --no-opengl-sw --no-system-d3d-compiler `
+                    --dir "$InstallDirectory/bin" "$InstallDirectory/bin/$executable"
+                if ($LASTEXITCODE) {
+                    throw "Qt full-preview deployment failed: $executable"
+                }
+            }
+        }
     }
 }
 finally {
     $process.ProcessorAffinity = $originalAffinity
+    if ($ownsSerial) {
+        $serial.ReleaseMutex()
+    }
+    $serial.Dispose()
 }

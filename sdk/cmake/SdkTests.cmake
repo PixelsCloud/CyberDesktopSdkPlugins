@@ -1,4 +1,19 @@
 add_executable(cd_default_appearance_tests EXCLUDE_FROM_ALL tests/DefaultAppearanceTest.cpp)
+add_executable(cd_scene3d_contract_tests EXCLUDE_FROM_ALL tests/Scene3DAbi.c tests/Scene3DContract.cpp)
+target_link_libraries(cd_scene3d_contract_tests PRIVATE "$<TARGET_FILE:cd_sdk_core>")
+add_dependencies(cd_scene3d_contract_tests cd_sdk_core)
+# Deliberately compile against only the generated installation-layout headers.
+# No source include root, private core, PCH, Qt or Diligent dependency is allowed.
+target_include_directories(cd_scene3d_contract_tests PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/include")
+target_compile_options(cd_scene3d_contract_tests PRIVATE /utf-8)
+target_compile_options(cd_scene3d_contract_tests PRIVATE "$<$<COMPILE_LANGUAGE:C>:/std:c11>")
+set_target_properties(cd_scene3d_contract_tests PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
+    DISABLE_PRECOMPILE_HEADERS ON UNITY_BUILD OFF)
+if(CD_SDK_BUILD_TESTS)
+    set_target_properties(cd_scene3d_contract_tests PROPERTIES EXCLUDE_FROM_ALL FALSE)
+    add_test(NAME scene3d_abi COMMAND cd_scene3d_contract_tests)
+    set_tests_properties(scene3d_abi PROPERTIES TIMEOUT 10)
+endif()
 add_executable(cd_widget_shadow_tests EXCLUDE_FROM_ALL tests/WidgetShadowTest.cpp)
 add_executable(cd_plugin_margin_audit EXCLUDE_FROM_ALL tests/PluginMarginAudit.cpp)
 target_link_libraries(cd_plugin_margin_audit PRIVATE cd_sdk_tool_support cd_sdk_rendering nlohmann_json::nlohmann_json d3d11)

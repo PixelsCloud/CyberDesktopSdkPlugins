@@ -2,6 +2,8 @@
 
 ## SDK 1.4.0 / CyberCanvas 1.2.0 (development validation)
 
+- Adds optional `render.scene3d` ABI 1, isolated hardware PBR/glTF worker, public C++ facade, bounded capabilities/status, metadata animation choices, file-path settings editor, ORBIT plugin and explicit standalone GPU preview/export. Normal Desktop display does not read back pixels. See [SCENE3D.md](docs/SCENE3D.md).
+
 - Adds all 33 active public plugin families, family/ID dependency selection and an installable
   distribution declaring shared runtime, atlas and font dependencies. Adds basic/full public preview
   profiles, actual isolated character images and Live2D rendering, native dynamic settings and input,

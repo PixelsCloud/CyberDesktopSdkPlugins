@@ -16,6 +16,7 @@
 #include "runtime/live2d/Model.h"
 #include "runtime/live2d/Protocol.h"
 #include "runtime/live2d/ShaderCache.h"
+#include "runtime/render-bridge/ProducerPool.h"
 #undef D3DCompile
 #include <Rendering/D3D11/CubismDeviceInfo_D3D11.hpp>
 
@@ -75,12 +76,8 @@ public:
 
 private:
     struct Slot {
-        ComPtr<ID3D11Texture2D> texture;
-        ComPtr<ID3D11RenderTargetView> target;
-        ComPtr<IDXGIKeyedMutex> mutex;
         ComPtr<ID3D11Query> begin, end, disjoint;
         bool measured = false;
-        bool pending = false;
     };
 
     void send(const QJsonObject& message) {
@@ -139,34 +136,20 @@ private:
                                          nullptr, &context_))) {
                 throw Failure("D3D11 device creation failed");
             }
-            ComPtr<ID3D11Device1> device1;
-            if (FAILED(device_.As(&device1))) {
-                throw Failure("D3D11.1 is required");
-            }
             const auto handles = message.value("handles").toArray();
             if (handles.size() != int(slots_.size())) {
                 throw Failure("Invalid surface slots");
             }
-            for (int i = 0; i < handles.size(); ++i) {
+            std::array<std::uint64_t, 3> values{};
+            for (int index = 0; index < handles.size(); ++index) {
                 bool valid = false;
-                const auto raw = handles[i].toString().toULongLong(&valid);
-                if (!valid || !raw) {
+                values[index] = handles[index].toString().toULongLong(&valid);
+                if (!valid || !values[index]) {
                     throw Failure("Invalid surface handle");
                 }
-                HANDLE handle = reinterpret_cast<HANDLE>(quintptr(raw));
-                auto& slot = slots_[i];
-                const auto result = device1->OpenSharedResource1(handle, IID_PPV_ARGS(&slot.texture));
-                CloseHandle(handle);
-                if (FAILED(result) || FAILED(slot.texture.As(&slot.mutex)) ||
-                    FAILED(device_->CreateRenderTargetView(slot.texture.Get(), nullptr, &slot.target))) {
-                    throw Failure("Shared surface open failed");
-                }
-                D3D11_TEXTURE2D_DESC desc{};
-                slot.texture->GetDesc(&desc);
-                if (desc.Width != UINT(width) || desc.Height != UINT(height) ||
-                    desc.Format != DXGI_FORMAT_R8G8B8A8_UNORM) {
-                    throw Failure("Shared surface contract mismatch");
-                }
+            }
+            if (!producer_.open(device_.Get(), values, width, height, DXGI_FORMAT_R8G8B8A8_UNORM)) {
+                throw Failure(QString::fromStdString(producer_.error()));
             }
             suppressErrorUi();
             const auto progress = [&](const QString& path) {
@@ -240,7 +223,9 @@ private:
             if (slot < 0 || slot >= int(slots_.size())) {
                 throw Failure("Invalid frame acknowledgement");
             }
-            slots_[slot].pending = false;
+            if (!producer_.acknowledge(slot, 0)) {
+                throw Failure(QString::fromStdString(producer_.error()));
+            }
         } else {
             throw Failure("Unexpected worker message");
         }
@@ -282,15 +267,12 @@ private:
         clock_.restart();
         for (int i = 0; i < int(slots_.size()); ++i) {
             auto& slot = slots_[i];
-            if (slot.pending) {
+            const int acquired = producer_.acquire(i);
+            if (acquired == 0) {
                 continue;
             }
-            const HRESULT acquired = slot.mutex->AcquireSync(0, 0);
-            if (acquired == WAIT_TIMEOUT) {
-                continue;
-            }
-            if (acquired != S_OK) {
-                throw Failure("Shared surface synchronization lost");
+            if (acquired < 0) {
+                throw Failure(QString::fromStdString(producer_.error()));
             }
 #ifdef CD_LIVE2D_TEST_WORKER
             if (fault_ == "owned-crash") {
@@ -330,22 +312,21 @@ private:
             context_->End(slot.begin.Get());
             QElapsedTimer work;
             work.start();
-            model_->draw(context_.Get(), antialiasedTarget_ ? antialiasedTarget_.Get() : slot.target.Get(), delta);
+            model_->draw(context_.Get(), antialiasedTarget_ ? antialiasedTarget_.Get() : producer_.target(i), delta);
             if (antialiased_) {
-                context_->ResolveSubresource(slot.texture.Get(), 0, antialiased_.Get(), 0, DXGI_FORMAT_R8G8B8A8_UNORM);
+                context_->ResolveSubresource(producer_.texture(i), 0, antialiased_.Get(), 0,
+                                             DXGI_FORMAT_R8G8B8A8_UNORM);
             }
             const double cpuMs = work.nsecsElapsed() / 1e6;
             context_->End(slot.end.Get());
             context_->End(slot.disjoint.Get());
             slot.measured = true;
-            if (FAILED(slot.mutex->ReleaseSync(1))) {
-                throw Failure("Shared surface release failed");
+            if (!producer_.publish(context_.Get(), i, ++sequence_)) {
+                throw Failure(QString::fromStdString(producer_.error()));
             }
-            context_->Flush();
-            slot.pending = true;
             send({{"type", "frame"},
                   {"slot", i},
-                  {"sequence", QString::number(++sequence_)},
+                  {"sequence", QString::number(sequence_)},
                   {"inputSequence", inputSequence_},
                   {"animation", model_->animation()},
                   {"cpuMs", cpuMs},
@@ -368,6 +349,7 @@ private:
     ComPtr<ID3D11Texture2D> antialiased_;
     ComPtr<ID3D11RenderTargetView> antialiasedTarget_;
     std::array<Slot, 3> slots_;
+    cd::renderbridge::ProducerPool producer_;
     std::unique_ptr<Model> model_;
     quint64 sequence_ = 0;
     QString inputSequence_;

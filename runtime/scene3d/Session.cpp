@@ -1,0 +1,622 @@
+#include "runtime/scene3d/Session.h"
+
+#include <Windows.h>
+#include <d3d11.h>
+#include <dxgi1_2.h>
+#include <dxgi1_4.h>
+#include <wrl/client.h>
+
+#include <QCoreApplication>
+#include <QElapsedTimer>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QLocalServer>
+#include <QLocalSocket>
+#include <QPointer>
+#include <QSize>
+#include <QString>
+#include <QThread>
+#include <QTimer>
+#include <QUuid>
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cstdint>
+#include <type_traits>
+#include <utility>
+
+#include "runtime/render-bridge/Packet.h"
+#include "runtime/render-bridge/SurfacePool.h"
+#include "runtime/render-bridge/WorkerProcess.h"
+
+namespace cd::scene3d {
+namespace {
+using Handle = std::unique_ptr<void, decltype(&CloseHandle)>;
+using Desktop = std::unique_ptr<std::remove_pointer_t<HDESK>, decltype(&CloseDesktop)>;
+using Microsoft::WRL::ComPtr;
+constexpr int kMaximumWorkers = 4;
+std::atomic_int workers{0};
+std::atomic<std::uint64_t> reservedGpu{0};
+constexpr std::uint64_t kAggregateBudget = 768ull * 1024 * 1024;
+
+struct Admission {
+    Desktop desktop{nullptr, &CloseDesktop};
+    bool counted = false;
+    std::uint64_t gpu = 0;
+    ~Admission();
+};
+
+Admission::~Admission() {
+    if (counted) {
+        --workers;
+    }
+    reservedGpu.fetch_sub(gpu);
+}
+}  // namespace
+
+struct Session::Impl : public QObject {
+    explicit Impl(Session& owner);
+    ~Impl() override;
+    Session& owner;
+    renderbridge::SurfacePool pool;
+    QLocalServer server;
+    QPointer<QLocalSocket> socket;
+    QPointer<renderbridge::WorkerProcess> process;
+    Handle job{nullptr, &CloseHandle};
+    std::shared_ptr<Admission> admission;
+    QTimer health, retry, idle, inputTimer, resizeTimer;
+    QSize pendingSize;
+    bool resizeReady = false;
+    QJsonObject pendingInput;
+    QElapsedTimer progress, loading, pendingClock;
+    QByteArray inputBuffer;
+    QString asset, error;
+    QJsonObject options, information;
+    QSize size;
+    ComPtr<ID3D11Device> device;
+    ComPtr<ID3D11Device> failedDevice;
+    std::uint64_t epoch = 0, sequence = 0, frames = 0, inputSequence = 0;
+    unsigned state = 0, retries = 0;
+    bool paused = false, ready = false, notification = false, frameExpected = false, hello = false;
+
+    void publish();
+    void closeWorker();
+    void fail(const QString& reason);
+    void start();
+    void send(QJsonObject message);
+    void flushInput();
+    void receive(const QJsonObject& message);
+    QJsonObject effectiveOptions() const;
+    ID3D11ShaderResourceView* texture(ID3D11Device* graphics, ID3D11DeviceContext* context, const QSize& output,
+                                      bool* changed);
+};
+
+Session::Impl::Impl(Session& session) : owner(session) {
+    resizeTimer.setSingleShot(true);
+    resizeTimer.setInterval(120);
+    connect(&resizeTimer, &QTimer::timeout, this, [this] {
+        resizeReady = true;
+        publish();
+    });
+    inputTimer.setSingleShot(true);
+    inputTimer.setInterval(16);
+    connect(&inputTimer, &QTimer::timeout, this, [this] {
+        flushInput();
+    });
+    server.setSocketOptions(QLocalServer::UserAccessOption);
+    connect(&server, &QLocalServer::newConnection, this, [this] {
+        while (server.hasPendingConnections()) {
+            auto* connection = server.nextPendingConnection();
+            ULONG peer = 0;
+            if (socket || !process ||
+                !GetNamedPipeClientProcessId(reinterpret_cast<HANDLE>(connection->socketDescriptor()), &peer) ||
+                peer != process->processId()) {
+                connection->abort();
+                connection->deleteLater();
+                continue;
+            }
+            socket = connection;
+            connection->setReadBufferSize(renderbridge::kMaxPacket * 4);
+            connect(connection, &QLocalSocket::readyRead, this, [this, connection] {
+                if (socket != connection) {
+                    return;
+                }
+                inputBuffer += connection->read(renderbridge::kMaxPacket * 4 + 1);
+                if (!renderbridge::consume(inputBuffer, [this](const QJsonObject& message) {
+                        receive(message);
+                    })) {
+                    fail("Invalid Scene3D IPC frame");
+                }
+            });
+            connect(connection, &QLocalSocket::disconnected, this, [this, connection] {
+                if (socket == connection && state != 0 && state != 3) {
+                    fail("Scene3D worker disconnected");
+                }
+            });
+        }
+    });
+    health.setInterval(250);
+    connect(&health, &QTimer::timeout, this, [this] {
+        if (state == 1 && (loading.elapsed() > 20000 || progress.elapsed() > 5000)) {
+            fail("Scene3D loading timed out");
+        } else if (state == 2 && frameExpected && !paused && progress.elapsed() > 5000 && !pool.full()) {
+            fail("Scene3D rendering timed out");
+        }
+    });
+    retry.setSingleShot(true);
+    connect(&retry, &QTimer::timeout, this, [this] {
+        if (pool.pending() && !paused && state != 3 && state != 0) {
+            publish();
+        }
+    });
+    idle.setSingleShot(true);
+    idle.setInterval(4000);
+    connect(&idle, &QTimer::timeout, this, [this] {
+        if (paused) {
+            closeWorker();
+            pool.clear();
+            device.Reset();
+            size = {};
+            state = 0;
+        }
+    });
+}
+
+Session::Impl::~Impl() {
+    closeWorker();
+}
+
+void Session::Impl::publish() {
+    if (notification) {
+        return;
+    }
+    notification = true;
+    QTimer::singleShot(0, this, [this] {
+        notification = false;
+        const auto callback = owner.onChanged;
+        if (callback) {
+            callback();
+        }
+    });
+}
+
+QJsonObject Session::Impl::effectiveOptions() const {
+    auto result = options;
+    for (const auto* property : {"yaw", "pitch", "distance"}) {
+        if (information.contains(property)) {
+            result[property] = information.value(property);
+        }
+    }
+    result["paused"] = paused || options.value("paused").toBool();
+    return result;
+}
+
+void Session::Impl::closeWorker() {
+    resizeTimer.stop();
+    resizeReady = false;
+    inputTimer.stop();
+    pendingInput = {};
+    health.stop();
+    retry.stop();
+    ready = false;
+    server.close();
+    if (socket) {
+        auto* old = socket.data();
+        socket = nullptr;
+        disconnect(old, nullptr, this, nullptr);
+        old->abort();
+        old->deleteLater();
+    }
+    job.reset();
+    if (process) {
+        auto* old = process.data();
+        process = nullptr;
+        disconnect(old, nullptr, this, nullptr);
+        old->setParent(QCoreApplication::instance());
+        // The admission and private desktop survive until the actual process
+        // supervisor has exited, including cancellation during CreateProcess.
+        const auto lifetime = admission;
+        connect(old, &QThread::finished, old, [old, lifetime] {
+            old->deleteLater();
+        });
+        old->stop();
+        if (old->isFinished()) {
+            old->deleteLater();
+        }
+    }
+    admission.reset();
+    inputBuffer.clear();
+}
+
+void Session::Impl::fail(const QString& reason) {
+    if (state == 3) {
+        return;
+    }
+    closeWorker();
+    pool.clear();
+    failedDevice = device;
+    device.Reset();
+    size = {};
+    state = 3;
+    error = reason.left(512);
+    publish();
+}
+
+void Session::Impl::send(QJsonObject message) {
+    if (!socket) {
+        return;
+    }
+    message["epoch"] = QString::number(epoch);
+    const auto packet = renderbridge::encode(message);
+    if (packet.isEmpty() || socket->bytesToWrite() > renderbridge::kMaxPacket * 2) {
+        fail("Scene3D control queue exceeded its limit");
+        return;
+    }
+    socket->write(packet);
+}
+
+void Session::Impl::start() {
+    admission = std::make_shared<Admission>();
+    if (workers.fetch_add(1) >= kMaximumWorkers) {
+        --workers;
+        fail("Scene3D instance limit reached");
+        return;
+    }
+    admission->counted = true;
+    const auto required = (pool.bytes() > 16ull * 1024 * 1024 ? 256ull : 192ull) * 1024 * 1024;
+    ComPtr<IDXGIDevice> dxgiDevice;
+    ComPtr<IDXGIAdapter> adapter;
+    ComPtr<IDXGIAdapter3> memoryAdapter;
+    DXGI_QUERY_VIDEO_MEMORY_INFO memory{};
+    if (FAILED(device.As(&dxgiDevice)) || FAILED(dxgiDevice->GetAdapter(&adapter)) ||
+        FAILED(adapter.As(&memoryAdapter)) ||
+        FAILED(memoryAdapter->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &memory)) ||
+        memory.CurrentUsage > memory.Budget || memory.Budget - memory.CurrentUsage < required + (64ull << 20)) {
+        fail("Scene3D adapter memory budget is unavailable or has insufficient headroom");
+        return;
+    }
+    auto previous = reservedGpu.load();
+    do {
+        if (previous > kAggregateBudget - required) {
+            fail("Scene3D aggregate GPU reservation budget exceeded");
+            return;
+        }
+    } while (!reservedGpu.compare_exchange_weak(previous, previous + required));
+    admission->gpu = required;
+    if (!pool.holdLifetime(admission)) {
+        fail(QString::fromStdString(pool.error()));
+        return;
+    }
+    hello = false;
+    const auto desktopName = "CyberDesktop.Scene3D." + QUuid::createUuid().toString(QUuid::WithoutBraces);
+    admission->desktop.reset(
+        CreateDesktopW(reinterpret_cast<LPCWSTR>(desktopName.utf16()), nullptr, nullptr, 0, GENERIC_ALL, nullptr));
+    job.reset(CreateJobObjectW(nullptr, nullptr));
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+    limits.BasicLimitInformation.LimitFlags =
+        JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_PROCESS_MEMORY | JOB_OBJECT_LIMIT_ACTIVE_PROCESS;
+    limits.BasicLimitInformation.ActiveProcessLimit = 1;
+    limits.ProcessMemoryLimit = 1024ull * 1024 * 1024;
+    if (!job || !admission->desktop ||
+        !SetInformationJobObject(job.get(), JobObjectExtendedLimitInformation, &limits, sizeof(limits))) {
+        fail("Cannot establish Scene3D process limits");
+        return;
+    }
+    const auto endpoint = QString("cyber-scene3d-%1-%2")
+                              .arg(QCoreApplication::applicationPid())
+                              .arg(QUuid::createUuid().toString(QUuid::WithoutBraces));
+    if (!server.listen(endpoint)) {
+        fail("Cannot create the Scene3D control channel");
+        return;
+    }
+    process = new renderbridge::WorkerProcess(owner.workerOverride.isEmpty()
+                                                  ? QCoreApplication::applicationDirPath() + "/cyber_scene3d_host.exe"
+                                                  : owner.workerOverride,
+                                              endpoint, desktopName, job.get(), this);
+    const QPointer<renderbridge::WorkerProcess> worker = process;
+    connect(process, &QThread::finished, this, [this, worker] {
+        if (worker && process == worker) {
+            fail(worker->error().isEmpty() ? "Scene3D process exited unexpectedly" : worker->error());
+        }
+    });
+    state = 1;
+    loading.start();
+    progress.start();
+    health.start();
+    process->start();
+}
+
+void Session::Impl::receive(const QJsonObject& message) {
+    if (!process || state == 3) {
+        return;
+    }
+    const auto type = message.value("type").toString();
+    if (type == "hello" && !hello && state == 1 && message.value("version").toInt() == 1) {
+        hello = true;
+        Handle child(OpenProcess(PROCESS_DUP_HANDLE, FALSE, DWORD(process->processId())), &CloseHandle);
+        std::array<std::uint64_t, 3> duplicated{};
+        if (!child || !pool.duplicateHandles(child.get(), duplicated)) {
+            fail("Cannot transfer Scene3D surfaces");
+            return;
+        }
+        QJsonArray handles;
+        for (const auto handle : duplicated) {
+            handles.append(QString::number(handle));
+        }
+        ComPtr<IDXGIDevice> dxgi;
+        ComPtr<IDXGIAdapter> adapter;
+        DXGI_ADAPTER_DESC description{};
+        if (FAILED(device.As(&dxgi)) || FAILED(dxgi->GetAdapter(&adapter)) || FAILED(adapter->GetDesc(&description))) {
+            fail("Cannot identify the Scene3D adapter");
+            return;
+        }
+        send({{"type", "load"},
+              {"version", 1},
+              {"asset", asset},
+              {"options", effectiveOptions()},
+              {"width", size.width()},
+              {"height", size.height()},
+              {"handles", handles},
+              {"adapterLow", static_cast<qint64>(description.AdapterLuid.LowPart)},
+              {"adapterHigh", static_cast<int>(description.AdapterLuid.HighPart)},
+              {"gpuBudget", QString::number(admission->gpu - pool.bytes())},
+              {"fault", owner.injectedFault}});
+        return;
+    }
+    if (message.value("epoch").toString() != QString::number(epoch)) {
+        fail("Scene3D response belongs to a stale output epoch");
+        return;
+    }
+    if (type == "progress" && state == 1) {
+        progress.restart();
+    } else if (type == "ready" && state == 1) {
+        information = message;
+        ready = true;
+        frameExpected = true;
+        progress.restart();
+    } else if (type == "frame" && ready) {
+        bool valid = false;
+        const auto next = message.value("sequence").toString().toULongLong(&valid);
+        if (!valid || !pool.enqueue(message.value("slot").toInt(-1), next,
+                                    message.value("inputSequence").toString().toULongLong())) {
+            fail("Invalid Scene3D frame sequence");
+            return;
+        }
+        sequence = next;
+        information["cpuMs"] = message.value("cpuMs");
+        information["gpuMs"] = message.value("gpuMs");
+        information["gpuSamples"] = message.value("gpuSamples");
+        information["gpuBytes"] = message.value("gpuBytes");
+        information["privateBytes"] = message.value("privateBytes");
+        information["selectedNode"] = message.value("selectedNode");
+        information["hit"] = message.value("hit");
+        information["yaw"] = message.value("yaw");
+        information["pitch"] = message.value("pitch");
+        information["distance"] = message.value("distance");
+        progress.restart();
+        if (!pendingClock.isValid()) {
+            pendingClock.start();
+        }
+        publish();
+    } else if (type == "error") {
+        fail(message.value("message").toString("Scene3D loading failed"));
+    } else {
+        fail("Unexpected Scene3D protocol state");
+    }
+}
+
+ID3D11ShaderResourceView* Session::Impl::texture(ID3D11Device* graphics, ID3D11DeviceContext* context,
+                                                 const QSize& output, bool* changed) {
+    if (changed) {
+        *changed = false;
+    }
+    if (state == 3 && graphics && failedDevice && graphics != failedDevice.Get()) {
+        failedDevice.Reset();
+        state = 1;
+        error.clear();
+    }
+    if (paused || asset.isEmpty() || state == 3 || !graphics || !context) {
+        return nullptr;
+    }
+    if (output.width() <= 0 || output.height() <= 0 || output.width() > 2048 || output.height() > 2048) {
+        fail("Scene3D output exceeds the 2048 pixel edge budget");
+        return nullptr;
+    }
+    if (device.Get() == graphics && size != output && size.isValid()) {
+        if (pendingSize != output || (!resizeTimer.isActive() && !resizeReady)) {
+            pendingSize = output;
+            resizeReady = false;
+            resizeTimer.start();
+        }
+        if (!resizeReady) {
+            return pool.view();
+        }
+    }
+    if (!pool.matches(graphics, output.width(), output.height())) {
+        closeWorker();
+        pool.clear();
+        ++epoch;
+        sequence = 0;
+        retries = 0;
+        pendingClock.invalidate();
+        device = graphics;
+        size = output;
+        if (!pool.reset(graphics, output.width(), output.height(), DXGI_FORMAT_B8G8R8A8_UNORM)) {
+            fail(QString::fromStdString(pool.error()));
+            return nullptr;
+        }
+        start();
+    }
+    const auto adopted = pool.adopt(context);
+    if (adopted.failed) {
+        fail(QString::fromStdString(pool.error()));
+        return nullptr;
+    }
+    for (unsigned index = 0; index < adopted.count; ++index) {
+        const auto& frame = adopted.retired[index];
+        if (frame.adopted) {
+            ++frames;
+            inputSequence = frame.input;
+            if (state != 2) {
+                publish();
+            }
+            state = 2;
+            frameExpected =
+                effectiveOptions().value("animate").toBool() && !effectiveOptions().value("paused").toBool();
+            if (!frameExpected) {
+                health.stop();
+            }
+        }
+        send({{"type", "ack"}, {"slot", frame.slot}, {"sequence", QString::number(frame.sequence)}});
+    }
+    if (adopted.pending && !retry.isActive()) {
+        if (pendingClock.isValid() && pendingClock.elapsed() > 1500) {
+            fail("Scene3D GPU output did not become available before its deadline");
+            return nullptr;
+        }
+        retry.start(std::min(32U, 4U << std::min(3U, retries++)));
+    } else if (!adopted.pending) {
+        retries = 0;
+        pendingClock.invalidate();
+    }
+    if (changed) {
+        *changed = adopted.changed;
+    }
+    return pool.view();
+}
+
+Session::Session(QObject* parent) : QObject(parent), impl_(std::make_unique<Impl>(*this)) {}
+
+Session::~Session() = default;
+
+void Session::configure(const QString& asset, const QJsonObject& options) {
+    const bool reload = asset != impl_->asset || impl_->state == 3;
+    for (const auto* property : {"yaw", "pitch", "distance"}) {
+        if (options.value(property) != impl_->options.value(property)) {
+            impl_->information[property] = options.value(property);
+        }
+    }
+    impl_->asset = asset;
+    impl_->options = options;
+    if (reload || asset.isEmpty()) {
+        impl_->closeWorker();
+        impl_->pool.clear();
+        impl_->device.Reset();
+        impl_->failedDevice.Reset();
+        impl_->size = {};
+        impl_->state = asset.isEmpty() ? 0 : 1;
+        impl_->error.clear();
+        impl_->information = {};
+        impl_->publish();
+    } else if (impl_->ready) {
+        impl_->frameExpected = true;
+        impl_->progress.restart();
+        impl_->health.start();
+        impl_->send({{"type", "options"}, {"options", impl_->effectiveOptions()}});
+    }
+}
+
+void Session::Impl::flushInput() {
+    inputTimer.stop();
+    if (pendingInput.isEmpty() || !ready || paused) {
+        pendingInput = {};
+        return;
+    }
+    frameExpected = true;
+    progress.restart();
+    health.start();
+    auto command = std::exchange(pendingInput, {});
+    command["type"] = "input";
+    send(command);
+}
+
+void Session::input(const QJsonObject& event) {
+    if (!impl_->ready || impl_->paused) {
+        return;
+    }
+    if (event.value("kind").toInt(-1) == 0) {
+        impl_->pendingInput = event;
+        if (!impl_->inputTimer.isActive()) {
+            impl_->inputTimer.start();
+        }
+    } else {
+        impl_->flushInput();
+        impl_->pendingInput = event;
+        impl_->flushInput();
+    }
+}
+
+void Session::setPaused(bool paused) {
+    if (paused == impl_->paused) {
+        return;
+    }
+    impl_->paused = paused;
+    if (paused) {
+        impl_->resizeTimer.stop();
+        impl_->resizeReady = false;
+        impl_->inputTimer.stop();
+        impl_->pendingInput = {};
+        impl_->retry.stop();
+        impl_->health.stop();
+        impl_->idle.start();
+    } else {
+        impl_->idle.stop();
+    }
+    if (impl_->ready) {
+        impl_->send({{"type", "options"}, {"options", impl_->effectiveOptions()}});
+        impl_->progress.restart();
+        if (!paused) {
+            impl_->frameExpected = true;
+            impl_->health.start();
+        }
+    }
+    impl_->publish();
+}
+
+void Session::stop() {
+    impl_->idle.stop();
+    impl_->closeWorker();
+    impl_->pool.clear();
+    impl_->device.Reset();
+    impl_->failedDevice.Reset();
+    impl_->size = {};
+    impl_->state = 0;
+}
+
+ID3D11ShaderResourceView* Session::texture(ID3D11Device* device, ID3D11DeviceContext* context, const QSize& size,
+                                           bool* changed) {
+    return impl_->texture(device, context, size, changed);
+}
+
+QJsonObject Session::snapshot() const {
+    auto result = impl_->information;
+    result["state"] = static_cast<int>(impl_->state);
+    result["message"] = impl_->error;
+    result["frames"] = QString::number(impl_->frames);
+    result["epoch"] = QString::number(impl_->epoch);
+    result["inputSequence"] = QString::number(impl_->inputSequence);
+    result["hostGpuBytes"] = QString::number(impl_->pool.bytes());
+    result["pid"] = impl_->process ? impl_->process->processId() : 0;
+    result["activeTimers"] = int(impl_->health.isActive()) + int(impl_->retry.isActive()) +
+                             int(impl_->idle.isActive()) + int(impl_->inputTimer.isActive()) +
+                             int(impl_->resizeTimer.isActive());
+    return result;
+}
+
+void Session::resourceAccount(void* context, void* (*reserve)(void*, std::uint64_t)) {
+    impl_->pool.resourceAccount(context, reserve);
+}
+
+unsigned Session::state() const {
+    return impl_->state;
+}
+
+int Session::selectedNode() const {
+    return impl_->information.value("selectedNode").toInt(-1);
+}
+
+std::uint64_t Session::inputSequence() const {
+    return impl_->inputSequence;
+}
+
+}  // namespace cd::scene3d

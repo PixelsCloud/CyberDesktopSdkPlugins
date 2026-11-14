@@ -1,0 +1,27 @@
+#pragma once
+#include <sdk/Settings.h>
+
+#include <memory>
+#include <span>
+#include <vector>
+
+namespace cd::orbit {
+class Instance final {
+public:
+    explicit Instance(const CdCreateContext& context);
+    ~Instance();
+    CdResult render(const CdFrame& frame);
+    void input(const CdInput& event);
+    void layoutChanged(const CdLayout& layout);
+    CdResult applySettings(const CdSettingValue* values, uint32_t count);
+    std::vector<uint8_t> saveState();
+    CdResult restoreState(std::span<const uint8_t> bytes);
+    void invalidate();
+    cdsdk::Settings settings;
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+    CdResult configure(const cdsdk::Settings& values);
+};
+}  // namespace cd::orbit

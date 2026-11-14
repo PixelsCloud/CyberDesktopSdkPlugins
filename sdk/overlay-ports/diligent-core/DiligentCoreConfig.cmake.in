@@ -1,0 +1,25 @@
+@PACKAGE_INIT@
+include(CMakeFindDependencyMacro)
+find_dependency(xxHash CONFIG)
+if(@CD_DILIGENT_HAS_SCENE@)
+    find_dependency(PNG)
+    find_dependency(JPEG)
+    find_dependency(TIFF)
+    find_dependency(LibLZMA)
+    find_dependency(ZLIB)
+    set(_cd_scene_dependencies PNG::PNG JPEG::JPEG TIFF::TIFF ZLIB::ZLIB LibLZMA::LibLZMA)
+endif()
+if(NOT TARGET DiligentCore::D3D11)
+    find_library(_cd_diligent_static NAMES DiligentCore PATHS "${PACKAGE_PREFIX_DIR}/lib" NO_DEFAULT_PATH REQUIRED)
+    add_library(DiligentCore::D3D11 INTERFACE IMPORTED)
+    set_target_properties(DiligentCore::D3D11 PROPERTIES
+        INTERFACE_INCLUDE_DIRECTORIES "${PACKAGE_PREFIX_DIR}/include"
+        INTERFACE_COMPILE_DEFINITIONS "PLATFORM_WIN32=1;D3D11_SUPPORTED=1;D3D12_SUPPORTED=0;GL_SUPPORTED=0;GLES_SUPPORTED=0;VULKAN_SUPPORTED=0;METAL_SUPPORTED=0;WEBGPU_SUPPORTED=0;ENGINE_DLL=0"
+        INTERFACE_LINK_LIBRARIES "${_cd_diligent_static};xxHash::xxhash;${_cd_scene_dependencies};d3d11;dxgi;d3dcompiler;shlwapi"
+    )
+    unset(_cd_diligent_static CACHE)
+endif()
+if(@CD_DILIGENT_HAS_SCENE@ AND NOT TARGET DiligentCore::Scene)
+    add_library(DiligentCore::Scene INTERFACE IMPORTED)
+    set_target_properties(DiligentCore::Scene PROPERTIES INTERFACE_LINK_LIBRARIES DiligentCore::D3D11)
+endif()

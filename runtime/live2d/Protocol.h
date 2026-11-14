@@ -1,17 +1,12 @@
 #pragma once
-
-#include <QByteArray>
-#include <QJsonObject>
-#include <functional>
+#include "runtime/render-bridge/Packet.h"
 
 namespace cd::live2d {
 constexpr int kProtocolVersion = 1;
-constexpr int kMaxPacket = 64 * 1024;
-constexpr int kMaxSurfaceEdge = 4096;
-constexpr quint64 kMaxSurfacePixels = 8ull * 1024 * 1024;
-
-bool validSurfaceSize(int width, int height);
-
-QByteArray encode(const QJsonObject& message);
-bool consume(QByteArray& buffer, const std::function<void(const QJsonObject&)>& callback);
+using cd::renderbridge::consume;
+using cd::renderbridge::encode;
+using cd::renderbridge::kMaxPacket;
+using cd::renderbridge::kMaxSurfaceEdge;
+using cd::renderbridge::kMaxSurfacePixels;
+using cd::renderbridge::validSurfaceSize;
 }  // namespace cd::live2d

@@ -164,6 +164,7 @@ message SettingField {
         PLAIN = 0;
         DIRECTORY = 1;
         MULTILINE = 2;
+        FILE_PATH = 3;
     }
 
     TextEditor text_editor = 17;  // Optional TEXT editor hint; value remains UTF-8 TEXT.

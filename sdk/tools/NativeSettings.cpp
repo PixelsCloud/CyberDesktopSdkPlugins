@@ -322,7 +322,8 @@ void showSettings(HWND owner, NativeInstance& instance, const pb::SettingsPage& 
         } else
             editor = create(L"EDIT", L"", WS_BORDER | ES_AUTOHSCROLL | WS_TABSTOP, 270, y, 220, 26);
         HWND browse = nullptr;
-        if (field.type() == pb::TEXT && field.text_editor() == pb::SettingField::DIRECTORY) {
+        if (field.type() == pb::TEXT && (field.text_editor() == pb::SettingField::DIRECTORY ||
+                                         field.text_editor() == pb::SettingField::FILE_PATH)) {
             SetWindowPos(editor, nullptr, 270, y, 140, 26, SWP_NOZORDER);
             browse = create(L"BUTTON", L"Browse…", BS_PUSHBUTTON | WS_TABSTOP, 415, y, 75, 26);
         }
@@ -395,7 +396,10 @@ LRESULT CALLBACK SettingsWindow::proc(HWND window, UINT message, WPARAM w, LPARA
                                                IID_PPV_ARGS(dialog.GetAddressOf())))) {
                     DWORD options = 0;
                     dialog->GetOptions(&options);
-                    dialog->SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM);
+                    dialog->SetOptions(options | FOS_FORCEFILESYSTEM |
+                                       (control.field.get().text_editor() == pb::SettingField::DIRECTORY
+                                            ? FOS_PICKFOLDERS
+                                            : FOS_FILEMUSTEXIST));
                     if (SUCCEEDED(dialog->Show(window))) {
                         Microsoft::WRL::ComPtr<IShellItem> folder;
                         PWSTR path = nullptr;

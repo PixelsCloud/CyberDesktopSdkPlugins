@@ -31,3 +31,4 @@ if(TARGET cd_sdk_preview)
 endif()
 
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/PreviewLive2D.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/PreviewScene3D.cmake")

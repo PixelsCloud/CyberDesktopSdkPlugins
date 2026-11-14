@@ -109,6 +109,18 @@
         "sdk",
         "plugins"
       ]
+    },
+    {
+      "path": "runtime/render-bridge",
+      "consumers": [
+        "sdk"
+      ]
+    },
+    {
+      "path": "runtime/scene3d",
+      "consumers": [
+        "sdk"
+      ]
     }
   ],
   "rootFiles": [

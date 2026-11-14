@@ -23,6 +23,9 @@
 #include "tools/PreviewOutput.h"
 #include "tools/PreviewTextInput.h"
 #include "tools/Runtime.h"
+#ifdef CD_SDK_PREVIEW_SCENE3D
+#include "tools/PreviewScene3D.h"
+#endif
 #ifdef CD_SDK_PREVIEW_LIVE2D
 #include "sdk/services/Live2DActions.h"
 #include "tools/PreviewAssets.h"
@@ -56,11 +59,12 @@ cybercanvas::MemoryBudget& previewBudget() {
 }
 
 template <class Table>
-CdResult write(Table value, void* output, uint32_t capacity) {
-    if (capacity < sizeof(Table)) {
+CdResult write(Table value, void* output, uint32_t capacity, uint32_t minimum = sizeof(Table)) {
+    if (capacity < minimum) {
         return CD_ERROR_BUFFER;
     }
-    std::memcpy(output, &value, sizeof(value));
+    value.struct_size = capacity >= sizeof(Table) ? uint32_t(sizeof(Table)) : minimum;
+    std::memcpy(output, &value, value.struct_size);
     return CD_OK;
 }
 
@@ -86,6 +90,9 @@ struct PreviewServices::Impl {
     std::vector<uint8_t> background, foreground, modelPixels;
     std::shared_ptr<cybercanvas::MemoryBudget::Lease> layerLease;
     std::unique_ptr<cybercanvas::Canvas> compositor;
+#ifdef CD_SDK_PREVIEW_SCENE3D
+    std::unique_ptr<PreviewScene3D> scene3d;
+#endif
 #ifdef CD_SDK_PREVIEW_LIVE2D
     std::unique_ptr<PreviewLive2D> live2d;
     std::unique_ptr<PreviewAssets> assets;
@@ -326,6 +333,66 @@ std::optional<CdResult> PreviewServices::query(const char* id, uint32_t version,
         return CD_ERROR_VERSION;
     }
     const std::string_view name(id);
+#ifdef CD_SDK_PREVIEW_SCENE3D
+    if (name == CD_SERVICE_SCENE3D) {
+        return write(CdScene3DApi{sizeof(CdScene3DApi), 1,
+                                  [](void*, CdScene3DCapabilities* output) noexcept -> CdResult {
+                                      if (!output || output->struct_size < 8) {
+                                          return CD_ERROR_ARGUMENT;
+                                      }
+                                      CdScene3DCapabilities result{sizeof(result), 1,   31, 2048,        250000,
+                                                                   2048,           128, 8,  64ull << 20, 128ull << 20,
+                                                                   256ull << 20};
+                                      result.struct_size = std::min<uint32_t>(output->struct_size, sizeof(result));
+                                      std::memcpy(output, &result, result.struct_size);
+                                      return CD_OK;
+                                  },
+                                  [](void* context, const CdScene3DOptions* options) noexcept -> CdResult {
+                                      return Impl::guarded([&] {
+                                          auto& self = Impl::from(context);
+                                          if (!self.scene3d) {
+                                              self.scene3d = std::make_unique<PreviewScene3D>(self.root, [&self] {
+                                                  self.host.dirty = true;
+                                              });
+                                          }
+                                          const auto result = self.scene3d->configure(options);
+                                          if (result == CD_OK) {
+                                              self.composition = self.scene3d->active();
+                                              self.modelBounds = self.scene3d->bounds();
+                                          }
+                                          return result;
+                                      });
+                                  },
+                                  [](void* context, CdScene3DStatus* output) noexcept -> CdResult {
+                                      return Impl::guarded([&] {
+                                          auto& self = Impl::from(context);
+                                          if (self.scene3d) {
+                                              return self.scene3d->snapshot(output);
+                                          }
+                                          if (!output || output->struct_size < 8) {
+                                              return CD_ERROR_ARGUMENT;
+                                          }
+                                          CdScene3DStatus result{};
+                                          result.struct_size = std::min<uint32_t>(output->struct_size, sizeof(result));
+                                          std::memcpy(output, &result, result.struct_size);
+                                          return CD_OK;
+                                      });
+                                  },
+                                  [](void* context, const CdInput* event) noexcept -> CdResult {
+                                      return Impl::guarded([&] {
+                                          auto& self = Impl::from(context);
+                                          return self.scene3d ? self.scene3d->input(event) : CD_ERROR_UNSUPPORTED;
+                                      });
+                                  },
+                                  [](void* context) noexcept -> uint32_t {
+                                      return Impl::from(context).pass;
+                                  },
+                                  [](void* context, uint32_t) noexcept {
+                                      Impl::from(context).host.dirty = true;
+                                  }},
+                     output, capacity, CD_SCENE3D_BASE_SIZE);
+    }
+#endif
 #ifdef CD_SDK_PREVIEW_LIVE2D
     if (name == CD_SERVICE_CHARACTER_CHAT) {
         return write(
@@ -559,6 +626,11 @@ void PreviewServices::placement(HWND parent, double dpr) {
 
 void PreviewServices::pause(bool paused) {
     impl_->textInput.pause(paused);
+#ifdef CD_SDK_PREVIEW_SCENE3D
+    if (impl_->scene3d) {
+        impl_->scene3d->pause(paused);
+    }
+#endif
 #ifdef CD_SDK_PREVIEW_LIVE2D
     if (impl_->live2d)
         impl_->live2d->pause(paused);
@@ -566,6 +638,11 @@ void PreviewServices::pause(bool paused) {
 }
 
 void PreviewServices::tick() {
+#ifdef CD_SDK_PREVIEW_SCENE3D
+    if (impl_->scene3d) {
+        impl_->scene3d->tick();
+    }
+#endif
 #ifdef CD_SDK_PREVIEW_LIVE2D
     if (impl_->assets)
         impl_->assets->tick();
@@ -595,7 +672,7 @@ CdResult PreviewServices::renderPlugin(const CdInstanceApi& instance, const CdFr
         return result;
     };
     try {
-#ifdef CD_SDK_PREVIEW_LIVE2D
+#if defined(CD_SDK_PREVIEW_LIVE2D) || defined(CD_SDK_PREVIEW_SCENE3D)
         if (impl_->composition) {
             const auto bytes = size_t(frame.width) * frame.height * 4;
             if (impl_->background.size() != bytes || impl_->foreground.size() != bytes ||
@@ -633,7 +710,17 @@ CdResult PreviewServices::renderPlugin(const CdInstanceApi& instance, const CdFr
                           size_t(width) * height * 4,
                           impl_->modelPixels.data(),
                           frame.device_pixel_ratio};
-            const bool ready = impl_->live2d && impl_->live2d->render(model);
+            bool ready = false;
+#ifdef CD_SDK_PREVIEW_SCENE3D
+            if (impl_->scene3d && impl_->scene3d->active()) {
+                ready = impl_->scene3d->render(model);
+            }
+#endif
+#ifdef CD_SDK_PREVIEW_LIVE2D
+            if (!ready && impl_->live2d) {
+                ready = impl_->live2d->render(model);
+            }
+#endif
             auto buffer = [](const CdFrame& value) {
                 return cybercanvas::FrameBuffer{value.width,    value.height, value.stride,
                                                 value.capacity, value.rgba,   value.device_pixel_ratio};

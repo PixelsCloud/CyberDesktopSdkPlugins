@@ -23,6 +23,7 @@
 
 #include "runtime/live2d/Protocol.h"
 #include "runtime/live2d/WorkerProcess.h"
+#include "runtime/render-bridge/SurfacePool.h"
 
 namespace cd::live2d {
 namespace {
@@ -66,15 +67,6 @@ public:
 private:
     Session& owner_;
 
-    struct Slot {
-        Microsoft::WRL::ComPtr<ID3D11Texture2D> texture;
-        Microsoft::WRL::ComPtr<IDXGIKeyedMutex> mutex;
-        NativeHandle handle{nullptr, &CloseHandle};
-        bool pending = false;
-        quint64 sequence = 0;
-        quint64 inputSequence = 0;
-    };
-
     void start();
     void send(const QJsonObject& message);
     void receive(const QJsonObject& message);
@@ -105,12 +97,18 @@ private:
     double lastCpuMs_ = 0;
     double lastGpuMs_ = -1;
     Microsoft::WRL::ComPtr<ID3D11Device> device_;
-    Microsoft::WRL::ComPtr<ID3D11Texture2D> retained_;
-    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> view_;
-    std::array<Slot, 3> slots_;
+    renderbridge::SurfacePool surfaces_;
+    QTimer surfaceRetry_;
 };
 
 Session::Impl::Impl(Session& owner) : owner_(owner) {
+    surfaceRetry_.setSingleShot(true);
+    surfaceRetry_.setInterval(8);
+    connect(&surfaceRetry_, &QTimer::timeout, this, [this] {
+        if (surfaces_.pending() && state_ != Empty && state_ != Failed) {
+            publish();
+        }
+    });
     inputTimer_.setSingleShot(true);
     inputTimer_.setInterval(16);
     connect(&inputTimer_, &QTimer::timeout, this, [this] {
@@ -158,9 +156,7 @@ Session::Impl::Impl(Session& owner) : owner_(owner) {
             fail("Model loading timed out");
         } else if (state_ == Ready && !options_.value("paused").toBool() && progress_.elapsed() > 5000) {
             // Backpressure is legitimate when the host is not consuming a hidden surface.
-            const bool full = std::all_of(slots_.begin(), slots_.end(), [](const auto& slot) {
-                return slot.pending;
-            });
+            const bool full = surfaces_.full();
             if (!full) {
                 fail("Model rendering timed out");
             }
@@ -192,17 +188,14 @@ void Session::Impl::publish() {
 }
 
 void Session::Impl::clearSurfaces() {
-    for (auto& slot : slots_) {
-        slot = {};
-    }
-    retained_.Reset();
-    view_.Reset();
+    surfaces_.clear();
     size_ = {};
     device_.Reset();
 }
 
 void Session::Impl::stop() {
     health_.stop();
+    surfaceRetry_.stop();
     inputTimer_.stop();
     pointerTap_ = false;
     requestedInput_ = measuredInput_ = 0;
@@ -370,15 +363,14 @@ void Session::Impl::receive(const QJsonObject& message) {
             fail("Cannot transfer GPU surfaces");
             return;
         }
+        std::array<std::uint64_t, 3> duplicates{};
+        if (!surfaces_.duplicateHandles(child.get(), duplicates)) {
+            fail(QString::fromStdString(surfaces_.error()));
+            return;
+        }
         QJsonArray handles;
-        for (const auto& slot : slots_) {
-            HANDLE duplicate = nullptr;
-            if (!DuplicateHandle(GetCurrentProcess(), slot.handle.get(), child.get(), &duplicate, 0, FALSE,
-                                 DUPLICATE_SAME_ACCESS)) {
-                fail("GPU surface handle transfer failed");
-                return;
-            }
-            handles.append(QString::number(quintptr(duplicate)));
+        for (auto handle : duplicates) {
+            handles.append(QString::number(handle));
         }
         Microsoft::WRL::ComPtr<IDXGIDevice> dxgi;
         Microsoft::WRL::ComPtr<IDXGIAdapter> adapter;
@@ -406,14 +398,11 @@ void Session::Impl::receive(const QJsonObject& message) {
         const int index = message.value("slot").toInt(-1);
         bool valid = false;
         const auto sequence = message.value("sequence").toString().toULongLong(&valid);
-        if (index < 0 || index >= int(slots_.size()) || !valid || sequence <= sequence_ || slots_[index].pending) {
+        if (!valid || !surfaces_.enqueue(index, sequence, message.value("inputSequence").toString().toULongLong())) {
             fail("Invalid model frame sequence");
             return;
         }
         sequence_ = sequence;
-        slots_[index].pending = true;
-        slots_[index].sequence = sequence;
-        slots_[index].inputSequence = message.value("inputSequence").toString().toULongLong();
         lastCpuMs_ = message.value("cpuMs").toDouble();
         lastGpuMs_ = message.value("gpuMs").toDouble(-1);
         information_["animation"] = message.value("animation").toObject();
@@ -444,75 +433,36 @@ ID3D11ShaderResourceView* Session::Impl::texture(ID3D11Device* device, ID3D11Dev
         device_ = device;
         size_ = size;
         sequence_ = 0;
-        D3D11_TEXTURE2D_DESC desc{};
-        desc.Width = size.width();
-        desc.Height = size.height();
-        desc.MipLevels = desc.ArraySize = desc.SampleDesc.Count = 1;
-        desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-        desc.Usage = D3D11_USAGE_DEFAULT;
-        desc.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;
-        if (FAILED(device->CreateTexture2D(&desc, nullptr, &retained_)) ||
-            FAILED(device->CreateShaderResourceView(retained_.Get(), nullptr, &view_))) {
-            fail("Cannot allocate retained model frame");
+        if (!surfaces_.reset(device, size.width(), size.height(), DXGI_FORMAT_R8G8B8A8_UNORM)) {
+            fail(QString::fromStdString(surfaces_.error()));
             return nullptr;
-        }
-        desc.MiscFlags = D3D11_RESOURCE_MISC_SHARED_NTHANDLE | D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX;
-        for (auto& slot : slots_) {
-            Microsoft::WRL::ComPtr<IDXGIResource1> resource;
-            HANDLE sharedHandle = nullptr;
-            if (FAILED(device->CreateTexture2D(&desc, nullptr, &slot.texture)) ||
-                FAILED(slot.texture.As(&slot.mutex)) || FAILED(slot.texture.As(&resource)) ||
-                FAILED(resource->CreateSharedHandle(nullptr, DXGI_SHARED_RESOURCE_READ | DXGI_SHARED_RESOURCE_WRITE,
-                                                    nullptr, &sharedHandle))) {
-                fail("Cannot allocate shared model frames");
-                return nullptr;
-            }
-            slot.handle.reset(sharedHandle);
         }
         start();
     }
-    // Consume in sequence order; never replace a new frame with an older slot.
-    std::array<int, 3> order{0, 1, 2};
-    std::sort(order.begin(), order.end(), [&](int a, int b) {
-        return slots_[a].sequence < slots_[b].sequence;
-    });
-    for (int index : order) {
-        auto& slot = slots_[index];
-        if (!slot.pending) {
-            continue;
-        }
-        const auto acquired = slot.mutex->AcquireSync(1, 0);
-        if (acquired == WAIT_TIMEOUT) {
-            // Arrange another local attempt without blocking the compositor.
-            QTimer::singleShot(2, this, [this] {
-                publish();
-            });
-            break;
-        }
-        if (acquired != S_OK) {
-            fail("Model GPU surface became unavailable");
-            return nullptr;
-        }
-        context->CopyResource(retained_.Get(), slot.texture.Get());
-        const auto released = slot.mutex->ReleaseSync(0);
-        context->Flush();
-        if (FAILED(released)) {
-            fail("Model GPU synchronization failed");
-            return nullptr;
-        }
-        slot.pending = false;
-        ++frames_;
-        if (requestedInput_ && slot.inputSequence == requestedInput_ && measuredInput_ != requestedInput_) {
-            measuredInput_ = requestedInput_;
-            lastInputLatencyMs_ = inputClock_.nsecsElapsed() / 1e6;
-        }
-        state_ = Ready;
-        if (changed) {
-            *changed = true;
-        }
-        send({{"type", "ack"}, {"slot", index}});
+    const auto adoption = surfaces_.adopt(context);
+    if (adoption.failed) {
+        fail(QString::fromStdString(surfaces_.error()));
+        return nullptr;
     }
-    return state_ == Ready ? view_.Get() : nullptr;
+    if (adoption.pending && !surfaceRetry_.isActive()) {
+        surfaceRetry_.start();
+    }
+    for (unsigned index = 0; index < adoption.count; ++index) {
+        const auto& frame = adoption.retired[index];
+        if (frame.adopted) {
+            ++frames_;
+            if (requestedInput_ && frame.input == requestedInput_ && measuredInput_ != requestedInput_) {
+                measuredInput_ = requestedInput_;
+                lastInputLatencyMs_ = inputClock_.nsecsElapsed() / 1e6;
+            }
+            state_ = Ready;
+        }
+        send({{"type", "ack"}, {"slot", frame.slot}});
+    }
+    if (changed) {
+        *changed = adoption.changed;
+    }
+    return state_ == Ready ? surfaces_.view() : nullptr;
 }
 }  // namespace cd::live2d
 

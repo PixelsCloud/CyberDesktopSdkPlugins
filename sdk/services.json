@@ -409,6 +409,18 @@
             "test": "Desktop ImageTraceTest: shared pixels, cleanup and COM texture lifetime",
             "ownership": "Descriptor and strings borrowed during observe; AddRef'd IUnknown lease owns no image or texture; process-lifetime callback",
             "cancellation": "Release lease with the allocation; capture stop drops metadata, retained leases use weak session references"
+        },
+        {
+            "id": "render.scene3d",
+            "version": 1,
+            "header": "sdk/services/Scene3D.h",
+            "capability": null,
+            "thread": "Owner UI thread; model IO, decode and rendering in isolated worker",
+            "previewProfile": "full",
+            "preview": "Native host GPU preview; explicit diagnostic readback only",
+            "test": "scene3d engine/session/benchmark/native-host and C ABI contracts",
+            "ownership": "One scene per plugin instance; copied options; shared NT textures retained by COM leases",
+            "cancellation": "configure(NULL) unloads; hide pauses, releases worker and GPU pool after four seconds"
         }
     ]
 }

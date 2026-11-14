@@ -13,6 +13,12 @@
     "rendering-extensions"
   ],
   "features": {
+    "scene3d": {
+      "description": "Optional static Diligent D3D11 backend for the isolated Scene3D runtime",
+      "dependencies": [
+        { "name": "diligent-core", "features": ["scene"] }
+      ]
+    },
     "rendering-extensions": {
       "description": "Optional static Box2D, ThorVG and FastNoiseLite rendering components",
       "dependencies": [

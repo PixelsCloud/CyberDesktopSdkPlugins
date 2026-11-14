@@ -12,6 +12,7 @@ set(CD_PUBLIC_PLUGIN_FAMILIES
     hourglass-suite
     koi-suite
     live2d-suite
+    scene3d-suite
     lunar-suite
     marble-clock
     mecha-desk

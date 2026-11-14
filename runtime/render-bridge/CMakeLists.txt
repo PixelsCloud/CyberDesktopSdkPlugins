@@ -1,0 +1,7 @@
+add_library(cd_render_bridge STATIC SurfacePool.cpp ProducerPool.cpp WorkerProcess.cpp Packet.cpp)
+target_include_directories(cd_render_bridge PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/../..")
+target_link_libraries(cd_render_bridge PUBLIC Qt6::Core PRIVATE d3d11 dxgi)
+target_compile_features(cd_render_bridge PUBLIC cxx_std_20)
+target_compile_definitions(cd_render_bridge PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE)
+target_compile_options(cd_render_bridge PRIVATE /utf-8 /W4)
+set_target_properties(cd_render_bridge PROPERTIES MSVC_RUNTIME_LIBRARY MultiThreaded AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)

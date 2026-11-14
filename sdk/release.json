@@ -54,7 +54,8 @@
         "ui.keyboard",
         "ui.settings_choices",
         "ui.text_input",
-        "weather.forecast"
+        "weather.forecast",
+        "render.scene3d"
     ],
     "serviceCatalog": "services.json",
     "serviceDiscovery": "All services are discovered by version; required_services is declared per plugin.",

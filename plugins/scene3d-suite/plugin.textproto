@@ -1,0 +1,140 @@
+id: "com.cyberdesktop.scene3d.orbit"
+name: "ORBIT · 3D 场景"
+version: "1.0.0"
+author: "CyberDesktop"
+abi_version: 1
+entry: "plugin.dll"
+description: "真实 PBR 三维轨道摆件，实时光照、阴影、几何拾取与动画。支持本地 GLB / glTF。"
+content_padding: 0
+footprint_rules { min_cells: 4 max_cells: 16 max_columns: 4 max_rows: 4 }
+preview: "preview.png"
+tags: "3D"
+tags: "互动"
+required_services { id: "render.scene3d" version: 1 }
+settings_page {
+    title: "3D 场景"
+    description: "拖动旋转、滚轮缩放、双击恢复视角。自定义模型保留原材质。重新应用设置可重试失败场景。"
+    fields {
+        id: "asset"
+        label: "模型文件路径"
+        type: TEXT
+        text_editor: FILE_PATH
+        text_default: "builtin:orbit"
+        max_length: 4096
+        description: "本地 GLB / glTF 完整路径；默认 builtin:orbit，可改为 builtin:skin 或 builtin:morph。"
+    }
+    fields {
+        id: "animation"
+        label: "模型动画"
+        type: CHOICE
+        text_default: "auto"
+        choices { value: "auto" label: "自动 · 第一个动画" }
+        description: "模型加载后自动列出可用动画。"
+    }
+    fields { id: "playing" label: "播放动画" type: TOGGLE bool_default: true }
+    fields { id: "interactive" label: "拖动旋转与拾取" type: TOGGLE bool_default: true }
+    fields {
+        id: "fps"
+        label: "帧率"
+        type: CHOICE
+        text_default: "30"
+        choices { value: "30" label: "30 FPS" }
+        choices { value: "60" label: "60 FPS" }
+    }
+    fields { id: "speed" label: "动画速度" type: NUMBER number_default: 0.3 minimum: 0 maximum: 4 step: 0.1 }
+    fields { id: "shadows" label: "实时阴影" type: TOGGLE bool_default: true }
+    fields { id: "ibl" label: "环境光照" type: TOGGLE bool_default: true }
+    fields {
+        id: "yaw"
+        label: "水平角度（弧度）"
+        type: NUMBER
+        number_default: 0.45
+        minimum: -1000
+        maximum: 1000
+        step: 0.1
+    }
+    fields {
+        id: "pitch"
+        label: "俯仰角度（弧度）"
+        type: NUMBER
+        number_default: 0.25
+        minimum: -1.45
+        maximum: 1.45
+        step: 0.05
+    }
+    fields { id: "distance" label: "相机距离" type: NUMBER number_default: 4 minimum: 1.3 maximum: 20 step: 0.1 }
+    fields { id: "metallic" label: "内置模型金属度" type: NUMBER number_default: 0.85 minimum: 0 maximum: 1 step: 0.05 }
+    fields {
+        id: "roughness"
+        label: "内置模型粗糙度"
+        type: NUMBER
+        number_default: 0.24
+        minimum: 0.04
+        maximum: 1
+        step: 0.02
+    }
+    fields { id: "color" label: "内置模型颜色" type: COLOR color_default: 1083103743 }
+    fields {
+        id: "theme"
+        label: "主题"
+        type: CHOICE
+        text_default: "color"
+        choices { value: "color" label: "彩色" }
+        choices { value: "light" label: "亮色" }
+        choices { value: "dark" label: "暗色" }
+    }
+    fields { id: "show_background" label: "显示背景" type: TOGGLE bool_default: true }
+    fields {
+        id: "background_corner_radius"
+        label: "背景圆角"
+        type: INTEGER
+        integer_default: 12
+        minimum: 0
+        maximum: 32
+        step: 1
+    }
+}
+layouts {
+    id: "2x2"
+    name: "2×2（宽×高）"
+    allowed_rotations: 0
+    is_default: true
+    cells { a: 0 b: 0 }
+    cells { a: 1 b: 0 }
+    cells { a: 0 b: 1 }
+    cells { a: 1 b: 1 }
+}
+layouts {
+    id: "4x2"
+    name: "4×2（宽×高）"
+    allowed_rotations: 0
+    cells { a: 0 b: 0 }
+    cells { a: 1 b: 0 }
+    cells { a: 2 b: 0 }
+    cells { a: 3 b: 0 }
+    cells { a: 0 b: 1 }
+    cells { a: 1 b: 1 }
+    cells { a: 2 b: 1 }
+    cells { a: 3 b: 1 }
+}
+layouts {
+    id: "4x4"
+    name: "4×4（宽×高）"
+    allowed_rotations: 0
+    cells { a: 0 b: 0 }
+    cells { a: 1 b: 0 }
+    cells { a: 2 b: 0 }
+    cells { a: 3 b: 0 }
+    cells { a: 0 b: 1 }
+    cells { a: 1 b: 1 }
+    cells { a: 2 b: 1 }
+    cells { a: 3 b: 1 }
+    cells { a: 0 b: 2 }
+    cells { a: 1 b: 2 }
+    cells { a: 2 b: 2 }
+    cells { a: 3 b: 2 }
+    cells { a: 0 b: 3 }
+    cells { a: 1 b: 3 }
+    cells { a: 2 b: 3 }
+    cells { a: 3 b: 3 }
+}

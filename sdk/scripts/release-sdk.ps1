@@ -1,6 +1,6 @@
 param([string]$VcpkgRoot = $env:VCPKG_ROOT, [string]$InstalledDirectory,
     [string]$WorkDirectory = "$PWD/build/relwithdebinfo/Testing/sdk-release",
-    [ValidateRange(1, 16)][int]$Jobs = 16, [switch]$Archive)
+    [ValidateRange(1, 10)][int]$Jobs = 10, [switch]$Archive)
 $ErrorActionPreference = 'Stop'
 $source = (Resolve-Path "$PSScriptRoot/..").Path
 $metadata = Get-Content "$source/release.json" -Raw | ConvertFrom-Json
@@ -17,7 +17,7 @@ if ($canvasProject -notmatch 'project\(CyberCanvas VERSION ([0-9.]+)' -or $Match
     throw 'CyberCanvas project and release.json versions differ'
 }
 if (@(Get-CimInstance Win32_Process -Filter "Name='cmake.exe'" | Where-Object CommandLine -Match '\s--build\s').Count) {
-    throw 'Wait for other builds before starting the release; maximum combined parallelism is 16.'
+    throw 'Wait for other builds before starting the release; maximum combined parallelism is 10.'
 }
 $releaseProcess = [Diagnostics.Process]::GetCurrentProcess()
 $releaseAffinity = $releaseProcess.ProcessorAffinity

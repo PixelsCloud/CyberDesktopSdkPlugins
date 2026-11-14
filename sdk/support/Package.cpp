@@ -284,7 +284,8 @@ bool validateDescriptor(const pb::PluginDescriptor& descriptor, Error* error) {
             return fail(error, "descriptor.settings", "Unknown setting type");
         if (field.text_editor() != pb::SettingField::PLAIN &&
             (field.type() != pb::TEXT || (field.text_editor() != pb::SettingField::DIRECTORY &&
-                                          field.text_editor() != pb::SettingField::MULTILINE)))
+                                          field.text_editor() != pb::SettingField::MULTILINE &&
+                                          field.text_editor() != pb::SettingField::FILE_PATH)))
             return fail(error, "descriptor.settings", "Invalid text editor hint");
         if (field.type() == pb::FONT && (field.text_default().empty() || field.text_default().size() > 128))
             return fail(error, "descriptor.settings", "Invalid font family default");

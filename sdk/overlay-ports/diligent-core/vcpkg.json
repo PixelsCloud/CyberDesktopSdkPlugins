@@ -1,0 +1,20 @@
+{
+  "name": "diligent-core",
+  "version": "2.5.6",
+  "port-version": 3,
+  "description": "Pinned static Diligent Core with only the D3D11 backend for CyberDesktop Scene3D",
+  "homepage": "https://github.com/DiligentGraphics/DiligentCore",
+  "license": "Apache-2.0",
+  "supports": "windows & x64 & static",
+  "dependencies": [
+    "xxhash",
+    { "name": "vcpkg-cmake", "host": true },
+    { "name": "vcpkg-cmake-config", "host": true }
+  ],
+  "features": {
+    "scene": {
+      "description": "Pinned DiligentTools glTF and DiligentFX PBR without UI or postprocessing modules",
+      "dependencies": ["nlohmann-json", "stb", "libpng", "libjpeg-turbo", "tiff", "liblzma"]
+    }
+  }
+}
