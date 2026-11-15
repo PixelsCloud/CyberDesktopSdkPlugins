@@ -1,4 +1,7 @@
+#include <chrono>
 #include <iostream>
+#include <stdexcept>
+#include <thread>
 
 #include "sdk/cpp/BackgroundReference.h"
 #include "tools/NativeSettings.h"
@@ -802,6 +805,17 @@ int wmain(int argc, wchar_t** argv) {
                 std::this_thread::sleep_for(std::chrono::milliseconds(16));
             }
             // Settle background decodes without progressing the animation clock repeatedly.
+            const auto modelDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(25);
+            while (preview.instance && !preview.instance->host.preview->captureReady()) {
+                if (std::chrono::steady_clock::now() >= modelDeadline || preview.stopRequested) {
+                    throw std::runtime_error("Model export did not receive a completed frame before its deadline");
+                }
+                preview.instance->host.tick(preview.seconds + .1);
+                if (!preview.render(true)) {
+                    throw std::runtime_error("Model export rendering failed");
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
             for (int i = 0; i < 30 && preview.instance; ++i) {
                 preview.instance->host.tick(preview.seconds + .1);
                 preview.render();

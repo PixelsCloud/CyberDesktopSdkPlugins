@@ -1,0 +1,15 @@
+#include "sdk/cpp/Scene3DWorld.h"
+
+namespace cdsdk {
+std::string_view scene3DWorldPreset(std::string_view name) {
+    static constexpr char shared[] = R"CDSCENE(@CD_SHARED_WORLD@)CDSCENE";
+    static constexpr char physics[] = R"CDSCENE(@CD_PHYSICS_WORLD@)CDSCENE";
+    if (name == "shared") {
+        return shared;
+    }
+    if (name == "physics") {
+        return physics;
+    }
+    return {};
+}
+}  // namespace cdsdk

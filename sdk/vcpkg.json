@@ -13,6 +13,10 @@
     "rendering-extensions"
   ],
   "features": {
+    "physics3d": {
+      "description": "Optional isolated Jolt rigid bodies and constraints; not linked by ordinary plugins",
+      "dependencies": ["joltphysics"]
+    },
     "scene3d": {
       "description": "Optional static Diligent D3D11 backend for the isolated Scene3D runtime",
       "dependencies": [

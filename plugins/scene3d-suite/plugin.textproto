@@ -1,6 +1,6 @@
 id: "com.cyberdesktop.scene3d.orbit"
 name: "ORBIT · 3D 场景"
-version: "1.0.0"
+version: "1.1.0"
 author: "CyberDesktop"
 abi_version: 1
 entry: "plugin.dll"
@@ -13,7 +13,19 @@ tags: "互动"
 required_services { id: "render.scene3d" version: 1 }
 settings_page {
     title: "3D 场景"
-    description: "拖动旋转、滚轮缩放、双击恢复视角。自定义模型保留原材质。重新应用设置可重试失败场景。"
+    description: "拖动旋转、滚轮缩放、双击恢复视角并重置共享场景。自定义模型保留原材质。重新应用设置可重试失败场景。"
+    fields {
+        id: "scene_mode"
+        label: "场景类型"
+        type: CHOICE
+        text_default: "model"
+        choices { value: "model" label: "单模型 · ORBIT / GLB / glTF" }
+        choices { value: "shared" label: "共享场景 · 遮挡 / 透明 / 阴影" }
+        choices { value: "physics" label: "真实三维物理 · Jolt 碰撞" }
+        description: "共享场景统一相机与深度；物理休眠后停止刷新，双击重新开始。"
+    }
+    fields { id: "floor_color" label: "共享场景地面颜色" type: COLOR color_default: 657671935 }
+    fields { id: "glass_color" label: "共享场景透明球颜色" type: COLOR color_default: 1927660676 }
     fields {
         id: "asset"
         label: "模型文件路径"
@@ -21,7 +33,7 @@ settings_page {
         text_editor: FILE_PATH
         text_default: "builtin:orbit"
         max_length: 4096
-        description: "本地 GLB / glTF 完整路径；默认 builtin:orbit，可改为 builtin:skin 或 builtin:morph。"
+        description: "单模型模式：本地 GLB / glTF / .cdscene 完整路径；默认 builtin:orbit，可改为 builtin:skin 或 builtin:morph。"
     }
     fields {
         id: "animation"
@@ -31,7 +43,7 @@ settings_page {
         choices { value: "auto" label: "自动 · 第一个动画" }
         description: "模型加载后自动列出可用动画。"
     }
-    fields { id: "playing" label: "播放动画" type: TOGGLE bool_default: true }
+    fields { id: "playing" label: "播放动画 / 物理模拟" type: TOGGLE bool_default: true }
     fields { id: "interactive" label: "拖动旋转与拾取" type: TOGGLE bool_default: true }
     fields {
         id: "fps"
@@ -73,7 +85,7 @@ settings_page {
         maximum: 1
         step: 0.02
     }
-    fields { id: "color" label: "内置模型颜色" type: COLOR color_default: 1083103743 }
+    fields { id: "color" label: "模型 / 共享物体颜色" type: COLOR color_default: 1083103743 }
     fields {
         id: "theme"
         label: "主题"

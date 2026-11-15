@@ -43,6 +43,9 @@
 #include "runtime/scene3d/Device.h"
 #include "runtime/scene3d/ImportDevice.h"
 #include "runtime/scene3d/PipelineCache.h"
+#if CD_HAS_PHYSICS3D
+#include "runtime/scene3d/PhysicsWorld.h"
+#endif
 
 namespace Diligent::HLSL {
 // These upstream .fxh files intentionally require declaration order.
@@ -149,6 +152,12 @@ unsigned indexAt(const tinygltf::Model& model, const tinygltf::Primitive& primit
 }  // namespace
 
 struct Engine::Impl {
+    struct Entity {
+        QString id;
+        int source = -1, native = -1;
+        bool visible = true, castsShadow = true;
+    };
+
     struct Transparent {
         int node = -1;
         unsigned primitive = 0;
@@ -163,6 +172,14 @@ struct Engine::Impl {
     std::unique_ptr<Animation> animation;
     std::unique_ptr<GLTF::Model> model;
     std::unique_ptr<GLTF_PBR_Renderer> pbr, shadowRenderer;
+#if CD_HAS_PHYSICS3D
+    std::unique_ptr<PhysicsWorld> physics;
+#endif
+    std::vector<Entity> entities;
+    std::vector<int> nodeEntities;
+    QJsonObject worldSnapshot;
+    double snapshotTime = -1;
+    bool snapshotActive = false;
     GLTF_PBR_Renderer::ModelResourceBindings bindings, shadowBindings;
     RefCntAutoPtr<ITexture> color, depth, resolved, shadow, environment;
     RefCntAutoPtr<IBuffer> frame, shadowFrame;
@@ -189,7 +206,10 @@ struct Engine::Impl {
     void fillFrame(IBuffer* buffer, GLTF_PBR_Renderer& renderer, const HLSL::CameraAttribs& camera, bool shadowPass);
     void restoreNodes();
     void drawModel(GLTF_PBR_Renderer& renderer, GLTF_PBR_Renderer::ModelResourceBindings& resources, bool shadowPass);
-    void render(double seconds);
+    void render(double seconds, double simulationSeconds);
+    void captureWorld(double simulationSeconds, bool force = false);
+    void worldCommand(const QJsonObject& command);
+    bool physicsActive() const;
     void pick();
     float3 vertex(int sourceNode, const tinygltf::Primitive& primitive, std::size_t vertex) const;
 };
@@ -198,7 +218,8 @@ Engine::Impl::Impl(unsigned w, unsigned h, std::uint32_t low, std::int32_t high,
                    const QString& asset, const QString& cachePath, const QJsonObject& configuration)
     : width(w), height(h), budget(gpuBudget) {
     require(w > 0 && h > 0 && w <= 2048 && h <= 2048, "Invalid Scene3D target dimensions");
-    assets = std::make_shared<Assets>(asset, std::max(w, h));
+    const auto world = configuration.value("world").toObject();
+    assets = std::make_shared<Assets>(asset, std::max(w, h), false, &world);
     charged = std::uint64_t(w) * h * 36 + assets->statistics().estimatedGpuBytes + 32ull * 1024 * 1024;
     require(charged + 4ull * 1024 * 1024 <= budget, "Scene3D scene exceeds its GPU reservation budget");
     device = std::make_unique<Device>(low, high, configuration.value("diagnostics").toBool());
@@ -206,6 +227,31 @@ Engine::Impl::Impl(unsigned w, unsigned h, std::uint32_t low, std::int32_t high,
     animation = std::make_unique<Animation>(assets);
     createTargets();
     createModel();
+    auto description = assets->world();
+    const auto restored = configuration.value("worldState").toObject().isEmpty()
+                              ? description.value("state").toObject().value("entities").toArray()
+                              : configuration.value("worldState").toObject().value("entities").toArray();
+    auto definitions = description.value("entities").toArray();
+    const bool hasBodies = std::any_of(definitions.begin(), definitions.end(), [](const auto& value) {
+        return !value.toObject().value("body").toObject().isEmpty();
+    });
+    if (hasBodies) {
+#if CD_HAS_PHYSICS3D
+        physics = std::make_unique<PhysicsWorld>(description);
+#else
+        throw std::runtime_error("This Scene3D worker was built without the optional Physics3D module");
+#endif
+    }
+    for (const auto& value : restored) {
+        auto command = value.toObject();
+        command["type"] = "pose";
+        worldCommand(command);
+    }
+#if CD_HAS_PHYSICS3D
+    if (physics && !restored.isEmpty()) {
+        physics->restore({{"entities", restored}});
+    }
+#endif
     configure(configuration);
 }
 
@@ -269,6 +315,32 @@ void Engine::Impl::createModel() {
     }
     transparent.reserve(4096);
     scratchMesh.Primitives.reserve(1);
+    entities.reserve(32);
+    nodeEntities.resize(assets->model().nodes.size(), -1);
+    for (const auto& value : assets->world().value("entities").toArray()) {
+        const auto object = value.toObject();
+        const int source = object.value("node").toInt(-1);
+        const int native = animation->nativeNode(source);
+        require(source >= 0 && native >= 0, "Shared-scene entity root was not imported");
+        entities.push_back({object.value("id").toString(), source, native, object.value("visible").toBool(true),
+                            object.value("castsShadow").toBool(true)});
+    }
+    for (size_t index = 0; index < entities.size(); ++index) {
+        std::vector<int> pending{entities[index].source};
+        while (!pending.empty()) {
+            const int node = pending.back();
+            pending.pop_back();
+            if (node != entities[index].source &&
+                std::any_of(entities.begin(), entities.end(), [&](const auto& entity) {
+                    return entity.source == node;
+                })) {
+                continue;
+            }
+            nodeEntities.at(node) = int(index);
+            const auto& children = assets->model().nodes.at(node).children;
+            pending.insert(pending.end(), children.begin(), children.end());
+        }
+    }
 }
 
 void Engine::Impl::createEnvironment() {
@@ -486,6 +558,11 @@ void Engine::Impl::restoreNodes() {
 
 void Engine::Impl::drawModel(GLTF_PBR_Renderer& renderer, GLTF_PBR_Renderer::ModelResourceBindings& materialBindings,
                              bool shadowPass) {
+    const auto included = [&](int native) {
+        const int source = animation->sourceNode(native);
+        const int owner = source >= 0 && source < int(nodeEntities.size()) ? nodeEntities[source] : -1;
+        return owner < 0 || (entities[owner].visible && (!shadowPass || entities[owner].castsShadow));
+    };
     using RenderInfo = GLTF_PBR_Renderer::RenderInfo;
     RenderInfo info;
     info.SceneIndex = static_cast<unsigned>(std::max(0, model->DefaultSceneId));
@@ -508,7 +585,7 @@ void Engine::Impl::drawModel(GLTF_PBR_Renderer& renderer, GLTF_PBR_Renderer::Mod
     transparent.clear();
     for (const int index : originalNodes) {
         const auto& node = model->Nodes[index];
-        if (!node.pMesh) {
+        if (!node.pMesh || !included(index)) {
             continue;
         }
         const int source = animation->sourceNode(index);
@@ -523,7 +600,7 @@ void Engine::Impl::drawModel(GLTF_PBR_Renderer& renderer, GLTF_PBR_Renderer::Mod
     renderer.Render(device->context(), *model, transforms, nullptr, info, &materialBindings);
     for (const int index : originalNodes) {
         const int source = animation->sourceNode(index);
-        if (source < 0 || !animation->hasMorph(source)) {
+        if (source < 0 || !included(index) || !animation->hasMorph(source)) {
             continue;
         }
         animation->morphNode(device->context(), *model, source);
@@ -534,7 +611,7 @@ void Engine::Impl::drawModel(GLTF_PBR_Renderer& renderer, GLTF_PBR_Renderer::Mod
     if (!shadowPass) {
         for (const int index : originalNodes) {
             const auto& node = model->Nodes[index];
-            if (!node.pMesh) {
+            if (!node.pMesh || !included(index)) {
                 continue;
             }
             for (unsigned primitive = 0; primitive < node.pMesh->Primitives.size(); ++primitive) {
@@ -576,8 +653,164 @@ void Engine::Impl::drawModel(GLTF_PBR_Renderer& renderer, GLTF_PBR_Renderer::Mod
     restoreNodes();
 }
 
-void Engine::Impl::render(double seconds) {
+bool Engine::Impl::physicsActive() const {
+#if CD_HAS_PHYSICS3D
+    return physics && physics->active();
+#else
+    return false;
+#endif
+}
+
+void Engine::Impl::captureWorld(double simulationSeconds, bool force) {
+    if (entities.empty() ||
+        (!force && snapshotTime >= 0 && simulationSeconds < snapshotTime + .1 && snapshotActive == physicsActive())) {
+        return;
+    }
+    QJsonArray snapshots;
+    QJsonObject physical;
+#if CD_HAS_PHYSICS3D
+    if (physics) {
+        physical = physics->snapshot();
+    }
+#endif
+    const auto bodies = physical.value("bodies").toArray();
+    for (const auto& entity : entities) {
+        const auto& node = model->Nodes.at(entity.native);
+        auto state = QJsonObject{
+            {"id", entity.id},
+            {"node", entity.source},
+            {"position", QJsonArray{node.Translation.x, node.Translation.y, node.Translation.z}},
+            {"rotation", QJsonArray{node.Rotation.q.x, node.Rotation.q.y, node.Rotation.q.z, node.Rotation.q.w}},
+            {"scale", QJsonArray{node.Scale.x, node.Scale.y, node.Scale.z}},
+            {"active", false},
+            {"velocity", QJsonArray{0, 0, 0}},
+            {"angularVelocity", QJsonArray{0, 0, 0}}};
+        for (const auto& value : bodies) {
+            const auto body = value.toObject();
+            if (body.value("id") == entity.id) {
+                state["position"] = body.value("position");
+                state["rotation"] = body.value("rotation");
+                state["velocity"] = body.value("velocity");
+                state["angularVelocity"] = body.value("angularVelocity");
+                state["active"] = body.value("active");
+                break;
+            }
+        }
+        snapshots.append(state);
+    }
+    physical.remove("bodies");
+    worldSnapshot = {{"version", 1}, {"entities", snapshots}, {"physics", physical}};
+    snapshotTime = simulationSeconds;
+    snapshotActive = physicsActive();
+}
+
+void Engine::Impl::worldCommand(const QJsonObject& command) {
+    if (command.value("type") == "reset") {
+        for (const auto& value : assets->world().value("entities").toArray()) {
+            auto pose = value.toObject();
+            pose["type"] = "pose";
+            if (!pose.contains("position")) {
+                pose["position"] = QJsonArray{0, 0, 0};
+            }
+            if (!pose.contains("rotation")) {
+                pose["rotation"] = QJsonArray{0, 0, 0, 1};
+            }
+            if (!pose.contains("scale")) {
+                pose["scale"] = QJsonArray{1, 1, 1};
+            }
+            worldCommand(pose);
+        }
+#if CD_HAS_PHYSICS3D
+        if (physics) {
+            physics->command(command);
+        }
+#endif
+        snapshotTime = -1;
+        return;
+    }
+    const auto id = command.value("id").toString();
+    const auto found = std::find_if(entities.begin(), entities.end(), [&](const auto& entity) {
+        return entity.id == id;
+    });
+    const auto type = command.value("type").toString();
+    if (type == "pose" && found != entities.end()) {
+        const auto position = command.value("position").toArray();
+        const auto rotation = command.value("rotation").toArray();
+        require(position.size() == 3 && rotation.size() == 4, "Shared-scene pose needs a position and quaternion");
+        float3 translation;
+        float4 quaternion;
+        for (int index = 0; index < 3; ++index) {
+            const auto value = position[index].toDouble(std::numeric_limits<double>::quiet_NaN());
+            require(std::isfinite(value) && std::abs(value) <= 1000, "Invalid shared-scene position");
+            translation[index] = float(value);
+        }
+        for (int index = 0; index < 4; ++index) {
+            const auto value = rotation[index].toDouble(std::numeric_limits<double>::quiet_NaN());
+            require(std::isfinite(value), "Invalid shared-scene quaternion");
+            quaternion[index] = float(value);
+        }
+        require(std::abs(dot(quaternion, quaternion) - 1) < .001, "Shared-scene quaternion is not normalized");
+        auto& node = model->Nodes.at(found->native);
+        const auto scale = command.value("scale").toArray();
+        if (!scale.isEmpty()) {
+            require(scale.size() == 3, "Shared-scene scale needs three components");
+            float3 value;
+            for (int axis = 0; axis < 3; ++axis) {
+                const double component = scale[axis].toDouble();
+                require(std::isfinite(component) && component >= .001 && component <= 100,
+                        "Invalid shared-scene scale");
+                value[axis] = float(component);
+            }
+#if CD_HAS_PHYSICS3D
+            const bool rigid =
+                physics && std::any_of(physics->poses().begin(), physics->poses().end(), [&](const auto& pose) {
+                    return pose.node == found->source;
+                });
+            require(!rigid || (std::abs(node.Scale.x - value.x) < .001f && std::abs(node.Scale.y - value.y) < .001f &&
+                               std::abs(node.Scale.z - value.z) < .001f),
+                    "Physics3D collision sizes are immutable; reconfigure the scene to change scale");
+#endif
+            node.Scale = value;
+        }
+        node.Translation = translation;
+        node.Rotation = QuaternionF(quaternion);
+#if CD_HAS_PHYSICS3D
+        if (physics) {
+            const auto& poses = physics->poses();
+            if (std::any_of(poses.begin(), poses.end(), [&](const auto& pose) {
+                    return pose.node == found->source;
+                })) {
+                physics->command(command);
+            }
+        }
+#endif
+    } else {
+#if CD_HAS_PHYSICS3D
+        require(bool(physics), "This shared scene has no Physics3D bodies");
+        physics->command(command);
+#else
+        throw std::runtime_error("Physics3D is not enabled in this worker");
+#endif
+    }
+    snapshotTime = -1;
+}
+
+void Engine::Impl::render(double seconds, double simulationSeconds) {
     restoreNodes();
+#if CD_HAS_PHYSICS3D
+    if (physics) {
+        if (!options.value("paused").toBool()) {
+            physics->advance(simulationSeconds);
+        }
+        for (const auto& pose : physics->renderPoses()) {
+            const int native = animation->nativeNode(pose.node);
+            require(native >= 0, "Physics3D body lost its render node");
+            auto& node = model->Nodes.at(native);
+            node.Translation = {pose.position[0], pose.position[1], pose.position[2]};
+            node.Rotation = QuaternionF{pose.rotation[0], pose.rotation[1], pose.rotation[2], pose.rotation[3]};
+        }
+    }
+#endif
     const float duration = animation->duration(clip);
     const float time = duration > 0 ? static_cast<float>(std::fmod(std::max(0.0, seconds), duration)) : 0;
     animation->compute(*model, transforms, values(root), static_cast<unsigned>(std::max(0, model->DefaultSceneId)),
@@ -621,6 +854,7 @@ void Engine::Impl::render(double seconds) {
         pickPending = false;
     }
     device->validate();
+    captureWorld(simulationSeconds);
 }
 
 float3 Engine::Impl::vertex(int sourceNode, const tinygltf::Primitive& primitive, std::size_t vertexIndex) const {
@@ -681,6 +915,10 @@ void Engine::Impl::pick() {
     float closest = std::numeric_limits<float>::max();
     const auto& source = assets->model();
     for (std::size_t node = 0; node < source.nodes.size(); ++node) {
+        const int owner = nodeEntities.at(node);
+        if (owner >= 0 && !entities[owner].visible) {
+            continue;
+        }
         const int mesh = source.nodes[node].mesh;
         if (mesh < 0 || animation->nativeNode(static_cast<int>(node)) < 0) {
             continue;
@@ -746,13 +984,26 @@ void Engine::input(const QJsonObject& event) {
         impl_->pitch = float(impl_->options.value("pitch").toDouble(.25));
         impl_->distance = float(impl_->options.value("distance").toDouble(4));
         impl_->dragging = false;
+        if (!impl_->entities.empty()) {
+            impl_->worldCommand({{"type", "reset"}});
+        }
     }
     impl_->pointerX = x;
     impl_->pointerY = y;
 }
 
-void Engine::render(double seconds) {
-    impl_->render(seconds);
+void Engine::render(double seconds, double simulationSeconds) {
+    impl_->render(seconds, simulationSeconds < 0 ? seconds : simulationSeconds);
+}
+
+void Engine::worldCommand(const QJsonObject& command) {
+    impl_->worldCommand(command);
+}
+
+bool Engine::needsFrame() const {
+    return !impl_->options.value("paused").toBool() && ((impl_->clip >= 0 && impl_->options.value("animate").toBool() &&
+                                                         impl_->options.value("speed").toDouble(1) > 0) ||
+                                                        impl_->physicsActive());
 }
 
 void Engine::saveCache() {
@@ -779,33 +1030,47 @@ QJsonObject Engine::information() const {
         }
     }
     const auto& statistics = impl_->assets->statistics();
-    return {{"animations", clips},
-            {"animationLabels", QString::fromUtf8(labels)},
-            {"triangles", static_cast<int>(statistics.triangles)},
-            {"nodes", static_cast<int>(statistics.nodes)},
-            {"joints", static_cast<int>(statistics.joints)},
-            {"morphTargets", static_cast<int>(statistics.morphTargets)},
-            {"fileBytes", QString::number(statistics.fileBytes)},
-            {"decodedTextureBytes", QString::number(statistics.decodedTextureBytes)},
-            {"gpuBytes", QString::number(impl_->charged + (impl_->shadows ? 4ull * 1024 * 1024 : 0))},
-            {"gpuAccounting",
-             "Descriptor payload and bounded engine allowance; excludes driver memory; not VRAM telemetry."},
-            {"adapter", QString::fromStdString(impl_->device->name())},
-            {"backend", "Diligent D3D11 hardware FL11_0"},
-            {"selectedNode", impl_->selected},
-            {"hit", QJsonArray{impl_->hit.x, impl_->hit.y, impl_->hit.z}},
-            {"yaw", impl_->yaw},
-            {"pitch", impl_->pitch},
-            {"distance", impl_->distance}};
+    auto result =
+        QJsonObject{{"animations", clips},
+                    {"animationLabels", QString::fromUtf8(labels)},
+                    {"triangles", static_cast<int>(statistics.triangles)},
+                    {"nodes", static_cast<int>(statistics.nodes)},
+                    {"joints", static_cast<int>(statistics.joints)},
+                    {"morphTargets", static_cast<int>(statistics.morphTargets)},
+                    {"fileBytes", QString::number(statistics.fileBytes)},
+                    {"decodedTextureBytes", QString::number(statistics.decodedTextureBytes)},
+                    {"gpuBytes", QString::number(impl_->charged + (impl_->shadows ? 4ull * 1024 * 1024 : 0))},
+                    {"gpuAccounting",
+                     "Descriptor payload and bounded engine allowance; excludes driver memory; not VRAM telemetry."},
+                    {"adapter", QString::fromStdString(impl_->device->name())},
+                    {"backend", "Diligent D3D11 hardware FL11_0"},
+                    {"selectedNode", impl_->selected},
+                    {"hit", QJsonArray{impl_->hit.x, impl_->hit.y, impl_->hit.z}},
+                    {"yaw", impl_->yaw},
+                    {"pitch", impl_->pitch},
+                    {"distance", impl_->distance}};
+    result["world"] = impl_->worldSnapshot;
+    result["physicsActive"] = impl_->physicsActive();
+    return result;
 }
 
 QJsonObject Engine::frameInformation() const {
-    return {{"gpuBytes", QString::number(gpuBytes())},
-            {"selectedNode", impl_->selected},
-            {"hit", QJsonArray{impl_->hit.x, impl_->hit.y, impl_->hit.z}},
-            {"yaw", impl_->yaw},
-            {"pitch", impl_->pitch},
-            {"distance", impl_->distance}};
+    auto result = QJsonObject{{"gpuBytes", QString::number(gpuBytes())},
+                              {"selectedNode", impl_->selected},
+                              {"hit", QJsonArray{impl_->hit.x, impl_->hit.y, impl_->hit.z}},
+                              {"yaw", impl_->yaw},
+                              {"pitch", impl_->pitch},
+                              {"distance", impl_->distance}};
+    result["world"] = impl_->worldSnapshot;
+    result["physicsActive"] = impl_->physicsActive();
+    result["continuous"] = needsFrame();
+    if (impl_->selected >= 0 && impl_->selected < int(impl_->nodeEntities.size())) {
+        const int entity = impl_->nodeEntities[impl_->selected];
+        if (entity >= 0) {
+            result["selectedEntity"] = impl_->entities[entity].id;
+        }
+    }
+    return result;
 }
 
 ID3D11Device* Engine::device() const {

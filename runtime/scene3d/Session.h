@@ -20,6 +20,7 @@ public:
     ~Session() override;
     void configure(const QString& asset, const QJsonObject& options);
     void input(const QJsonObject& event);
+    void worldCommand(const QJsonObject& command, std::uint64_t inputSequence);
     void setPaused(bool paused);
     void stop();
     ID3D11ShaderResourceView* texture(ID3D11Device* device, ID3D11DeviceContext* context, const QSize& size,

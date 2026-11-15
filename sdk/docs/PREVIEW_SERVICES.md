@@ -28,6 +28,7 @@ Image executables, credentials, or a user database.
 | `render.character_images`, `.versioned` | Full profile: actual-size isolated decoding from public TOML configuration | Pinned resource paths, immutable revision/hash, bounded queue/output/global image leases; stale and invalid requests rejected |
 | `ai.character_chat` | Full profile: deterministic multilingual streaming, role/mode/renderer commands | Offline samples, loading/empty/error, idle no repeated snapshots, cancellation and destruction from callback tested |
 | `render.live2d`, `.live2d_actions` | Full profile: actual Cubism worker, real images and model motions | Owned model roots only; DPI/size, load failure, actions and pause/resume tested with actual models |
+| `render.scene3d`, `.scene3d.world` | Full profile: isolated D3D11 PBR, shared entity depth/shadows/transparency, optional Jolt 3D | Bounded UTF-8 configuration/commands and snapshots; rendering-only builds advertise no physics capability; independent installed example |
 | `render.composition` | Full profile: background, bounded model frame and foreground CPU layers | Explicit preview readback, shared memory lease and no per-frame resource recreation; actual layered character screenshot verified |
 | Interaction, keyboard, diagnostics and environment | Existing deterministic owner-thread adapters | Their C ABI headers define registration, snapshot and cancellation contracts |
 

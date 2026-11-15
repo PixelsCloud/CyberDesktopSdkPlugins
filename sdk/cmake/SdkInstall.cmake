@@ -1,4 +1,4 @@
-install(TARGETS cd_sdk_abi cd_sdk_core cd_sdk_runtime cd_sdk_background_reference EXPORT CyberDesktopSDKTargets
+install(TARGETS cd_sdk_abi cd_sdk_core cd_sdk_runtime cd_sdk_background_reference cd_sdk_world_presets EXPORT CyberDesktopSDKTargets
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
 install(TARGETS cd_public_sdk cd_sdk_rendering cd_sdk_images cd_sdk_layout cd_sdk_image_trace EXPORT CyberDesktopSDKRenderingTargets
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
@@ -10,6 +10,7 @@ foreach(header IN LISTS CD_SDK_SERVICE_HEADERS)
     configure_file("${header}" "include/sdk/${header}" COPYONLY)
 endforeach()
 install(DIRECTORY services cpp DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/sdk")
+install(DIRECTORY resources/scenes DESTINATION "${CMAKE_INSTALL_DATADIR}/cyberdesktop-sdk")
 configure_package_config_file(cmake/CyberDesktopSDKConfig.cmake.in
     "${CMAKE_CURRENT_BINARY_DIR}/CyberDesktopSDKConfig.cmake"
     INSTALL_DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/CyberDesktopSDK")

@@ -1,4 +1,10 @@
 configure_file(cmake/Version.h.in include/sdk/Version.h @ONLY)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/resources/scenes/shared.cdscene"
+    "${CMAKE_CURRENT_SOURCE_DIR}/resources/scenes/physics.cdscene")
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/resources/scenes/shared.cdscene" CD_SHARED_WORLD)
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/resources/scenes/physics.cdscene" CD_PHYSICS_WORLD)
+configure_file(support/Scene3DWorldPresets.cpp.in "${CMAKE_CURRENT_BINARY_DIR}/Scene3DWorldPresets.cpp" @ONLY)
 set(CD_SDK_HEADERS PluginApi.h PackageApi.h Settings.h Appearance.h WeatherPresentation.h WindowsFonts.h WindowsRendering.h Canvas.h RenderOutput.h Interaction.h Environment.h Diagnostics.h Scene.h Keyboard.h SceneList.h List.h Images.h ImageTracing.h Update.h Icons.h Typography.h Controls.h Language.h UiTranslations.h)
 foreach(header IN LISTS CD_SDK_HEADERS)
     configure_file("${header}" "include/sdk/${header}" COPYONLY)
@@ -11,12 +17,19 @@ target_include_directories(cd_sdk_abi INTERFACE
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 target_compile_definitions(cd_sdk_abi INTERFACE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE)
 
+add_library(cd_sdk_world_presets STATIC "${CMAKE_CURRENT_BINARY_DIR}/Scene3DWorldPresets.cpp")
+add_library(CyberDesktopSDK::WorldPresets ALIAS cd_sdk_world_presets)
+target_link_libraries(cd_sdk_world_presets PUBLIC cd_sdk_abi)
+target_compile_features(cd_sdk_world_presets PUBLIC cxx_std_20)
+target_compile_options(cd_sdk_world_presets PRIVATE /utf-8)
+set_target_properties(cd_sdk_world_presets PROPERTIES EXPORT_NAME WorldPresets MSVC_RUNTIME_LIBRARY MultiThreaded)
+
 add_library(cd_sdk_core STATIC support/Settings.cpp support/Environment.cpp support/DiagnosticHost.cpp support/Background.cpp
-    support/Scene3D.cpp
+    support/Scene3D.cpp support/Scene3DWorld.cpp
     support/Services.cpp support/Snapshots.cpp support/Plugin.cpp support/PluginDiagnostics.cpp support/WeatherPresentation.cpp)
 add_library(CyberDesktopSDK::Core ALIAS cd_sdk_core)
 set_target_properties(cd_sdk_core PROPERTIES EXPORT_NAME Core)
-target_link_libraries(cd_sdk_core PUBLIC cd_sdk_abi)
+target_link_libraries(cd_sdk_core PUBLIC cd_sdk_abi PRIVATE cd_sdk_world_presets)
 target_compile_features(cd_sdk_core PUBLIC cxx_std_20)
 target_compile_options(cd_sdk_core PRIVATE /utf-8)
 

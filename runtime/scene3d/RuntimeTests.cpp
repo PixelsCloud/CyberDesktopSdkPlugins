@@ -16,6 +16,7 @@
 #include <QVariant>
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <memory>
@@ -27,6 +28,8 @@
 #include "runtime/scene3d/Endurance.h"
 #include "runtime/scene3d/Engine.h"
 #include "runtime/scene3d/Session.h"
+#include "runtime/scene3d/WorldAssets.h"
+#include "runtime/scene3d/WorldProtocol.h"
 #include "sdk/services/Scene3D.h"
 
 namespace {
@@ -132,6 +135,308 @@ DXGI_ADAPTER_DESC1 adapter() {
             return description;
         }
     }
+}
+
+QJsonObject worldTests(const QDir& output) {
+    const auto hardware = adapter();
+    const QJsonObject settings{{"animate", false}, {"interactive", true}, {"shadows", true}, {"ibl", true},
+                               {"yaw", 0.45},      {"pitch", .25},        {"distance", 4.}};
+    const auto render = [&](const QJsonObject& scene, QJsonObject options = {}) {
+        for (auto item = settings.begin(); item != settings.end(); ++item) {
+            if (!options.contains(item.key())) {
+                options[item.key()] = item.value();
+            }
+        }
+        options["world"] = scene;
+        auto engine = std::make_unique<Engine>(512, 512, hardware.AdapterLuid.LowPart, hardware.AdapterLuid.HighPart,
+                                               192ull << 20, "builtin:container", "", options);
+        engine->render(0);
+        return engine;
+    };
+    const auto description = cd::scene3d::builtinWorld("shared");
+    auto shared = render(description);
+    const auto sharedImage = capture(*shared);
+    require(sharedImage.save(output.filePath("shared-scene.png")), "Shared-scene capture failed");
+    require(shared->frameInformation().value("world").toObject().value("entities").toArray().size() == 4,
+            "Shared-scene instances were not independently imported");
+    shared->worldCommand({{"type", "pose"},
+                          {"id", "sphere"},
+                          {"position", QJsonArray{-.9, 0, .4}},
+                          {"rotation", QJsonArray{0, 0, 0, 1}},
+                          {"scale", QJsonArray{.5, .5, .5}}});
+    shared->render(0);
+    require(different(sharedImage, capture(*shared)) > 100, "Shared entity pose/scale command did not change geometry");
+    shared->worldCommand({{"type", "reset"}});
+    shared->render(0);
+    require(different(sharedImage, capture(*shared)) == 0, "Shared entity reset did not restore the original manifest");
+    shared.reset();
+    auto reversed = description;
+    const auto entities = description.value("entities").toArray();
+    QJsonArray reverse;
+    for (qsizetype index = entities.size(); index > 0; --index) {
+        reverse.append(entities[index - 1]);
+    }
+    reversed["entities"] = reverse;
+    auto reordered = render(reversed);
+    const auto orderDifference = different(sharedImage, capture(*reordered));
+    reordered.reset();
+    require(orderDifference == 0, "Shared depth/transparent sorting changed with entity submission order");
+    auto noCasters = description;
+    QJsonArray nonCasting;
+    for (const auto& value : entities) {
+        auto entity = value.toObject();
+        if (entity.value("id") != "floor") {
+            entity["castsShadow"] = false;
+        }
+        nonCasting.append(entity);
+    }
+    noCasters["entities"] = nonCasting;
+    auto unshadowed = render(noCasters);
+    const auto shadowDifference = different(sharedImage, capture(*unshadowed));
+    unshadowed.reset();
+    require(shadowDifference > 100, "Independent shared-scene entities cast no shadow on the receiver");
+    auto red = QJsonObject{{"id", "back-red"},
+                           {"asset", "builtin:cube"},
+                           {"position", QJsonArray{0, 0, 0}},
+                           {"material", QJsonObject{{"color", QJsonArray{.95, .1, .1, 1}}, {"metallic", 0.}}}};
+    auto blue = QJsonObject{{"id", "front-blue"},
+                            {"asset", "builtin:cube"},
+                            {"position", QJsonArray{0, 0, .4}},
+                            {"material", QJsonObject{{"color", QJsonArray{.1, .25, .95, 1}}, {"metallic", 0.}}}};
+    auto overlap = QJsonObject{{"version", 1}, {"entities", QJsonArray{red, blue}}};
+    const QJsonObject straight{{"yaw", 0.}, {"pitch", 0.}, {"shadows", false}, {"ibl", false}};
+    auto frontBlue = render(overlap, straight);
+    const auto blueImage = capture(*frontBlue);
+    const auto centerBlue = blueImage.pixel(256, 256);
+    require(qBlue(centerBlue) > qRed(centerBlue) + 20, "Shared depth did not occlude the rear red instance");
+    frontBlue->input({{"kind", 1}, {"buttons", 1}, {"x", .5}, {"y", .5}});
+    frontBlue->render(0);
+    require(frontBlue->frameInformation().value("selectedEntity") == "front-blue",
+            "Shared picking did not return the closest stable entity ID");
+    frontBlue.reset();
+    red["position"] = QJsonArray{0, 0, .4};
+    blue["position"] = QJsonArray{0, 0, 0};
+    overlap["entities"] = QJsonArray{red, blue};
+    auto frontRed = render(overlap, straight);
+    const auto centerRed = capture(*frontRed).pixel(256, 256);
+    frontRed.reset();
+    require(qRed(centerRed) > qBlue(centerRed) + 20, "Shared depth did not follow the moved red instance");
+    auto physics = render(cd::scene3d::builtinWorld("physics"));
+    const auto initial = physics->frameInformation().value("world").toObject();
+    require(physics->needsFrame(), "Active Physics3D bodies did not schedule frames without model animation");
+    int settledFrame = 0;
+    for (int frame = 1; frame <= 3600; ++frame) {
+        physics->render(0, frame / 60.);
+        settledFrame = frame;
+        if (!physics->needsFrame()) {
+            break;
+        }
+    }
+    const auto settled = physics->frameInformation().value("world").toObject();
+    const auto physical = settled.value("physics").toObject();
+    QFile physicsState(output.filePath("physics-state.json"));
+    require(physicsState.open(QIODevice::WriteOnly | QIODevice::Truncate), "Cannot write Physics3D diagnostics");
+    physicsState.write(QJsonDocument(settled).toJson());
+    physicsState.close();
+    require(physical.value("contacts").toDouble() >= 5 && physical.value("steps").toDouble() >= 60,
+            "Physics3D fixed-step simulation produced no collision contacts");
+    require(!physics->needsFrame(), "Physics3D bodies did not naturally sleep after settling");
+    for (const auto& value : settled.value("entities").toArray()) {
+        const auto entity = value.toObject();
+        if (entity.value("id").toString().startsWith("ball-")) {
+            require(entity.value("position").toArray()[1].toDouble() >= -.75,
+                    "A Physics3D ball passed through the floor");
+        }
+    }
+    require(capture(*physics).save(output.filePath("physics-settled.png")), "Physics3D capture failed");
+    physics->worldCommand({{"type", "pose"},
+                           {"id", "floor"},
+                           {"position", QJsonArray{0, -1.2, 0}},
+                           {"rotation", QJsonArray{0, 0, 0, 1}}});
+    require(physics->needsFrame(), "Moving a static collision proxy did not wake sleeping bodies");
+    physics->worldCommand({{"type", "impulse"}, {"id", "ball-0"}, {"value", QJsonArray{0, 2, .5}}});
+    require(physics->needsFrame(), "Physics3D impulse did not wake a sleeping body");
+    for (int frame = settledFrame + 1; frame <= settledFrame + 60; ++frame) {
+        physics->render(0, frame / 60.);
+    }
+    const auto awake = physics->frameInformation().value("world").toObject();
+    physics.reset();
+    auto hinged = cd::scene3d::builtinWorld("physics");
+    auto pendulum = QJsonObject{{"id", "pendulum"},
+                                {"asset", "builtin:cube"},
+                                {"position", QJsonArray{0, .5, 0}},
+                                {"scale", QJsonArray{.2, 1, .2}},
+                                {"body", QJsonObject{{"shape", "box"},
+                                                     {"motion", "dynamic"},
+                                                     {"size", QJsonArray{.2, 1, .2}},
+                                                     {"angularVelocity", QJsonArray{0, 0, 2}}}}};
+    hinged["entities"] = QJsonArray{pendulum};
+    hinged["constraints"] = QJsonArray{QJsonObject{{"type", "hinge"},
+                                                   {"bodyA", "pendulum"},
+                                                   {"anchor", QJsonArray{0, 1, 0}},
+                                                   {"axis", QJsonArray{0, 0, 1}},
+                                                   {"minAngle", -1.2},
+                                                   {"maxAngle", 1.2}}};
+    auto joint = render(hinged);
+    for (int frame = 1; frame <= 240; ++frame) {
+        joint->render(0, frame / 60.);
+    }
+    const auto jointState = joint->frameInformation().value("world").toObject();
+    require(jointState.value("physics").toObject().value("constraints").toInt() == 1,
+            "Physics3D hinge was not installed");
+    const auto pose = jointState.value("entities").toArray()[0].toObject();
+    const auto position = pose.value("position").toArray(), quaternion = pose.value("rotation").toArray();
+    const double x = quaternion[0].toDouble(), y = quaternion[1].toDouble();
+    const double z = quaternion[2].toDouble(), w = quaternion[3].toDouble();
+    const double errorX = position[0].toDouble() + x * y - z * w;
+    const double errorY = position[1].toDouble() + .5 * (1 - 2 * (x * x + z * z)) - 1;
+    const double errorZ = position[2].toDouble() + y * z + x * w;
+    const double anchorError = std::sqrt(errorX * errorX + errorY * errorY + errorZ * errorZ);
+    require(anchorError < .04 && std::abs(position[0].toDouble()) > .01,
+            "Physics3D hinge lost its anchor or did not swing");
+    joint.reset();
+    auto restore = render(cd::scene3d::builtinWorld("physics"), {{"worldState", settled}, {"paused", true}});
+    const auto restored = restore->frameInformation().value("world").toObject();
+    require(restored.value("entities").toArray()[1].toObject().value("position") ==
+                settled.value("entities").toArray()[1].toObject().value("position"),
+            "Physics checkpoint lost its pose");
+    restore->worldCommand({{"type", "reset"}});
+    restore->render(0);
+    const auto reset = restore->frameInformation().value("world").toObject();
+    require(reset.value("entities").toArray()[1].toObject().value("position") ==
+                initial.value("entities").toArray()[1].toObject().value("position"),
+            "Reset used checkpoint instead of original baseline");
+    restore.reset();
+    auto tethered = hinged;
+    auto moving = pendulum;
+    auto body = moving.value("body").toObject();
+    body["velocity"] = QJsonArray{1, 0, 0};
+    moving["body"] = body;
+    tethered["entities"] = QJsonArray{moving};
+    tethered["constraints"] = QJsonArray{QJsonObject{{"type", "distance"},
+                                                     {"bodyA", "pendulum"},
+                                                     {"anchor", QJsonArray{0, .5, 0}},
+                                                     {"anchorB", QJsonArray{0, 1.5, 0}},
+                                                     {"minDistance", 1.},
+                                                     {"maxDistance", 1.}}};
+    auto tether = render(tethered);
+    for (int frame = 1; frame <= 240; ++frame) {
+        tether->render(0, frame / 60.);
+    }
+    const auto tetherState = tether->frameInformation().value("world").toObject();
+    const auto point = tetherState.value("entities").toArray()[0].toObject().value("position").toArray();
+    const auto length = std::sqrt(std::pow(point[0].toDouble(), 2) + std::pow(point[1].toDouble() - 1.5, 2) +
+                                  std::pow(point[2].toDouble(), 2));
+    require(std::abs(length - 1) < .03, "Physics distance constraint lost its anchors");
+    tether.reset();
+    body["motion"] = "kinematic";
+    body["angularVelocity"] = QJsonArray{0, 0, 0};
+    body["velocity"] = QJsonArray{0, 0, 0};
+    moving["body"] = body;
+    tethered["entities"] = QJsonArray{moving};
+    tethered.remove("constraints");
+    auto kinematic = render(tethered);
+    kinematic->worldCommand({{"type", "velocity"}, {"id", "pendulum"}, {"value", QJsonArray{.5, 0, 0}}});
+    for (int frame = 1; frame <= 120; ++frame) {
+        kinematic->render(0, frame / 60.);
+    }
+    const auto kinematicState = kinematic->frameInformation().value("world").toObject();
+    require(
+        std::abs(kinematicState.value("entities").toArray()[0].toObject().value("position").toArray()[0].toDouble() -
+                 1) < .06,
+        "Kinematic velocity did not update the real 3D body");
+    kinematic.reset();
+    unsigned rejected = 0;
+    const auto reject = [&](const QJsonObject& invalid) {
+        const auto bytes = QJsonDocument(invalid).toJson(QJsonDocument::Compact);
+        try {
+            cd::scene3d::parseWorldConfiguration(bytes.constData(), uint32_t(bytes.size()), output.absolutePath());
+        } catch (const std::invalid_argument&) {
+            ++rejected;
+        }
+    };
+    auto invalid = description;
+    auto invalidEntities = entities;
+    invalidEntities.append(entities[0]);
+    invalid["entities"] = invalidEntities;
+    reject(invalid);
+    invalid = description;
+    invalidEntities = entities;
+    auto parentA = entities[0].toObject(), parentB = entities[1].toObject();
+    parentA["parent"] = parentB.value("id");
+    parentB["parent"] = parentA.value("id");
+    invalidEntities[0] = parentA;
+    invalidEntities[1] = parentB;
+    invalid["entities"] = invalidEntities;
+    reject(invalid);
+    invalid["entities"] = QJsonArray{};
+    reject(invalid);
+    invalidEntities = {};
+    for (int index = 0; index < 33; ++index) {
+        auto entity = entities[0].toObject();
+        entity["id"] = QString::number(index);
+        invalidEntities.append(entity);
+    }
+    invalid["entities"] = invalidEntities;
+    reject(invalid);
+    require(rejected == 4, "World protocol accepted invalid identities, cycles or entity budgets");
+    const QJsonObject animated{{"version", 1},
+                               {"entities", QJsonArray{QJsonObject{{"id", "skinned"},
+                                                                   {"asset", "builtin:skin"},
+                                                                   {"position", QJsonArray{-.7, 0, 0}},
+                                                                   {"scale", QJsonArray{.6, .6, .6}}},
+                                                       QJsonObject{{"id", "morphed"},
+                                                                   {"asset", "builtin:morph"},
+                                                                   {"position", QJsonArray{.7, 0, 0}},
+                                                                   {"scale", QJsonArray{.6, .6, .6}}}}}};
+    auto animation = render(animated, {{"animate", true}});
+    const auto animationBefore = capture(*animation);
+    animation->render(.6);
+    const auto animationDifference = different(animationBefore, capture(*animation));
+    require(animationDifference > 100, "Shared skin/morph resources lost their animation index remapping");
+    animation.reset();
+    QJsonArray maximumEntities, maximumConstraints;
+    for (int index = 0; index < 32; ++index) {
+        const auto id = QString("body-%1").arg(index);
+        const QJsonArray center{(index % 8 - 3.5) * .3, .5, (index / 8 - 1.5) * .3};
+        maximumEntities.append(QJsonObject{
+            {"id", id},
+            {"asset", "builtin:cube"},
+            {"position", center},
+            {"scale", QJsonArray{.2, .2, .2}},
+            {"body", QJsonObject{{"motion", "dynamic"}, {"shape", "box"}, {"size", QJsonArray{.2, .2, .2}}}}});
+        for (int repeat = 0; repeat < 2; ++repeat) {
+            maximumConstraints.append(QJsonObject{{"type", "distance"},
+                                                  {"bodyA", id},
+                                                  {"anchor", center},
+                                                  {"anchorB", QJsonArray{center[0], 1.5, center[2]}},
+                                                  {"minDistance", 1.},
+                                                  {"maxDistance", 1.}});
+        }
+    }
+    auto maximum = render({{"version", 1}, {"entities", maximumEntities}, {"constraints", maximumConstraints}});
+    for (int frame = 1; frame <= 60; ++frame) {
+        maximum->render(0, frame / 60.);
+    }
+    const auto maximumState = maximum->frameInformation().value("world").toObject();
+    require(maximumState.value("entities").toArray().size() == 32 &&
+                maximumState.value("physics").toObject().value("constraints").toInt() == 64,
+            "Advertised 32-body / 64-constraint world capacity failed");
+    return {{"submission_order_changed_pixels", int(orderDifference)},
+            {"cross_shadow_changed_pixels", int(shadowDifference)},
+            {"closest_entity", "front-blue"},
+            {"physics_initial", initial},
+            {"settle_seconds", settledFrame / 60.},
+            {"physics_settled", settled},
+            {"physics_woken", awake},
+            {"hinge", jointState},
+            {"hinge_anchor_error", anchorError},
+            {"distance_constraint_length", length},
+            {"kinematic", kinematicState},
+            {"checkpoint_reset", true},
+            {"shared_skin_morph_changed_pixels", int(animationDifference)},
+            {"maximum_capacity", maximumState.value("physics")},
+            {"rejected_configurations", int(rejected)}};
 }
 
 QJsonObject engineTests(const QDir& output) {
@@ -324,7 +629,7 @@ QJsonObject sessionTests(const QDir& output) {
         Session broken;
         broken.workerOverride = QCoreApplication::applicationDirPath() + "/cd_scene3d_fault_worker.exe";
         broken.injectedFault = fault;
-        broken.configure("builtin:orbit", options);
+        broken.configure("builtin:physics", options);
         QElapsedTimer clock;
         clock.start();
         until(
@@ -364,6 +669,167 @@ QJsonObject sessionTests(const QDir& output) {
             {"admission", admissionResults},
             {"static_frames", QString::number(staticFrames)},
             {"coalesced_input_events", 1001}};
+}
+
+QJsonObject worldFailureTests(const QDir& output) {
+    HostDevice gpu;
+    cd::scene3d::Session healthy;
+    const QJsonObject options{{"fps", 30}, {"animate", false}, {"interactive", true}, {"shadows", true}, {"ibl", true}};
+    healthy.configure("builtin:shared", options);
+    const auto adopt = [&](cd::scene3d::Session& scene) {
+        scene.texture(gpu.device.Get(), gpu.context.Get(), {256, 256});
+        gpu.context->Flush();
+    };
+    until(
+        [&] {
+            return counter(healthy.snapshot(), "frames") > 0 || healthy.state() == 3;
+        },
+        [&] {
+            adopt(healthy);
+        },
+        25000, "Healthy shared container did not load");
+    require(healthy.state() == 2, "Healthy shared container failed");
+    QJsonArray failures;
+    unsigned sequence = 0;
+    for (const auto* fault : {"missing-entity", "owned-crash", "owned-hang", "device-loss"}) {
+        cd::scene3d::Session broken;
+        auto configuration = options;
+        if (QString::fromLatin1(fault) == "missing-entity") {
+            auto world = cd::scene3d::builtinWorld("shared");
+            auto entities = world.value("entities").toArray();
+            auto entity = entities[1].toObject();
+            entity["asset"] = output.filePath("missing-entity.glb");
+            entities[1] = entity;
+            world["entities"] = entities;
+            configuration["world"] = world;
+        } else {
+            broken.workerOverride = QCoreApplication::applicationDirPath() + "/cd_scene3d_fault_worker.exe";
+            broken.injectedFault = fault;
+        }
+        broken.configure("builtin:physics", configuration);
+        until(
+            [&] {
+                return broken.state() == 3;
+            },
+            [&] {
+                adopt(broken);
+                adopt(healthy);
+            },
+            25000, "World worker failure escaped its bounded deadline");
+        const auto previous = counter(healthy.snapshot(), "frames");
+        healthy.input(
+            {{"kind", 4}, {"wheel", 120}, {"x", .5}, {"y", .5}, {"inputSequence", QString::number(++sequence)}});
+        until(
+            [&] {
+                return counter(healthy.snapshot(), "frames") > previous || healthy.state() == 3;
+            },
+            [&] {
+                adopt(healthy);
+            },
+            3000, "Other shared container stopped responding after a world failure");
+        require(healthy.state() == 2 &&
+                    healthy.snapshot().value("world").toObject().value("entities").toArray().size() == 4,
+                "A failed container damaged an independent shared world");
+        failures.append(QJsonObject{{"fault", fault},
+                                    {"message", broken.snapshot().value("message")},
+                                    {"survivor_frames", double(counter(healthy.snapshot(), "frames"))}});
+        broken.stop();
+        pump(200);
+    }
+    healthy.stop();
+    pump(200);
+    return {{"container_faults", failures}, {"independent_survivor", true}};
+}
+
+QJsonObject worldSessionTests() {
+    HostDevice gpu;
+    cd::scene3d::Session scene;
+    QJsonObject options{{"fps", 30}, {"animate", false}, {"interactive", true}, {"shadows", true}, {"ibl", true}};
+    scene.configure("builtin:physics", options);
+    const auto tick = [&] {
+        scene.texture(gpu.device.Get(), gpu.context.Get(), {256, 256});
+        gpu.context->Flush();
+    };
+    until(
+        [&] {
+            return counter(scene.snapshot(), "frames") > 0 || scene.state() == 3;
+        },
+        tick, 25000, "Physics worker loading timed out");
+    require(scene.state() == 2, qPrintable(scene.snapshot().value("message").toString()));
+    QElapsedTimer settling;
+    settling.start();
+    until(
+        [&] {
+            return !scene.snapshot().value("world").toObject().value("physics").toObject().value("active").toBool(
+                       true) ||
+                   scene.state() == 3;
+        },
+        tick, 90000, "Real-time Physics3D world did not naturally sleep");
+    require(scene.state() == 2, "Sleeping Physics3D worker failed");
+    tick();
+    const auto resting = scene.snapshot();
+    const auto settledMilliseconds = settling.elapsed();
+    pump(60000);
+    tick();
+    const auto idle = scene.snapshot();
+    require(counter(idle, "frames") == counter(resting, "frames") && idle.value("activeTimers").toInt(-1) == 0,
+            "Sleeping physics retained a rendering/polling timer during 60-second observation");
+    scene.input({{"kind", 4}, {"wheel", 120}, {"x", .5}, {"y", .5}, {"inputSequence", "1"}});
+    until(
+        [&] {
+            return counter(scene.snapshot(), "inputSequence") >= 1;
+        },
+        tick, 3000, "Idle camera input was lost");
+    const auto physicsBefore = idle.value("world").toObject().value("physics").toObject();
+    const auto physicsAfter = scene.snapshot().value("world").toObject().value("physics").toObject();
+    require(physicsBefore.value("steps") == physicsAfter.value("steps") &&
+                physicsBefore.value("dropped_steps") == physicsAfter.value("dropped_steps"),
+            "A camera move advanced an idle solver or counted sleeping time as dropped steps");
+    scene.worldCommand({{"type", "impulse"}, {"id", "floor"}, {"value", QJsonArray{0, 1, 0}}}, 2);
+    until(
+        [&] {
+            return scene.snapshot().contains("worldCommandError");
+        },
+        tick, 3000, "Rejected world command was not reported");
+    require(scene.state() == 2, "Rejected world command destroyed a healthy container");
+    scene.worldCommand({{"type", "impulse"}, {"id", "ball-0"}, {"value", QJsonArray{0, 2, .5}}}, 3);
+    until(
+        [&] {
+            return counter(scene.snapshot(), "inputSequence") >= 2 &&
+                   counter(scene.snapshot(), "frames") > counter(idle, "frames");
+        },
+        tick, 3000, "Physics command did not wake the retained worker");
+    options["paused"] = true;
+    scene.configure("builtin:physics", options);
+    const auto prior = counter(scene.snapshot(), "frames");
+    until(
+        [&] {
+            return counter(scene.snapshot(), "frames") > prior;
+        },
+        tick, 3000, "Physics pause was not adopted");
+    const auto paused = scene.snapshot();
+    scene.setPaused(true);
+    pump(4300);
+    require(counter(scene.snapshot(), "pid") == 0 && counter(scene.snapshot(), "hostGpuBytes") == 0,
+            "Hidden world retained worker/GPU resources");
+    scene.setPaused(false);
+    until(
+        [&] {
+            return counter(scene.snapshot(), "frames") > counter(paused, "frames") || scene.state() == 3;
+        },
+        tick, 25000, "Physics visibility restoration timed out");
+    require(scene.state() == 2 && scene.snapshot().value("world").toObject().value("entities") ==
+                                      paused.value("world").toObject().value("entities"),
+            "Hidden recovery lost authoritative body poses or velocities");
+    const auto recovered = scene.snapshot();
+    scene.stop();
+    pump(200);
+    return {{"idle_observation_seconds", 60},
+            {"settled_after_ms", settledMilliseconds},
+            {"resting", resting},
+            {"idle", idle},
+            {"recovered", recovered},
+            {"command_rejection_isolated", true}};
 }
 
 QJsonObject benchmarkTests() {
@@ -449,14 +915,13 @@ QJsonObject lifecycleTests(unsigned cycles) {
     duration.start();
     for (int index = -20; index < int(cycles); ++index) {
         cd::scene3d::Session scene;
-        scene.configure(index % 3 == 0   ? "builtin:skin"
-                        : index % 3 == 1 ? "builtin:morph"
-                                         : "builtin:orbit",
-                        {{"fps", 30},
-                         {"animate", false},
-                         {"shadows", true},
-                         {"ibl", true},
-                         {"instanceId", "lifecycle-validation"}});
+        constexpr const char* assets[]{"builtin:skin", "builtin:morph", "builtin:orbit", "builtin:shared",
+                                       "builtin:physics"};
+        scene.configure(assets[(index + 20) % 5], {{"fps", 30},
+                                                   {"animate", false},
+                                                   {"shadows", true},
+                                                   {"ibl", true},
+                                                   {"instanceId", "lifecycle-validation"}});
         until(
             [&] {
                 return counter(scene.snapshot(), "frames") > 0 || scene.snapshot().value("state").toInt() == 3;
@@ -504,17 +969,22 @@ int main(int argc, char** argv) {
     int status = 0;
     try {
         require(mode == "engine" || mode == "session" || mode == "benchmark" || mode == "assets" ||
-                    mode == "lifecycle" || mode == "endurance",
+                    mode == "lifecycle" || mode == "endurance" || mode == "world" || mode == "world-session" ||
+                    mode == "world-endurance" || mode == "world-faults",
                 "Unknown Scene3D test mode");
-        if (mode == "lifecycle" || mode == "endurance") {
+        if (mode == "lifecycle" || mode == "endurance" || mode == "world-endurance") {
             const auto amount = application.arguments().value(3).toUInt();
-            report["results"] = mode == "lifecycle" ? lifecycleTests(amount ? amount : 500)
-                                                    : runScene3DEndurance(output, amount ? amount : 7200);
+            report["results"] = mode == "lifecycle"
+                                    ? lifecycleTests(amount ? amount : 500)
+                                    : runScene3DEndurance(output, amount ? amount : 7200, mode == "world-endurance");
         } else {
-            report["results"] = mode == "engine"    ? engineTests(output)
-                                : mode == "session" ? sessionTests(output)
-                                : mode == "assets"  ? scene3dAssetTests(output)
-                                                    : benchmarkTests();
+            report["results"] = mode == "world-faults"    ? worldFailureTests(output)
+                                : mode == "world-session" ? worldSessionTests()
+                                : mode == "world"         ? worldTests(output)
+                                : mode == "engine"        ? engineTests(output)
+                                : mode == "session"       ? sessionTests(output)
+                                : mode == "assets"        ? scene3dAssetTests(output)
+                                                          : benchmarkTests();
         }
         report["passed"] = true;
     } catch (const std::exception& error) {

@@ -19,7 +19,9 @@ public:
     Engine& operator=(const Engine&) = delete;
     void configure(const QJsonObject& options);
     void input(const QJsonObject& event);
-    void render(double animationSeconds);
+    void render(double animationSeconds, double simulationSeconds = -1);
+    void worldCommand(const QJsonObject& command);
+    bool needsFrame() const;
     void saveCache();
     QJsonObject information() const;
     QJsonObject frameInformation() const;

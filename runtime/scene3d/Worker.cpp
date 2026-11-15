@@ -54,10 +54,10 @@ private:
     QString epoch_, inputSequence_;
     std::unique_ptr<Engine> engine_;
     cd::renderbridge::ProducerPool producer_;
-    QJsonObject options_;
+    QJsonObject options_, lastWorld_;
     QElapsedTimer cadence_, elapsed_, busy_;
     qint64 next_ = 0;
-    double time_ = 0;
+    double time_ = 0, simulationTime_ = 0;
     std::uint64_t sequence_ = 0;
     bool dirty_ = true, cached_ = false;
     unsigned busyRetries_ = 0, samples_ = 0, cpuSamples_ = 0, diagnosticFrames_ = 0;
@@ -138,7 +138,7 @@ void Worker::fail(const std::exception& error) {
 }
 
 bool Worker::animating() const {
-    return options_.value("animate").toBool() && !options_.value("paused").toBool();
+    return engine_ && engine_->needsFrame();
 }
 
 void Worker::receive(const QJsonObject& message) {
@@ -200,6 +200,23 @@ void Worker::receive(const QJsonObject& message) {
         engine_->input(message);
         dirty_ = true;
         schedule(true);
+    } else if (type == "world") {
+        const auto sequence = message.value("inputSequence").toString();
+        require(!sequence.isEmpty() && sequence.size() <= 20, "Invalid shared-scene command sequence");
+        try {
+            const bool wasActive = animating();
+            engine_->worldCommand(message.value("command").toObject());
+            inputSequence_ = sequence;
+            if (!wasActive) {
+                elapsed_.restart();
+            }
+            dirty_ = true;
+            schedule(true);
+        } catch (const std::exception& error) {
+            send({{"type", "command-rejected"},
+                  {"inputSequence", sequence},
+                  {"message", QString::fromUtf8(error.what()).left(256)}});
+        }
     } else if (type == "ack") {
         bool valid = false;
         const auto sequence = message.value("sequence").toString().toULongLong(&valid);
@@ -329,10 +346,14 @@ void Worker::render() {
         throw std::runtime_error("Injected isolated Scene3D device-loss boundary");
     }
 #endif
-    const double delta = elapsed_.isValid() ? std::min(0.05, elapsed_.nsecsElapsed() / 1e9) : 0;
+    const double actualDelta = elapsed_.isValid() ? std::max(0., elapsed_.nsecsElapsed() / 1e9) : 0;
+    const double delta = std::min(.05, actualDelta);
     elapsed_.restart();
     if (animating()) {
-        time_ += delta * options_.value("speed").toDouble(1);
+        if (options_.value("animate").toBool()) {
+            time_ += delta * options_.value("speed").toDouble(1);
+        }
+        simulationTime_ += actualDelta;
     }
     QElapsedTimer submitted;
     const bool diagnostics = options_.value("diagnostics").toBool();
@@ -341,7 +362,7 @@ void Worker::render() {
     if (measureCpu) {
         submitted.start();
     }
-    engine_->render(time_);
+    engine_->render(time_, simulationTime_);
     engine_->context()->CopyResource(producer_.texture(slot), engine_->output());
     finishMeasurement();
     require(producer_.publish(engine_->context(), slot, ++sequence_), producer_.error().c_str());
@@ -353,6 +374,11 @@ void Worker::render() {
         measuredPrivate_ = privateBytes();
     }
     auto frame = engine_->frameInformation();
+    const auto world = frame.take("world").toObject();
+    if (world != lastWorld_) {
+        frame["world"] = world;
+        lastWorld_ = world;
+    }
     frame["type"] = "frame";
     frame["slot"] = slot;
     frame["sequence"] = QString::number(sequence_);

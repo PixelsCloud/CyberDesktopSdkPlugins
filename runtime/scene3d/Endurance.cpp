@@ -97,7 +97,7 @@ void events() {
 }
 }  // namespace
 
-QJsonObject runScene3DEndurance(const QDir& output, unsigned seconds) {
+QJsonObject runScene3DEndurance(const QDir& output, unsigned seconds, bool sharedWorlds) {
     require(seconds >= 60 && seconds <= 14400, "Endurance duration must be 60..14400 seconds");
     ComPtr<ID3D11Device> device;
     ComPtr<ID3D11DeviceContext> context;
@@ -116,7 +116,10 @@ QJsonObject runScene3DEndurance(const QDir& output, unsigned seconds) {
     std::array<std::unique_ptr<cd::scene3d::Session>, count> scenes;
     std::array<Handle, count> workers{Handle(nullptr, &CloseHandle), Handle(nullptr, &CloseHandle),
                                       Handle(nullptr, &CloseHandle), Handle(nullptr, &CloseHandle)};
-    const std::array<const char*, count> assets{"builtin:orbit", "builtin:skin", "builtin:morph", "builtin:orbit"};
+    const std::array<const char*, count> assets =
+        sharedWorlds
+            ? std::array<const char*, count>{"builtin:shared", "builtin:physics", "builtin:skin", "builtin:morph"}
+            : std::array<const char*, count>{"builtin:orbit", "builtin:skin", "builtin:morph", "builtin:orbit"};
     for (size_t i = 0; i < count; ++i) {
         scenes[i] = std::make_unique<cd::scene3d::Session>();
         scenes[i]->configure(assets[i], {{"fps", 30},
@@ -157,17 +160,18 @@ QJsonObject runScene3DEndurance(const QDir& output, unsigned seconds) {
     }
     previous[0] = processSample(GetCurrentProcess());
     baseline = previous;
-    QFile stream(output.filePath("endurance-samples.jsonl"));
+    const auto prefix = sharedWorlds ? QString("world-endurance") : QString("endurance");
+    QFile stream(output.filePath(prefix + "-samples.jsonl"));
     require(stream.open(QIODevice::WriteOnly | QIODevice::Truncate), "Cannot open endurance trend output");
     QElapsedTimer duration;
     duration.start();
     qint64 nextSample = 0, previousSample = 0;
-    unsigned sampleCount = 0, inputCounter = 0;
+    unsigned sampleCount = 0, inputCounter = 0, physicsCounter = 0;
     std::vector<double> hostTimes;
     hostTimes.reserve(8192);
     qint64 hostWindow = -1;
     unsigned windowSamples = 0;
-    const auto progressPath = output.filePath("endurance-progress.json");
+    const auto progressPath = output.filePath(prefix + "-progress.json");
     while (duration.elapsed() < qint64(seconds) * 1000) {
         const auto now = duration.elapsed();
         if (now / 10000 != hostWindow) {
@@ -250,7 +254,7 @@ QJsonObject runScene3DEndurance(const QDir& output, unsigned seconds) {
         if (now / 600000 > inputCounter) {
             ++inputCounter;
             for (const auto& scene : scenes) {
-                const auto sequence = uint64_t(inputCounter) * 3;
+                const auto sequence = uint64_t(now) * 4 + 1;
                 scene->input(
                     {{"kind", 1}, {"buttons", 1}, {"x", .5}, {"y", .5}, {"inputSequence", QString::number(sequence)}});
                 scene->input({{"kind", 0},
@@ -260,6 +264,12 @@ QJsonObject runScene3DEndurance(const QDir& output, unsigned seconds) {
                               {"inputSequence", QString::number(sequence + 1)}});
                 scene->input({{"kind", 2}, {"x", .53}, {"y", .51}, {"inputSequence", QString::number(sequence + 2)}});
             }
+        }
+        if (sharedWorlds && now / 20000 > physicsCounter) {
+            ++physicsCounter;
+            // Keep the real solver active through repeated drops/collisions;
+            // natural idle/sleep is separately qualified for sixty seconds.
+            scenes[1]->worldCommand({{"type", "reset"}}, uint64_t(now) * 4 + 4);
         }
         events();
     }
@@ -278,8 +288,13 @@ QJsonObject runScene3DEndurance(const QDir& output, unsigned seconds) {
     for (size_t i = 0; i < count; ++i) {
         const auto data = scenes[i]->snapshot();
         const auto fps = double(integer(data, "frames") - firstFrames[i]) * 1000 / duration.elapsed();
-        require(fps >= 27, "Endurance scene failed the 30 FPS workload progress budget");
-        require(!gpuTimes[i].empty(), "Endurance obtained no valid GPU timestamp samples");
+        if (!sharedWorlds || i != 0) {
+            require(fps >= 27, "Endurance scene failed the 30 FPS workload progress budget");
+            require(!gpuTimes[i].empty(), "Endurance obtained no valid GPU timestamp samples");
+        } else {
+            require(integer(data, "frames") <= firstFrames[i] + uint64_t(inputCounter) * 3,
+                    "Static shared scene rendered without an explicit input");
+        }
         states.append(data);
         timings.append(QJsonObject{{"actual_fps", fps},
                                    {"initial_gpu_samples", int(gpuTimes[i].size())},
@@ -295,6 +310,7 @@ QJsonObject runScene3DEndurance(const QDir& output, unsigned seconds) {
     }
     const auto report =
         QJsonObject{{"seconds", int(seconds)},
+                    {"shared_worlds", sharedWorlds},
                     {"instances", 4},
                     {"resource_sample_count", int(sampleCount)},
                     {"processes", results},

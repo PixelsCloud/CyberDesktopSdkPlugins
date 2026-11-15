@@ -8,6 +8,7 @@
 #include <cstring>
 #include <nlohmann/json.hpp>
 #include <set>
+#include <stdexcept>
 #include <string_view>
 
 #include "CyberCanvas/MemoryBudget.h"
@@ -24,6 +25,10 @@
 #include "tools/PreviewTextInput.h"
 #include "tools/Runtime.h"
 #ifdef CD_SDK_PREVIEW_SCENE3D
+#include <QJsonObject>
+
+#include "runtime/scene3d/WorldProtocol.h"
+#include "sdk/services/Scene3DWorld.h"
 #include "tools/PreviewScene3D.h"
 #endif
 #ifdef CD_SDK_PREVIEW_LIVE2D
@@ -334,6 +339,50 @@ std::optional<CdResult> PreviewServices::query(const char* id, uint32_t version,
     }
     const std::string_view name(id);
 #ifdef CD_SDK_PREVIEW_SCENE3D
+    if (name == CD_SERVICE_SCENE3D_WORLD) {
+        return write(CdScene3DWorldApi{
+                         sizeof(CdScene3DWorldApi), 1,
+                         [](void*, CdScene3DWorldCapabilities* output) noexcept -> CdResult {
+                             return cd::scene3d::worldCapabilities(output);
+                         },
+                         [](void* context, const CdScene3DOptions* options, const char* json,
+                            uint32_t bytes) noexcept -> CdResult {
+                             return Impl::guarded([&] {
+                                 auto& self = Impl::from(context);
+#ifdef CD_SDK_PREVIEW_LIVE2D
+                                 if (options && self.live2d && self.live2d->active()) {
+                                     return CD_ERROR_BUSY;
+                                 }
+#endif
+                                 const bool wasActive = self.scene3d && self.scene3d->active();
+                                 if (!self.scene3d) {
+                                     self.scene3d = std::make_unique<PreviewScene3D>(self.root, [&self] {
+                                         self.host.dirty = true;
+                                     });
+                                 }
+                                 const auto status = self.scene3d->configureWorld(options, json, bytes);
+                                 if (status == CD_OK && (options || wasActive)) {
+                                     self.composition = self.scene3d->active();
+                                     self.modelBounds = self.scene3d->bounds();
+                                 }
+                                 return status;
+                             });
+                         },
+                         [](void* context, char* json, uint32_t capacity, uint32_t* needed) noexcept -> CdResult {
+                             return Impl::guarded([&] {
+                                 const auto& self = Impl::from(context);
+                                 return self.scene3d ? self.scene3d->worldSnapshot(json, capacity, needed)
+                                                     : cd::scene3d::worldSnapshot({}, json, capacity, needed);
+                             });
+                         },
+                         [](void* context, const char* json, uint32_t bytes) noexcept -> CdResult {
+                             return Impl::guarded([&] {
+                                 auto& self = Impl::from(context);
+                                 return self.scene3d ? self.scene3d->worldCommand(json, bytes) : CD_ERROR_UNSUPPORTED;
+                             });
+                         }},
+                     output, capacity);
+    }
     if (name == CD_SERVICE_SCENE3D) {
         return write(CdScene3DApi{sizeof(CdScene3DApi), 1,
                                   [](void*, CdScene3DCapabilities* output) noexcept -> CdResult {
@@ -350,13 +399,19 @@ std::optional<CdResult> PreviewServices::query(const char* id, uint32_t version,
                                   [](void* context, const CdScene3DOptions* options) noexcept -> CdResult {
                                       return Impl::guarded([&] {
                                           auto& self = Impl::from(context);
+#ifdef CD_SDK_PREVIEW_LIVE2D
+                                          if (options && self.live2d && self.live2d->active()) {
+                                              return CD_ERROR_BUSY;
+                                          }
+#endif
+                                          const bool wasActive = self.scene3d && self.scene3d->active();
                                           if (!self.scene3d) {
                                               self.scene3d = std::make_unique<PreviewScene3D>(self.root, [&self] {
                                                   self.host.dirty = true;
                                               });
                                           }
                                           const auto result = self.scene3d->configure(options);
-                                          if (result == CD_OK) {
+                                          if (result == CD_OK && (options || wasActive)) {
                                               self.composition = self.scene3d->active();
                                               self.modelBounds = self.scene3d->bounds();
                                           }
@@ -441,7 +496,17 @@ std::optional<CdResult> PreviewServices::query(const char* id, uint32_t version,
             CdLive2DApi{sizeof(CdLive2DApi), 1,
                         [](void* context, const CdLive2DOptions* options) noexcept -> CdResult {
                             return Impl::guarded([&] {
-                                return context ? Impl::from(context).model().configure(options) : CD_ERROR_ARGUMENT;
+                                if (!context) {
+                                    return CD_ERROR_ARGUMENT;
+                                }
+                                auto& self = Impl::from(context);
+#ifdef CD_SDK_PREVIEW_SCENE3D
+                                if (options && options->struct_size >= sizeof(*options) && options->directory &&
+                                    *options->directory && self.scene3d && self.scene3d->active()) {
+                                    return CD_ERROR_BUSY;
+                                }
+#endif
+                                return self.model().configure(options);
                             });
                         },
                         [](void* context, CdLive2DStatus* status) noexcept -> CdResult {
@@ -747,6 +812,30 @@ CdResult PreviewServices::renderPlugin(const CdInstanceApi& instance, const CdFr
         impl_->pass = CD_COMPOSITION_ALL;
         return CD_ERROR_INTERNAL;
     }
+}
+
+bool PreviewServices::captureReady() const {
+#ifdef CD_SDK_PREVIEW_SCENE3D
+    if (impl_->scene3d && impl_->scene3d->active()) {
+        CdScene3DStatus status{sizeof(status)};
+        impl_->scene3d->snapshot(&status);
+        if (status.state == CD_SCENE3D_FAILED) {
+            throw std::runtime_error(status.message);
+        }
+        return impl_->scene3d->captureReady();
+    }
+#endif
+#ifdef CD_SDK_PREVIEW_LIVE2D
+    if (impl_->live2d) {
+        CdLive2DStatus status{sizeof(status)};
+        impl_->live2d->snapshot(&status);
+        if (status.state == 3) {
+            throw std::runtime_error(status.message);
+        }
+        return status.state == 0 || (status.state == 2 && status.frames > 0);
+    }
+#endif
+    return true;
 }
 
 void PreviewServices::render(const CdFrame& frame) {

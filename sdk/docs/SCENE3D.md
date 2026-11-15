@@ -45,3 +45,7 @@ Hidden scenes pause immediately and release their worker/pool after four seconds
 Minimal SDK tools keep the service optional. Build `build-sdk.ps1 -FullPreview` with the existing Qt and Cubism roots and the pinned `diligent-core[scene]:x64-windows-static-release` overlay dependency to enable both model previews. `CD_SDK_PREVIEW_SCENE3D=ON` can enable just the 3D preview in a source build. Keep the packaged `cyber_scene3d_host.exe` beside the preview executable and deploy Qt Core/Gui/Network. The SDK preview explicitly reads GPU output for CPU preview/export; its staging readback uses `DO_NOT_WAIT`. This is separate from Desktop's zero-readback display path.
 
 V1 scenes have independent depth. Shared depth across desktop components, cross-component 3D physics, custom untrusted shader code and D3D12/Vulkan backends are outside V1.
+
+The optional [shared-world extension](SCENE3D_WORLD.md) now provides explicit
+multi-entity containers and optional Jolt Physics3D within those containers.
+It preserves this service's ABI, camera/input and output composition contract.

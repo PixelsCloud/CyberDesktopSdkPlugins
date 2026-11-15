@@ -4,7 +4,13 @@ Native Windows x64 plugins, CyberCanvas 1.2 and C ABI 1. Plugins use protobuf `.
 shared theme runtimes/fonts/atlases are delivered with the declared public distribution. See [plugin builds](../plugins/README.md).
 
 GPU primary output, independent CPU capture, shared resource budgets and sprite batching are described in [RenderOutput](docs/RenderOutput.md). These capabilities use optional services and preserve C ABI 1 compatibility.
-The SDK is MIT licensed. The desktop application and its GPU rendering are separate closed-source products.
+The SDK is MIT licensed. The desktop application and its host integration remain separate closed-source products.
+
+Optional [Scene3D](docs/SCENE3D.md) and [shared 3D worlds](docs/SCENE3D_WORLD.md)
+use public isolated D3D11/PBR workers. Shared worlds provide common depth, cross-object
+shadows, transparency and stable entity picking; the optional pinned Jolt backend
+adds real 3D collisions, constraints and sleeping. ORBIT settings and the installed
+`shared-world` example demonstrate these services. Plugins need neither Qt nor Jolt.
 
 SDK 1.4 adds optional static components for scene transforms and animation timelines, Box2D physics, D2D effects,
 styled text, background GIF/PNG/ThorVG animation, particles and charts. See [Rendering extensions](docs/RENDERING_EXTENSIONS.md).

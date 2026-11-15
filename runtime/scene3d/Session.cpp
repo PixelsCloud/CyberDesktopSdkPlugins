@@ -188,6 +188,9 @@ QJsonObject Session::Impl::effectiveOptions() const {
         }
     }
     result["paused"] = paused || options.value("paused").toBool();
+    if (!information.value("world").toObject().isEmpty()) {
+        result["worldState"] = information.value("world");
+    }
     return result;
 }
 
@@ -393,9 +396,23 @@ void Session::Impl::receive(const QJsonObject& message) {
         information["yaw"] = message.value("yaw");
         information["pitch"] = message.value("pitch");
         information["distance"] = message.value("distance");
+        information["continuous"] = message.value("continuous");
+        information["physicsActive"] = message.value("physicsActive");
+        information["selectedEntity"] = message.value("selectedEntity");
+        if (message.contains("world")) {
+            information["world"] = message.value("world");
+        }
         progress.restart();
         if (!pendingClock.isValid()) {
             pendingClock.start();
+        }
+        publish();
+    } else if (type == "command-rejected" && ready) {
+        information["worldCommandError"] = message.value("message").toString().left(256);
+        information["worldCommandRejectedSequence"] = message.value("inputSequence");
+        frameExpected = information.value("continuous").toBool() && !effectiveOptions().value("paused").toBool();
+        if (!frameExpected) {
+            health.stop();
         }
         publish();
     } else if (type == "error") {
@@ -461,8 +478,7 @@ ID3D11ShaderResourceView* Session::Impl::texture(ID3D11Device* graphics, ID3D11D
                 publish();
             }
             state = 2;
-            frameExpected =
-                effectiveOptions().value("animate").toBool() && !effectiveOptions().value("paused").toBool();
+            frameExpected = information.value("continuous").toBool() && !effectiveOptions().value("paused").toBool();
             if (!frameExpected) {
                 health.stop();
             }
@@ -490,7 +506,11 @@ Session::Session(QObject* parent) : QObject(parent), impl_(std::make_unique<Impl
 Session::~Session() = default;
 
 void Session::configure(const QString& asset, const QJsonObject& options) {
-    const bool reload = asset != impl_->asset || impl_->state == 3;
+    const bool reload = asset != impl_->asset || impl_->state == 3 ||
+                        options.value("world") != impl_->options.value("world") ||
+                        (!options.value("worldState").toObject().isEmpty() &&
+                         options.value("worldState").toObject().value("entities") !=
+                             impl_->information.value("world").toObject().value("entities"));
     for (const auto* property : {"yaw", "pitch", "distance"}) {
         if (options.value(property) != impl_->options.value(property)) {
             impl_->information[property] = options.value(property);
@@ -546,6 +566,19 @@ void Session::input(const QJsonObject& event) {
     }
 }
 
+void Session::worldCommand(const QJsonObject& command, std::uint64_t inputSequence) {
+    if (!impl_->ready || impl_->paused) {
+        return;
+    }
+    impl_->flushInput();
+    impl_->information.remove("worldCommandError");
+    impl_->information.remove("worldCommandRejectedSequence");
+    impl_->frameExpected = true;
+    impl_->progress.restart();
+    impl_->health.start();
+    impl_->send({{"type", "world"}, {"command", command}, {"inputSequence", QString::number(inputSequence)}});
+}
+
 void Session::setPaused(bool paused) {
     if (paused == impl_->paused) {
         return;
@@ -597,6 +630,7 @@ QJsonObject Session::snapshot() const {
     result["inputSequence"] = QString::number(impl_->inputSequence);
     result["hostGpuBytes"] = QString::number(impl_->pool.bytes());
     result["pid"] = impl_->process ? impl_->process->processId() : 0;
+    result["hostPaused"] = impl_->paused;
     result["activeTimers"] = int(impl_->health.isActive()) + int(impl_->retry.isActive()) +
                              int(impl_->idle.isActive()) + int(impl_->inputTimer.isActive()) +
                              int(impl_->resizeTimer.isActive());

@@ -106,6 +106,10 @@ CdResult PreviewLive2D::configure(const CdLive2DOptions* options) {
     return CD_OK;
 }
 
+bool PreviewLive2D::active() const {
+    return !impl_->directory.isEmpty();
+}
+
 CdResult PreviewLive2D::snapshot(CdLive2DStatus* output) const {
     if (!output || output->struct_size < sizeof(*output)) {
         return CD_ERROR_ARGUMENT;

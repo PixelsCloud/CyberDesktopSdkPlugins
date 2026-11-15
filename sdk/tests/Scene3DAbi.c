@@ -1,4 +1,8 @@
 #include "sdk/services/Scene3D.h"
+#include "sdk/services/Scene3DWorld.h"
+
+_Static_assert(sizeof(CdScene3DWorldApi) == 40, "Shared scene table ABI");
+_Static_assert(sizeof(CdScene3DWorldCapabilities) == 28, "Shared scene capabilities ABI");
 
 _Static_assert(sizeof(CdScene3DOptions) == 112, "Scene3D options ABI");
 _Static_assert(sizeof(CdScene3DStatus) == 2680, "Scene3D status ABI");

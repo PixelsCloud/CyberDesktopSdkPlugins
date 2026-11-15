@@ -9,6 +9,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "runtime/scene3d/Assets.h"
@@ -21,6 +22,31 @@ struct MeshData {
     std::vector<float> positions, normals, uv;
     std::vector<std::uint32_t> indices;
 };
+
+MeshData cube() {
+    MeshData mesh;
+    for (unsigned axis = 0; axis < 3; ++axis) {
+        for (const float sign : {-1.f, 1.f}) {
+            const auto first = uint32_t(mesh.positions.size() / 3);
+            for (const auto uv : {std::array<float, 2>{0, 0}, {1, 0}, {1, 1}, {0, 1}}) {
+                std::array<float, 3> position{}, normal{};
+                position[axis] = .5f * sign;
+                position[(axis + 1) % 3] = uv[0] - .5f;
+                position[(axis + 2) % 3] = uv[1] - .5f;
+                normal[axis] = sign;
+                mesh.positions.insert(mesh.positions.end(), position.begin(), position.end());
+                mesh.normals.insert(mesh.normals.end(), normal.begin(), normal.end());
+                mesh.uv.insert(mesh.uv.end(), uv.begin(), uv.end());
+            }
+            if (sign > 0) {
+                mesh.indices.insert(mesh.indices.end(), {first, first + 1, first + 2, first, first + 2, first + 3});
+            } else {
+                mesh.indices.insert(mesh.indices.end(), {first, first + 2, first + 1, first, first + 3, first + 2});
+            }
+        }
+    }
+    return mesh;
+}
 
 MeshData surface(bool ring) {
     MeshData mesh;
@@ -128,7 +154,7 @@ void addAnimation(tinygltf::Model& model, int node, const std::string& path, con
 }  // namespace
 
 std::vector<unsigned char> createBuiltinAsset(const std::string& kind) {
-    if (kind != "orbit" && kind != "morph" && kind != "skin") {
+    if (kind != "orbit" && kind != "morph" && kind != "skin" && kind != "cube" && kind != "sphere") {
         throw std::runtime_error("Unknown built-in Scene3D asset");
     }
     tinygltf::Model model;
@@ -141,6 +167,28 @@ std::vector<unsigned char> createBuiltinAsset(const std::string& kind) {
         material.pbrMetallicRoughness.metallicFactor = 0.85;
         material.pbrMetallicRoughness.roughnessFactor = 0.24;
         model.materials.push_back(material);
+    }
+    if (kind == "cube" || kind == "sphere") {
+        auto geometry = kind == "cube" ? cube() : surface(false);
+        if (kind == "sphere") {
+            for (auto& coordinate : geometry.positions) {
+                coordinate *= .5f;
+            }
+        }
+        tinygltf::Node node;
+        node.name = kind;
+        node.mesh = appendMesh(model, geometry, 0);
+        model.nodes.push_back(std::move(node));
+        model.scenes.emplace_back();
+        model.scenes.back().nodes = {0};
+        model.defaultScene = 0;
+        std::ostringstream output(std::ios::out | std::ios::binary);
+        tinygltf::TinyGLTF writer;
+        if (!writer.WriteGltfSceneToStream(&model, output, false, true)) {
+            throw std::runtime_error("Could not encode a built-in Scene3D primitive");
+        }
+        const auto bytes = output.str();
+        return {bytes.begin(), bytes.end()};
     }
     const auto sphere = surface(false);
     const int mainMesh = appendMesh(model, sphere, 0);

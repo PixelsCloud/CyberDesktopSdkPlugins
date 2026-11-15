@@ -3,7 +3,7 @@ param([string]$VcpkgRoot = $env:VCPKG_ROOT, [string]$InstalledDirectory,
     [string]$InstallDirectory, [ValidateRange(1, 10)][int]$Jobs = 10,
     [switch]$LibraryOnly, [switch]$SkipTests, [switch]$SkipExamples,
     [switch]$DisablePrecompiledHeaders,
-    [switch]$FullPreview, [string]$QtDirectory, [string]$CubismRoot)
+    [switch]$FullPreview, [switch]$WithoutPhysics3D, [string]$QtDirectory, [string]$CubismRoot)
 $ErrorActionPreference = 'Stop'
 if (!$VcpkgRoot) {
     $v = Get-Command vcpkg.exe -ErrorAction SilentlyContinue
@@ -91,7 +91,10 @@ if ($FullPreview) {
     if (!(Test-Path "$InstalledDirectory/include/DiligentFX/PBR/interface/GLTF_PBR_Renderer.hpp")) {
         throw 'FullPreview requires the pinned diligent-core[scene] static dependency. See docs/SCENE3D.md.'
     }
-    $previewArguments = @('-DCD_SDK_PREVIEW_LIVE2D=ON', '-DCD_SDK_PREVIEW_SCENE3D=ON', "-DCD_CUBISM_ROOT=$CubismRoot")
+    if (!$WithoutPhysics3D -and !(Test-Path "$InstalledDirectory/share/Jolt/JoltConfig.cmake")) {
+        throw 'FullPreview requires pinned joltphysics 5.5.0 from the SDK overlay (SSE2 /MT).'
+    }
+    $previewArguments = @('-DCD_SDK_PREVIEW_LIVE2D=ON', '-DCD_SDK_PREVIEW_SCENE3D=ON', "-DCD_SCENE3D_PHYSICS=$(if ($WithoutPhysics3D) { 'OFF' } else { 'ON' })", "-DCD_CUBISM_ROOT=$CubismRoot")
 }
 $serial = [Threading.Mutex]::new($false, 'Local\CyberDesktop.Build.Serial')
 $ownsSerial = $false

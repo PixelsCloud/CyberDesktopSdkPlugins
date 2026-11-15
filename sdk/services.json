@@ -421,6 +421,18 @@
             "test": "scene3d engine/session/benchmark/native-host and C ABI contracts",
             "ownership": "One scene per plugin instance; copied options; shared NT textures retained by COM leases",
             "cancellation": "configure(NULL) unloads; hide pauses, releases worker and GPU pool after four seconds"
+        },
+        {
+            "id": "render.scene3d.world",
+            "version": 1,
+            "header": "sdk/services/Scene3DWorld.h",
+            "capability": null,
+            "thread": "Owner UI thread; import, fixed-step Physics3D and rendering in isolated worker",
+            "previewProfile": "full",
+            "preview": "Shared camera/depth/shadows/transparency; optional Jolt Physics 5.5.0",
+            "test": "scene3d world/native-host/sdk-preview and C/C++ ABI contracts",
+            "ownership": "One bounded container per plugin instance, at most 32 entities and 64 constraints; no backend handles cross ABI",
+            "cancellation": "configure(NULL) unloads; hidden state pauses and releases worker after four seconds"
         }
     ]
 }

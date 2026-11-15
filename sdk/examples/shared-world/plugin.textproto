@@ -1,0 +1,44 @@
+id: "org.cyberdesktop.sdk.shared-world"
+name: "Shared World · 3D"
+version: "1.0.0"
+author: "CyberDesktop"
+abi_version: 1
+entry: "plugin.dll"
+description: "One camera/depth/shadow scene with independent objects; optional real Jolt 3D collision."
+footprint_rules { min_cells: 16 max_cells: 16 max_columns: 4 max_rows: 4 }
+required_services { id: "render.scene3d" version: 1 }
+required_services { id: "render.scene3d.world" version: 1 }
+settings_page {
+    title: "Shared World"
+    description: "Drag to orbit, wheel to zoom, double-click to reset camera and bodies. Physics is optional."
+    fields {
+        id: "scene"
+        label: "Scene"
+        type: CHOICE
+        text_default: "shared"
+        choices { value: "shared" label: "Depth, transparency and cross-object shadows" }
+        choices { value: "physics" label: "Real 3D rigid bodies (Jolt)" }
+    }
+    fields { id: "playing" label: "Run simulation" type: TOGGLE bool_default: true }
+}
+layouts {
+    id: "4x4"
+    name: "4 × 4"
+    is_default: true
+    cells { a: 0 b: 0 }
+    cells { a: 1 b: 0 }
+    cells { a: 2 b: 0 }
+    cells { a: 3 b: 0 }
+    cells { a: 0 b: 1 }
+    cells { a: 1 b: 1 }
+    cells { a: 2 b: 1 }
+    cells { a: 3 b: 1 }
+    cells { a: 0 b: 2 }
+    cells { a: 1 b: 2 }
+    cells { a: 2 b: 2 }
+    cells { a: 3 b: 2 }
+    cells { a: 0 b: 3 }
+    cells { a: 1 b: 3 }
+    cells { a: 2 b: 3 }
+    cells { a: 3 b: 3 }
+}

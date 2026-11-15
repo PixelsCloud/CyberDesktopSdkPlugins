@@ -10,6 +10,8 @@
 #include <QHash>
 #include <QImage>
 #include <QImageReader>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QPixelFormat>
 #include <QString>
 #include <QUrl>
@@ -21,6 +23,9 @@
 #include <sstream>
 #include <stdexcept>
 #include <utility>
+
+#include "runtime/scene3d/WorldAssets.h"
+#include "runtime/scene3d/WorldProtocol.h"
 
 namespace cd::scene3d {
 namespace {
@@ -324,6 +329,7 @@ struct Assets::Impl {
     std::string filename;
     mutable QHash<QString, QByteArray> files;
     bool isBuiltin = false;
+    QJsonObject world;
     unsigned textureEdge = 4096;
     mutable std::uint64_t readBytes = 0;
 
@@ -375,105 +381,136 @@ bool Assets::Impl::read(const std::string& path, std::vector<unsigned char>& byt
     return true;
 }
 
-Assets::Assets(const QString& source, unsigned textureEdge) : impl_(std::make_unique<Impl>()) {
+Assets::Assets(const QString& source, unsigned textureEdge, bool keepEncodedImages, const QJsonObject* world)
+    : impl_(std::make_unique<Impl>()) {
     impl_->textureEdge = std::clamp(textureEdge, 64U, 4096U);
-    impl_->isBuiltin = source.startsWith("builtin:");
-    if (impl_->isBuiltin) {
-        const auto data = createBuiltinAsset(source.mid(8).toStdString());
-        const auto name = QDir::cleanPath(QDir::current().absoluteFilePath("scene3d-builtin/model.glb"));
-        impl_->filename = name.toUtf8().toStdString();
-        impl_->root = QFileInfo(name).absolutePath();
-        impl_->files.insert(name.toCaseFolded(), QByteArray(reinterpret_cast<const char*>(data.data()), data.size()));
-        impl_->readBytes = data.size();
+    QString worldDirectory;
+    const auto reference = world ? world->value("source").toString() : QString{};
+    const auto requestedSource = reference.isEmpty() ? source : reference;
+    if (world && !world->isEmpty() && reference.isEmpty()) {
+        impl_->world = *world;
+    } else if (requestedSource == "builtin:shared" || requestedSource == "builtin:physics") {
+        impl_->world = builtinWorld(requestedSource.mid(8));
+    } else if (requestedSource.endsWith(".cdscene", Qt::CaseInsensitive)) {
+        const auto canonical = QFileInfo(requestedSource).canonicalFilePath();
+        QFile document(canonical);
+        require(!canonical.isEmpty() && document.size() <= 48 * 1024 && document.open(QIODevice::ReadOnly),
+                "The shared-scene document is missing or exceeds 48 KiB");
+        const auto data = document.read(48 * 1024 + 1);
+        require(data.size() <= 48 * 1024, "The shared-scene document changed while loading");
+        const auto json = QJsonDocument::fromJson(data);
+        require(json.isObject(), "Invalid shared-scene document JSON");
+        impl_->world = json.object();
+        impl_->statistics.fileBytes = std::uint64_t(data.size());
+        impl_->statistics.fileCount = 1;
+        worldDirectory = QFileInfo(canonical).canonicalPath();
+    }
+    if (!impl_->world.isEmpty()) {
+        const auto json = QJsonDocument(impl_->world).toJson(QJsonDocument::Compact);
+        impl_->world = parseWorldConfiguration(json.constData(), uint32_t(json.size()), worldDirectory);
+        impl_->model = std::move(*composeWorld(impl_->world, worldDirectory, impl_->textureEdge, impl_->statistics));
+        impl_->root = QDir::current().absoluteFilePath("scene3d-world");
     } else {
-        const QFileInfo file(source);
-        const auto canonical = file.canonicalFilePath();
-        require(!canonical.isEmpty() && file.isFile(), "The Scene3D asset is missing");
-        impl_->filename = canonical.toUtf8().toStdString();
-        impl_->root = QFileInfo(canonical).canonicalPath();
-    }
-    tinygltf::TinyGLTF loader;
-    tinygltf::FsCallbacks callbacks{};
-    callbacks.user_data = impl_.get();
-    callbacks.FileExists = [](const std::string& path, void* context) {
-        return !static_cast<Impl*>(context)->resolve(path).isEmpty();
-    };
-    callbacks.ExpandFilePath = [](const std::string& path, void*) {
-        return path;
-    };
-    callbacks.ReadWholeFile = [](std::vector<unsigned char>* output, std::string* error, const std::string& path,
-                                 void* context) {
-        return static_cast<Impl*>(context)->read(path, *output, *error);
-    };
-    callbacks.WriteWholeFile = [](std::string*, const std::string&, const std::vector<unsigned char>&, void*) {
-        return false;
-    };
-    loader.SetFsCallbacks(callbacks);
-    loader.SetImageLoader(
-        [](tinygltf::Image* image, int, std::string* error, std::string*, int, int, const unsigned char* encoded,
-           int length, void* context) {
-            auto& state = *static_cast<Impl*>(context);
-            QByteArray bytes = QByteArray::fromRawData(reinterpret_cast<const char*>(encoded), length);
-            QBuffer buffer(&bytes);
-            buffer.open(QIODevice::ReadOnly);
-            QImageReader reader(&buffer);
-            reader.setDecideFormatFromContent(true);
-            const auto dimensions = reader.size();
-            const auto format = reader.format();
-            if ((format != "png" && format != "jpeg" && format != "jpg") || dimensions.isEmpty() ||
-                dimensions.width() > 4096 || dimensions.height() > 4096) {
-                *error = "Unsupported or oversized glTF image";
-                return false;
-            }
-            auto target = dimensions;
-            QByteArray payload = bytes;
-            QByteArray mime = format == "png" ? "image/png" : "image/jpeg";
-            if (std::max(dimensions.width(), dimensions.height()) > int(state.textureEdge)) {
-                target.scale(state.textureEdge, state.textureEdge, Qt::KeepAspectRatio);
-            }
-            const auto sourceBits = QImage::toPixelFormat(reader.imageFormat()).bitsPerPixel();
-            if (target != dimensions || sourceBits == 0 || sourceBits > 32) {
-                reader.setScaledSize(target);
-                const auto scaled = reader.read().convertToFormat(QImage::Format_RGBA8888);
-                if (scaled.isNull()) {
-                    *error = "glTF texture decode failed: " + reader.errorString().toStdString();
+        impl_->isBuiltin = source.startsWith("builtin:");
+        if (impl_->isBuiltin) {
+            const auto data = createBuiltinAsset(source.mid(8).toStdString());
+            const auto name = QDir::cleanPath(QDir::current().absoluteFilePath("scene3d-builtin/model.glb"));
+            impl_->filename = name.toUtf8().toStdString();
+            impl_->root = QFileInfo(name).absolutePath();
+            impl_->files.insert(name.toCaseFolded(),
+                                QByteArray(reinterpret_cast<const char*>(data.data()), data.size()));
+            impl_->readBytes = data.size();
+        } else {
+            const QFileInfo file(source);
+            const auto canonical = file.canonicalFilePath();
+            require(!canonical.isEmpty() && file.isFile(), "The Scene3D asset is missing");
+            impl_->filename = canonical.toUtf8().toStdString();
+            impl_->root = QFileInfo(canonical).canonicalPath();
+        }
+        tinygltf::TinyGLTF loader;
+        tinygltf::FsCallbacks callbacks{};
+        callbacks.user_data = impl_.get();
+        callbacks.FileExists = [](const std::string& path, void* context) {
+            return !static_cast<Impl*>(context)->resolve(path).isEmpty();
+        };
+        callbacks.ExpandFilePath = [](const std::string& path, void*) {
+            return path;
+        };
+        callbacks.ReadWholeFile = [](std::vector<unsigned char>* output, std::string* error, const std::string& path,
+                                     void* context) {
+            return static_cast<Impl*>(context)->read(path, *output, *error);
+        };
+        callbacks.WriteWholeFile = [](std::string*, const std::string&, const std::vector<unsigned char>&, void*) {
+            return false;
+        };
+        loader.SetFsCallbacks(callbacks);
+        loader.SetImageLoader(
+            [](tinygltf::Image* image, int, std::string* error, std::string*, int, int, const unsigned char* encoded,
+               int length, void* context) {
+                auto& state = *static_cast<Impl*>(context);
+                QByteArray bytes = QByteArray::fromRawData(reinterpret_cast<const char*>(encoded), length);
+                QBuffer buffer(&bytes);
+                buffer.open(QIODevice::ReadOnly);
+                QImageReader reader(&buffer);
+                reader.setDecideFormatFromContent(true);
+                const auto dimensions = reader.size();
+                const auto format = reader.format();
+                if ((format != "png" && format != "jpeg" && format != "jpg") || dimensions.isEmpty() ||
+                    dimensions.width() > 4096 || dimensions.height() > 4096) {
+                    *error = "Unsupported or oversized glTF image";
                     return false;
                 }
-                payload.clear();
-                QBuffer outputBuffer(&payload);
-                outputBuffer.open(QIODevice::WriteOnly);
-                if (!scaled.save(&outputBuffer, "PNG")) {
-                    *error = "Could not encode the bounded glTF texture";
+                auto target = dimensions;
+                QByteArray payload = bytes;
+                QByteArray mime = format == "png" ? "image/png" : "image/jpeg";
+                if (std::max(dimensions.width(), dimensions.height()) > int(state.textureEdge)) {
+                    target.scale(state.textureEdge, state.textureEdge, Qt::KeepAspectRatio);
+                }
+                const auto sourceBits = QImage::toPixelFormat(reader.imageFormat()).bitsPerPixel();
+                if (target != dimensions || sourceBits == 0 || sourceBits > 32) {
+                    reader.setScaledSize(target);
+                    const auto scaled = reader.read().convertToFormat(QImage::Format_RGBA8888);
+                    if (scaled.isNull()) {
+                        *error = "glTF texture decode failed: " + reader.errorString().toStdString();
+                        return false;
+                    }
+                    payload.clear();
+                    QBuffer outputBuffer(&payload);
+                    outputBuffer.open(QIODevice::WriteOnly);
+                    if (!scaled.save(&outputBuffer, "PNG")) {
+                        *error = "Could not encode the bounded glTF texture";
+                        return false;
+                    }
+                    target = scaled.size();
+                    mime = "image/png";
+                }
+                const auto decoded = std::uint64_t(target.width()) * target.height() * 4;
+                if (decoded > kTextureBudget - state.statistics.decodedTextureBytes) {
+                    *error = "The decoded glTF textures exceed their aggregate budget";
                     return false;
                 }
-                target = scaled.size();
-                mime = "image/png";
-            }
-            const auto decoded = std::uint64_t(target.width()) * target.height() * 4;
-            if (decoded > kTextureBudget - state.statistics.decodedTextureBytes) {
-                *error = "The decoded glTF textures exceed their aggregate budget";
-                return false;
-            }
-            image->uri = ("data:" + mime + ";base64," + payload.toBase64()).toStdString();
-            image->bufferView = -1;
-            image->mimeType = mime.toStdString();
-            image->width = target.width();
-            image->height = target.height();
-            image->component = 4;
-            image->bits = 8;
-            image->pixel_type = TINYGLTF_COMPONENT_TYPE_UNSIGNED_BYTE;
-            state.statistics.decodedTextureBytes += decoded;
-            return true;
-        },
-        impl_.get());
-    std::string error, warning;
-    const bool binary = QString::fromStdString(impl_->filename).endsWith(".glb", Qt::CaseInsensitive);
-    const bool loaded = binary ? loader.LoadBinaryFromFile(&impl_->model, &error, &warning, impl_->filename)
-                               : loader.LoadASCIIFromFile(&impl_->model, &error, &warning, impl_->filename);
-    if (!loaded) {
-        throw std::runtime_error("glTF validation failed: " + error.substr(0, 400));
+                image->uri = ("data:" + mime + ";base64," + payload.toBase64()).toStdString();
+                image->bufferView = -1;
+                image->mimeType = mime.toStdString();
+                image->width = target.width();
+                image->height = target.height();
+                image->component = 4;
+                image->bits = 8;
+                image->pixel_type = TINYGLTF_COMPONENT_TYPE_UNSIGNED_BYTE;
+                state.statistics.decodedTextureBytes += decoded;
+                return true;
+            },
+            impl_.get());
+        std::string error, warning;
+        const bool binary = QString::fromStdString(impl_->filename).endsWith(".glb", Qt::CaseInsensitive);
+        const bool loaded = binary ? loader.LoadBinaryFromFile(&impl_->model, &error, &warning, impl_->filename)
+                                   : loader.LoadASCIIFromFile(&impl_->model, &error, &warning, impl_->filename);
+        if (!loaded) {
+            throw std::runtime_error("glTF validation failed: " + error.substr(0, 400));
+        }
+        impl_->statistics.fileBytes = impl_->readBytes;
+        impl_->statistics.fileCount = std::uint32_t(impl_->files.size());
     }
-    impl_->statistics.fileBytes = impl_->readBytes;
     validateModel(impl_->model, impl_->statistics);
     // Mutable morph vertices cannot share the importer's accessor-keyed vertex
     // allocation with a primitive that has different deltas. Duplicate only
@@ -504,8 +541,10 @@ Assets::Assets(const QString& source, unsigned textureEdge) : impl_(std::make_un
     impl_->filename = runtimePath.toUtf8().toStdString();
     impl_->files.clear();
     impl_->files.insert(runtimePath.toCaseFolded(), QByteArray(snapshot.data(), snapshot.size()));
-    for (auto& image : impl_->model.images) {
-        std::string{}.swap(image.uri);
+    if (!keepEncodedImages) {
+        for (auto& image : impl_->model.images) {
+            std::string{}.swap(image.uri);
+        }
     }
 }
 
@@ -533,6 +572,10 @@ bool Assets::read(const char* path, std::vector<unsigned char>& bytes, std::stri
 
 bool Assets::builtin() const {
     return impl_->isBuiltin;
+}
+
+const QJsonObject& Assets::world() const {
+    return impl_->world;
 }
 
 }  // namespace cd::scene3d

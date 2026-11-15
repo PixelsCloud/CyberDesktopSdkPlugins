@@ -55,7 +55,8 @@
         "ui.settings_choices",
         "ui.text_input",
         "weather.forecast",
-        "render.scene3d"
+        "render.scene3d",
+        "render.scene3d.world"
     ],
     "serviceCatalog": "services.json",
     "serviceDiscovery": "All services are discovered by version; required_services is declared per plugin.",
@@ -63,5 +64,6 @@
     "previewProfiles": {
         "basic": "No Qt/Cubism required; optional character/model services unavailable",
         "full": "Qt Core/Gui/Network and separately obtained Cubism SDK; actual character/model preview"
-    }
+    },
+    "physics3d": "Optional Jolt 5.5.0 pinned overlay, SSE2, static /MT"
 }

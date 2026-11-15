@@ -10,6 +10,7 @@
 #include <QJsonObject>
 #include <QSize>
 #include <QString>
+#include <QVariant>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -17,6 +18,7 @@
 #include <utility>
 
 #include "runtime/scene3d/Session.h"
+#include "runtime/scene3d/WorldProtocol.h"
 #include "tools/PreviewEvents.h"
 
 namespace cdsdk {
@@ -35,6 +37,7 @@ struct PreviewScene3D::Impl {
     QSize size;
     bool active = false, pending = false, interactive = false;
     uint64_t inputSequence = 0;
+    uint64_t pendingEpoch = 0, capturedEpoch = 0;
 
     Impl(std::filesystem::path directory, std::function<void()> redraw)
         : root(std::move(directory)), changed(std::move(redraw)) {
@@ -48,11 +51,60 @@ PreviewScene3D::PreviewScene3D(std::filesystem::path root, std::function<void()>
 PreviewScene3D::~PreviewScene3D() = default;
 
 CdResult PreviewScene3D::configure(const CdScene3DOptions* options) {
+    return applyConfiguration(options, {}, {});
+}
+
+CdResult PreviewScene3D::configureWorld(const CdScene3DOptions* options, const char* json, uint32_t bytes) {
+    if (!options) {
+        return configure(nullptr);
+    }
+    if (options->struct_size < sizeof(*options)) {
+        return CD_ERROR_ARGUMENT;
+    }
+    try {
+        auto world = cd::scene3d::parseWorldConfiguration(json, bytes, QString::fromStdWString(impl_->root.wstring()));
+        const auto state = world.take("state").toObject();
+        auto configured = *options;
+        configured.asset_path = "builtin:container";
+        return applyConfiguration(&configured, world, state);
+    } catch (const std::invalid_argument&) {
+        return CD_ERROR_ARGUMENT;
+    } catch (...) {
+        return CD_ERROR_INTERNAL;
+    }
+}
+
+CdResult PreviewScene3D::worldSnapshot(char* json, uint32_t capacity, uint32_t* needed) const {
+    return cd::scene3d::worldSnapshot(impl_->scene.snapshot(), json, capacity, needed);
+}
+
+CdResult PreviewScene3D::worldCommand(const char* json, uint32_t bytes) {
+    if (!impl_->active || impl_->scene.state() != CD_SCENE3D_READY ||
+        impl_->scene.snapshot().value("hostPaused").toBool()) {
+        return CD_ERROR_BUSY;
+    }
+    try {
+        const auto command = cd::scene3d::parseWorldCommand(json, bytes);
+        if (!cd::scene3d::worldCommandTargetsScene(impl_->scene.snapshot(), command)) {
+            return CD_ERROR_ARGUMENT;
+        }
+        impl_->scene.worldCommand(command, ++impl_->inputSequence);
+        return CD_OK;
+    } catch (const std::invalid_argument&) {
+        return CD_ERROR_ARGUMENT;
+    } catch (...) {
+        return CD_ERROR_INTERNAL;
+    }
+}
+
+CdResult PreviewScene3D::applyConfiguration(const CdScene3DOptions* options, const QJsonObject& world,
+                                            const QJsonObject& state) {
     if (!options) {
         impl_->scene.stop();
         impl_->active = false;
         impl_->staging.Reset();
         impl_->retained = {};
+        impl_->pending = false;
         return CD_OK;
     }
     if (!options->asset_path || options->struct_size < sizeof(*options) ||
@@ -82,7 +134,9 @@ CdResult PreviewScene3D::configure(const CdScene3DOptions* options) {
     impl_->bounds = rect;
     impl_->active = true;
     impl_->interactive = (options->flags & CD_SCENE3D_INTERACTIVE) != 0;
-    impl_->scene.configure(path, {{"fps", int(options->fps)},
+    impl_->scene.configure(path, {{"world", world},
+                                  {"worldState", state},
+                                  {"fps", int(options->fps)},
                                   {"animate", bool(options->flags & CD_SCENE3D_ANIMATE)},
                                   {"interactive", bool(options->flags & CD_SCENE3D_INTERACTIVE)},
                                   {"shadows", bool(options->flags & CD_SCENE3D_SHADOWS)},
@@ -164,6 +218,12 @@ bool PreviewScene3D::active() const {
     return impl_->active;
 }
 
+bool PreviewScene3D::captureReady() const {
+    const auto status = impl_->scene.snapshot();
+    return !impl_->active || (impl_->scene.state() == CD_SCENE3D_READY && !impl_->retained.isNull() &&
+                              impl_->capturedEpoch == status.value("epoch").toVariant().toULongLong());
+}
+
 CdRect PreviewScene3D::bounds() const {
     return impl_->bounds;
 }
@@ -214,6 +274,7 @@ bool PreviewScene3D::render(const CdFrame& frame) {
             QImage image(static_cast<const uchar*>(map.pData), frame.width, frame.height, map.RowPitch,
                          QImage::Format_ARGB32_Premultiplied);
             impl_->retained = image.convertToFormat(QImage::Format_RGBA8888_Premultiplied);
+            impl_->capturedEpoch = impl_->pendingEpoch;
             impl_->context->Unmap(impl_->staging.Get(), 0);
             impl_->pending = false;
         } else if (result != DXGI_ERROR_WAS_STILL_DRAWING) {
@@ -239,6 +300,7 @@ bool PreviewScene3D::render(const CdFrame& frame) {
         impl_->context->CopyResource(impl_->staging.Get(), resource.Get());
         impl_->context->Flush();
         impl_->pending = true;
+        impl_->pendingEpoch = impl_->scene.snapshot().value("epoch").toVariant().toULongLong();
         impl_->changed();
     }
     if (impl_->retained.isNull()) {

@@ -4,11 +4,13 @@
 #include <sdk/Canvas.h>
 #include <sdk/WindowsFonts.h>
 #include <sdk/cpp/Scene3D.h>
+#include <sdk/cpp/Scene3DWorld.h>
 #include <sdk/services/Interaction.h>
 #include <sdk/services/SettingsChoices.h>
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <functional>
 #include <nlohmann/json.hpp>
@@ -17,27 +19,19 @@
 
 namespace cd::orbit {
 namespace {
-constexpr std::array<const char*, 17> kStateKeys{"asset",
-                                                 "animation",
-                                                 "playing",
-                                                 "interactive",
-                                                 "shadows",
-                                                 "ibl",
-                                                 "fps",
-                                                 "speed",
-                                                 "yaw",
-                                                 "pitch",
-                                                 "distance",
-                                                 "metallic",
-                                                 "roughness",
-                                                 "color",
-                                                 "theme",
-                                                 "show_background",
-                                                 "background_corner_radius"};
+constexpr std::array<const char*, 20> kStateKeys{
+    "scene_mode", "floor_color", "glass_color",     "asset",
+    "animation",  "playing",     "interactive",     "shadows",
+    "ibl",        "fps",         "speed",           "yaw",
+    "pitch",      "distance",    "metallic",        "roughness",
+    "color",      "theme",       "show_background", "background_corner_radius"};
 }  // namespace
 
 struct Instance::Impl {
     cdsdk::Scene3D scene;
+    cdsdk::Scene3DWorld world;
+    nlohmann::json restored;
+    std::string manifest;
     cdsdk::Canvas canvas;
     CdInteractionApi interaction{};
     CdSettingsChoicesApi choices{};
@@ -46,7 +40,7 @@ struct Instance::Impl {
     double width = 1, height = 1;
     bool pressed = false;
 
-    explicit Impl(const CdCreateContext& create) : scene(create), context(create.host_context) {
+    explicit Impl(const CdCreateContext& create) : scene(create), world(create), context(create.host_context) {
         canvas.bindGpu(create);
         if (create.host && create.host->struct_size >= sizeof(CdServiceHostApi)) {
             const auto* host = reinterpret_cast<const CdServiceHostApi*>(create.host);
@@ -63,7 +57,10 @@ struct Instance::Impl {
 };
 
 Instance::Instance(const CdCreateContext& context)
-    : settings{{"asset", CD_SETTING_TEXT, 0, 0, "builtin:orbit", 0, 4096},
+    : settings{{"scene_mode", CD_SETTING_CHOICE, 0, 0, "model", 0, 0, {"model", "shared", "physics"}},
+               {"floor_color", CD_SETTING_COLOR, 0x273346FF},
+               {"glass_color", CD_SETTING_COLOR, 0x72E5C484},
+               {"asset", CD_SETTING_TEXT, 0, 0, "builtin:orbit", 0, 4096},
                {"animation", CD_SETTING_CHOICE, 0, 0, "auto", 0, 0, {"auto"}},
                {"playing", CD_SETTING_TOGGLE, 1},
                {"interactive", CD_SETTING_TOGGLE, 1},
@@ -102,7 +99,7 @@ CdResult Instance::configure(const cdsdk::Settings& values) {
     }
     options.asset_path = values.at("asset").text.c_str();
     options.animation = values.at("animation").text == "auto" ? "" : values.at("animation").text.c_str();
-    options.bounds = {3, 3, std::max(1., impl_->width - 6), std::max(1., impl_->height - 6)};
+    options.bounds = {6, 6, std::max(1., impl_->width - 12), std::max(1., impl_->height - 12)};
     options.fps = values.at("fps").text == "60" ? 60 : 30;
     options.animation_speed = values.at("speed").number;
     options.yaw = values.at("yaw").number;
@@ -112,7 +109,67 @@ CdResult Instance::configure(const cdsdk::Settings& values) {
     options.roughness = float(values.at("roughness").number);
     const auto color = uint32_t(values.at("color").integer);
     options.color = {uint8_t(color >> 24), uint8_t(color >> 16), uint8_t(color >> 8), uint8_t(color)};
-    return impl_->scene.available() ? impl_->scene.configure(&options) : CD_OK;
+    if (!values.at("playing").integer) {
+        options.flags |= CD_SCENE3D_PAUSED;
+    }
+    auto suffix =
+        values.at("asset").text.substr(values.at("asset").text.size() > 8 ? values.at("asset").text.size() - 8 : 0);
+    std::transform(suffix.begin(), suffix.end(), suffix.begin(), [](unsigned char value) {
+        return char(std::tolower(value));
+    });
+    const bool referenced = values.at("scene_mode").text == "model" && suffix == ".cdscene";
+    if (values.at("scene_mode").text == "model" && !referenced) {
+        impl_->manifest.clear();
+        return impl_->scene.available() ? impl_->scene.configure(&options) : CD_OK;
+    }
+    if (!impl_->world.available()) {
+        return CD_ERROR_UNSUPPORTED;
+    }
+    if (values.at("scene_mode").text == "physics" && !(impl_->world.capabilities().flags & CD_SCENE3D_WORLD_PHYSICS)) {
+        return CD_ERROR_UNSUPPORTED;
+    }
+    auto document = referenced ? nlohmann::json{{"version", 1}, {"source", values.at("asset").text}}
+                               : nlohmann::json::parse(cdsdk::scene3DWorldPreset(values.at("scene_mode").text));
+    const auto factor = [&](const char* key) {
+        const auto packed = uint32_t(values.at(key).integer);
+        nlohmann::json color = nlohmann::json::array();
+        for (int shift : {24, 16, 8}) {
+            const double component = double((packed >> shift) & 255) / 255;
+            color.push_back(component <= .04045 ? component / 12.92 : std::pow((component + .055) / 1.055, 2.4));
+        }
+        color.push_back(double(packed & 255) / 255);
+        return color;
+    };
+    if (!referenced) {
+        for (auto& entity : document["entities"]) {
+            if (entity.value("visible", true)) {
+                const auto id = entity.value("id", std::string{});
+                entity["material"]["color"] = factor(id == "floor"   ? "floor_color"
+                                                     : id == "glass" ? "glass_color"
+                                                                     : "color");
+            }
+        }
+    }
+    const auto manifest = document.dump();
+    if (!impl_->restored.is_null()) {
+        document["state"] = impl_->restored;
+    } else if (values.at("scene_mode").text == settings.at("scene_mode").text &&
+               values.at("asset").text == settings.at("asset").text && !impl_->manifest.empty() &&
+               impl_->manifest != manifest) {
+        std::string snapshot;
+        if (impl_->world.snapshot(snapshot) == CD_OK) {
+            auto checkpoint = nlohmann::json::parse(snapshot, nullptr, false);
+            if (checkpoint.is_object() && checkpoint.contains("entities")) {
+                document["state"] = {{"entities", checkpoint["entities"]}};
+            }
+        }
+    }
+    const auto result = impl_->world.configure(&options, document.dump());
+    if (result == CD_OK) {
+        impl_->manifest = manifest;
+        impl_->restored = nullptr;
+    }
+    return result;
 }
 
 CdResult Instance::applySettings(const CdSettingValue* values, uint32_t count) {
@@ -121,7 +178,8 @@ CdResult Instance::applySettings(const CdSettingValue* values, uint32_t count) {
     if (result != CD_OK || next.at("asset").text.empty()) {
         return result != CD_OK ? result : CD_ERROR_ARGUMENT;
     }
-    if (next.at("asset").text != settings.at("asset").text) {
+    if (next.at("asset").text != settings.at("asset").text ||
+        next.at("scene_mode").text != settings.at("scene_mode").text) {
         const CdSettingValue automatic{sizeof(CdSettingValue), CD_SETTING_CHOICE, "animation", 0, 0, "auto"};
         if (next.apply(&automatic, 1) != CD_OK) {
             return CD_ERROR_INTERNAL;
@@ -161,8 +219,9 @@ CdResult Instance::render(const CdFrame& frame) {
         return CD_ERROR_ARGUMENT;
     }
     const auto state = impl_->scene.snapshot();
-    const std::string inventory =
-        std::to_string(std::hash<std::string>{}(settings.at("asset").text)) + state.animations;
+    const std::string inventory = settings.at("scene_mode").text +
+                                  std::to_string(std::hash<std::string>{}(settings.at("asset").text)) +
+                                  state.animations;
     if (state.state == CD_SCENE3D_READY && inventory != impl_->inventory) {
         auto names = nlohmann::json::parse(state.animations, nullptr, false);
         if (names.is_array()) {
@@ -199,7 +258,7 @@ CdResult Instance::render(const CdFrame& frame) {
         [&](auto& draw, auto area) {
             if (pass != CD_SCENE3D_FOREGROUND) {
                 cdsdk::widgetBackground(draw, appearance,
-                                        {3, 3, std::max(1., area.width - 6), std::max(1., area.height - 6)});
+                                        {6, 6, std::max(1., area.width - 12), std::max(1., area.height - 12)});
             }
             if (pass == CD_SCENE3D_BACKGROUND || (state.state == CD_SCENE3D_READY && pass != CD_SCENE3D_ALL)) {
                 return;
@@ -228,6 +287,15 @@ void Instance::invalidate() {
 std::vector<uint8_t> Instance::saveState() {
     const auto camera = impl_->scene.snapshot();
     nlohmann::json data{{"version", 1}};
+    {
+        std::string snapshot;
+        if (impl_->world.snapshot(snapshot) == CD_OK) {
+            auto document = nlohmann::json::parse(snapshot, nullptr, false);
+            if (document.is_object() && document.contains("entities")) {
+                data["world_state"] = {{"entities", document["entities"]}};
+            }
+        }
+    }
     for (const auto* key : kStateKeys) {
         const auto& value = settings.at(key);
         data[key] = {{"type", value.type}, {"integer", value.integer}, {"number", value.number}, {"text", value.text}};
@@ -267,6 +335,9 @@ CdResult Instance::restoreState(std::span<const uint8_t> input) {
         values.push_back({sizeof(CdSettingValue), item.at("type").get<uint32_t>(), key,
                           item.value("integer", int64_t{}), item.value("number", 0.), texts.back().c_str()});
     }
-    return applySettings(values.data(), uint32_t(values.size()));
+    impl_->restored = data.value("world_state", nlohmann::json{});
+    const auto result = applySettings(values.data(), uint32_t(values.size()));
+    impl_->restored = nullptr;
+    return result;
 }
 }  // namespace cd::orbit

@@ -40,6 +40,8 @@ public:
     void placement(HWND parent, double dpr);
     void pause(bool paused);
     void tick();
+    // Explicit export waits for a current model frame, never a loading placeholder.
+    bool captureReady() const;
     void render(const CdFrame& frame);
     CdResult renderPlugin(const CdInstanceApi& instance, const CdFrame& frame);
 

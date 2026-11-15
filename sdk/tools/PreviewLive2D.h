@@ -16,6 +16,7 @@ public:
 
     void root(const std::filesystem::path& directory);
     CdResult configure(const CdLive2DOptions* options);
+    bool active() const;
     CdResult snapshot(CdLive2DStatus* status) const;
     CdResult perform(const char* motion, uint32_t priority);
     void pointer(double x, double y, uint32_t tap);
