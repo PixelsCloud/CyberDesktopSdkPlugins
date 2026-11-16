@@ -1,0 +1,324 @@
+id: "com.cyberdesktop.audio.waves"
+name: "音浪 · 3D 粒子频谱"
+version: "0.3.0"
+author: "CyberDesktop"
+abi_version: 1
+entry: "plugin.dll"
+preview: "preview.png"
+description: "三维粒子音浪、鼓点扩张与频谱历史传播。包含音浪隧道、脉冲星环与粒子涡流。"
+content_padding: 0
+footprint_rules { min_cells: 2 max_cells: 32 max_columns: 8 max_rows: 4 }
+capabilities: AUDIO_FFT
+required_services { id: "render.scene3d" version: 1 }
+required_services { id: "render.scene3d.world" version: 1 }
+required_services { id: "audio.spectrum" version: 1 }
+tags: "3D"
+tags: "音乐"
+tags: "粒子"
+settings_page {
+    title: "三维粒子音浪"
+    description: "重拍撑开波环，频段刻画波峰，历史波形向纵深传播。普通左键拖砖块，Shift 拖动旋转场景，滚轮缩放。"
+    fields {
+        id: "style"
+        label: "音浪造型"
+        type: CHOICE
+        text_default: "tunnel"
+        choices { value: "tunnel" label: "音浪隧道" }
+        choices { value: "halo" label: "脉冲星环" }
+        choices { value: "vortex" label: "粒子涡流" }
+    }
+    fields { id: "playing" label: "播放音浪" type: TOGGLE bool_default: true }
+    fields { id: "music_reactive" label: "响应系统音乐" type: TOGGLE bool_default: true }
+    fields { id: "beat_sync" label: "鼓点脉冲" type: TOGGLE bool_default: true }
+    fields { id: "gain" label: "音乐增益" type: NUMBER number_default: 1.8 minimum: 0.25 maximum: 5 step: 0.05 }
+    fields { id: "amplitude" label: "频谱形变幅度" type: NUMBER number_default: 1 minimum: 0.25 maximum: 2 step: 0.05 }
+    fields { id: "propagation" label: "波环传播速度" type: NUMBER number_default: 1 minimum: 0.5 maximum: 2 step: 0.05 }
+    fields { id: "density" label: "粒子密度" type: NUMBER number_default: 1 minimum: 0.5 maximum: 1.5 step: 0.1 }
+    fields { id: "point_size" label: "粒子大小" type: NUMBER number_default: 1 minimum: 0.5 maximum: 2.5 step: 0.1 }
+    fields { id: "glow" label: "柔光强度" type: NUMBER number_default: 1 minimum: 0 maximum: 2 step: 0.1 }
+    fields { id: "line_width" label: "流线粗细" type: NUMBER number_default: 0.8 minimum: 0.3 maximum: 2 step: 0.1 }
+    fields { id: "exposure" label: "发光亮度" type: NUMBER number_default: 1.2 minimum: 0.5 maximum: 3 step: 0.1 }
+    fields { id: "fill" label: "画面占比（%）" type: NUMBER number_default: 96 minimum: 65 maximum: 100 step: 1 }
+    fields { id: "color" label: "主体颜色" type: COLOR color_default: 2612658175 }
+    fields { id: "accent" label: "波峰颜色" type: COLOR color_default: 2020796671 }
+    fields {
+        id: "theme"
+        label: "主题"
+        type: CHOICE
+        text_default: "color"
+        choices { value: "color" label: "彩色" }
+        choices { value: "light" label: "亮色背景适配" }
+        choices { value: "dark" label: "暗色" }
+    }
+    fields { id: "camera_motion" label: "自动运镜：摇摄、升降与推拉" type: TOGGLE bool_default: true }
+    fields {
+        id: "camera_path"
+        label: "运镜方式"
+        type: CHOICE
+        text_default: "side"
+        choices { value: "side" label: "斜侧满幅 · 优先填满砖块" }
+        choices { value: "orbit" label: "完整环绕 · 允许部分角度留空" }
+    }
+    fields { id: "camera_speed" label: "运镜速度" type: NUMBER number_default: 1 minimum: 0.25 maximum: 2 step: 0.05 }
+    fields {
+        id: "scene_drag"
+        label: "场景旋转手势"
+        type: CHOICE
+        text_default: "shift"
+        choices { value: "shift" label: "Shift + 左键旋转；普通左键拖砖块" }
+        choices { value: "always" label: "直接左键旋转（占用砖块拖动）" }
+    }
+    fields { id: "interactive" label: "鼠标旋转与缩放" type: TOGGLE bool_default: true }
+    fields { id: "yaw" label: "水平视角" type: NUMBER number_default: 0.65 minimum: -1000 maximum: 1000 step: 0.05 }
+    fields { id: "pitch" label: "俯仰视角" type: NUMBER number_default: 0.18 minimum: -1 maximum: 1 step: 0.05 }
+    fields { id: "distance" label: "相机距离" type: NUMBER number_default: 3.7 minimum: 3.7 maximum: 8 step: 0.1 }
+    fields { id: "speed" label: "细节运动速度" type: NUMBER number_default: 1 minimum: 0.25 maximum: 1.5 step: 0.05 }
+    fields {
+        id: "fps"
+        label: "帧率"
+        type: CHOICE
+        text_default: "30"
+        choices { value: "30" label: "30 FPS" }
+        choices { value: "60" label: "60 FPS" }
+    }
+}
+layouts {
+    id: "4x2"
+    name: "4×2（宽×高）"
+    allowed_rotations: 0
+    is_default: true
+    cells { a: 0 b: 0 }
+    cells { a: 1 b: 0 }
+    cells { a: 2 b: 0 }
+    cells { a: 3 b: 0 }
+    cells { a: 0 b: 1 }
+    cells { a: 1 b: 1 }
+    cells { a: 2 b: 1 }
+    cells { a: 3 b: 1 }
+}
+layouts {
+    id: "4x4"
+    name: "4×4（宽×高）"
+    allowed_rotations: 0
+    is_default: false
+    cells { a: 0 b: 0 }
+    cells { a: 1 b: 0 }
+    cells { a: 2 b: 0 }
+    cells { a: 3 b: 0 }
+    cells { a: 0 b: 1 }
+    cells { a: 1 b: 1 }
+    cells { a: 2 b: 1 }
+    cells { a: 3 b: 1 }
+    cells { a: 0 b: 2 }
+    cells { a: 1 b: 2 }
+    cells { a: 2 b: 2 }
+    cells { a: 3 b: 2 }
+    cells { a: 0 b: 3 }
+    cells { a: 1 b: 3 }
+    cells { a: 2 b: 3 }
+    cells { a: 3 b: 3 }
+}
+
+layouts {
+    id: "8x4"
+    name: "8×4（宽×高）"
+    allowed_rotations: 0
+    cells { a: 0 b: 0 }
+    cells { a: 1 b: 0 }
+    cells { a: 2 b: 0 }
+    cells { a: 3 b: 0 }
+    cells { a: 4 b: 0 }
+    cells { a: 5 b: 0 }
+    cells { a: 6 b: 0 }
+    cells { a: 7 b: 0 }
+    cells { a: 0 b: 1 }
+    cells { a: 1 b: 1 }
+    cells { a: 2 b: 1 }
+    cells { a: 3 b: 1 }
+    cells { a: 4 b: 1 }
+    cells { a: 5 b: 1 }
+    cells { a: 6 b: 1 }
+    cells { a: 7 b: 1 }
+    cells { a: 0 b: 2 }
+    cells { a: 1 b: 2 }
+    cells { a: 2 b: 2 }
+    cells { a: 3 b: 2 }
+    cells { a: 4 b: 2 }
+    cells { a: 5 b: 2 }
+    cells { a: 6 b: 2 }
+    cells { a: 7 b: 2 }
+    cells { a: 0 b: 3 }
+    cells { a: 1 b: 3 }
+    cells { a: 2 b: 3 }
+    cells { a: 3 b: 3 }
+    cells { a: 4 b: 3 }
+    cells { a: 5 b: 3 }
+    cells { a: 6 b: 3 }
+    cells { a: 7 b: 3 }
+}
+
+layouts {
+    id: "2x1"
+    name: "2×1（宽×高）"
+    allowed_rotations: 0
+    cells { a: 0 b: 0 }
+    cells { a: 1 b: 0 }
+}
+
+layouts {
+    id: "2x2"
+    name: "2×2（宽×高）"
+    allowed_rotations: 0
+    cells { a: 0 b: 0 }
+    cells { a: 1 b: 0 }
+    cells { a: 0 b: 1 }
+    cells { a: 1 b: 1 }
+}
+
+layouts {
+    id: "2x4"
+    name: "2×4（宽×高）"
+    allowed_rotations: 0
+    cells { a: 0 b: 0 }
+    cells { a: 1 b: 0 }
+    cells { a: 0 b: 1 }
+    cells { a: 1 b: 1 }
+    cells { a: 0 b: 2 }
+    cells { a: 1 b: 2 }
+    cells { a: 0 b: 3 }
+    cells { a: 1 b: 3 }
+}
+
+layouts {
+    id: "3x2"
+    name: "3×2（宽×高）"
+    allowed_rotations: 0
+    cells { a: 0 b: 0 }
+    cells { a: 1 b: 0 }
+    cells { a: 2 b: 0 }
+    cells { a: 0 b: 1 }
+    cells { a: 1 b: 1 }
+    cells { a: 2 b: 1 }
+}
+
+layouts {
+    id: "4x1"
+    name: "4×1（宽×高）"
+    allowed_rotations: 0
+    cells { a: 0 b: 0 }
+    cells { a: 1 b: 0 }
+    cells { a: 2 b: 0 }
+    cells { a: 3 b: 0 }
+}
+
+layouts {
+    id: "4x3"
+    name: "4×3（宽×高）"
+    allowed_rotations: 0
+    cells { a: 0 b: 0 }
+    cells { a: 1 b: 0 }
+    cells { a: 2 b: 0 }
+    cells { a: 3 b: 0 }
+    cells { a: 0 b: 1 }
+    cells { a: 1 b: 1 }
+    cells { a: 2 b: 1 }
+    cells { a: 3 b: 1 }
+    cells { a: 0 b: 2 }
+    cells { a: 1 b: 2 }
+    cells { a: 2 b: 2 }
+    cells { a: 3 b: 2 }
+}
+
+layouts {
+    id: "6x2"
+    name: "6×2（宽×高）"
+    allowed_rotations: 0
+    cells { a: 0 b: 0 }
+    cells { a: 1 b: 0 }
+    cells { a: 2 b: 0 }
+    cells { a: 3 b: 0 }
+    cells { a: 4 b: 0 }
+    cells { a: 5 b: 0 }
+    cells { a: 0 b: 1 }
+    cells { a: 1 b: 1 }
+    cells { a: 2 b: 1 }
+    cells { a: 3 b: 1 }
+    cells { a: 4 b: 1 }
+    cells { a: 5 b: 1 }
+}
+
+layouts {
+    id: "6x4"
+    name: "6×4（宽×高）"
+    allowed_rotations: 0
+    cells { a: 0 b: 0 }
+    cells { a: 1 b: 0 }
+    cells { a: 2 b: 0 }
+    cells { a: 3 b: 0 }
+    cells { a: 4 b: 0 }
+    cells { a: 5 b: 0 }
+    cells { a: 0 b: 1 }
+    cells { a: 1 b: 1 }
+    cells { a: 2 b: 1 }
+    cells { a: 3 b: 1 }
+    cells { a: 4 b: 1 }
+    cells { a: 5 b: 1 }
+    cells { a: 0 b: 2 }
+    cells { a: 1 b: 2 }
+    cells { a: 2 b: 2 }
+    cells { a: 3 b: 2 }
+    cells { a: 4 b: 2 }
+    cells { a: 5 b: 2 }
+    cells { a: 0 b: 3 }
+    cells { a: 1 b: 3 }
+    cells { a: 2 b: 3 }
+    cells { a: 3 b: 3 }
+    cells { a: 4 b: 3 }
+    cells { a: 5 b: 3 }
+}
+
+layouts {
+    id: "8x2"
+    name: "8×2（宽×高）"
+    allowed_rotations: 0
+    cells { a: 0 b: 0 }
+    cells { a: 1 b: 0 }
+    cells { a: 2 b: 0 }
+    cells { a: 3 b: 0 }
+    cells { a: 4 b: 0 }
+    cells { a: 5 b: 0 }
+    cells { a: 6 b: 0 }
+    cells { a: 7 b: 0 }
+    cells { a: 0 b: 1 }
+    cells { a: 1 b: 1 }
+    cells { a: 2 b: 1 }
+    cells { a: 3 b: 1 }
+    cells { a: 4 b: 1 }
+    cells { a: 5 b: 1 }
+    cells { a: 6 b: 1 }
+    cells { a: 7 b: 1 }
+}
+
+layouts {
+    id: "6x3"
+    name: "6×3（宽×高）"
+    allowed_rotations: 0
+    cells { a: 0 b: 0 }
+    cells { a: 1 b: 0 }
+    cells { a: 2 b: 0 }
+    cells { a: 3 b: 0 }
+    cells { a: 4 b: 0 }
+    cells { a: 5 b: 0 }
+    cells { a: 0 b: 1 }
+    cells { a: 1 b: 1 }
+    cells { a: 2 b: 1 }
+    cells { a: 3 b: 1 }
+    cells { a: 4 b: 1 }
+    cells { a: 5 b: 1 }
+    cells { a: 0 b: 2 }
+    cells { a: 1 b: 2 }
+    cells { a: 2 b: 2 }
+    cells { a: 3 b: 2 }
+    cells { a: 4 b: 2 }
+    cells { a: 5 b: 2 }
+}

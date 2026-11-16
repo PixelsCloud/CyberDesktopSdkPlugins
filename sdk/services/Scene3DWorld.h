@@ -7,6 +7,8 @@
 #define CD_SCENE3D_WORLD_SHADOWS 2u
 #define CD_SCENE3D_WORLD_TRANSPARENCY 4u
 #define CD_SCENE3D_WORLD_PHYSICS 8u
+#define CD_SCENE3D_WORLD_FOUNTAIN 16u
+#define CD_SCENE3D_WORLD_AUDIO_WAVES 32u
 
 #pragma pack(push, 8)
 #ifdef __cplusplus

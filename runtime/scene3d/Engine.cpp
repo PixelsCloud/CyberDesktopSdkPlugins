@@ -40,7 +40,9 @@
 
 #include "runtime/scene3d/Animation.h"
 #include "runtime/scene3d/Assets.h"
+#include "runtime/scene3d/AudioWaveRenderer.h"
 #include "runtime/scene3d/Device.h"
+#include "runtime/scene3d/FountainRenderer.h"
 #include "runtime/scene3d/ImportDevice.h"
 #include "runtime/scene3d/PipelineCache.h"
 #if CD_HAS_PHYSICS3D
@@ -169,6 +171,8 @@ struct Engine::Impl {
     std::shared_ptr<Assets> assets;
     std::unique_ptr<Device> device;
     std::unique_ptr<PipelineCache> cache;
+    std::unique_ptr<FountainRenderer> fountain;
+    std::unique_ptr<AudioWaveRenderer> waves;
     std::unique_ptr<Animation> animation;
     std::unique_ptr<GLTF::Model> model;
     std::unique_ptr<GLTF_PBR_Renderer> pbr, shadowRenderer;
@@ -218,6 +222,24 @@ Engine::Impl::Impl(unsigned w, unsigned h, std::uint32_t low, std::int32_t high,
                    const QString& asset, const QString& cachePath, const QJsonObject& configuration)
     : width(w), height(h), budget(gpuBudget) {
     require(w > 0 && h > 0 && w <= 2048 && h <= 2048, "Invalid Scene3D target dimensions");
+    if (asset == "builtin:fountain" || asset == "builtin:audio-waves") {
+        charged = std::uint64_t(w) * h * 36 + (8ull << 20);
+        const auto effectReservation = asset == "builtin:audio-waves" ? uint64_t(w) * h * 12 + (1ull << 20) : 0;
+        require(charged + effectReservation + (4ull << 20) <= budget,
+                "Procedural scene exceeds its GPU reservation budget");
+        device = std::make_unique<Device>(low, high, configuration.value("diagnostics").toBool());
+        cache = std::make_unique<PipelineCache>(device->graphics(), cachePath);
+        createTargets();
+        if (asset == "builtin:fountain") {
+            fountain = std::make_unique<FountainRenderer>(device->graphics(), device->context(), w, h);
+            charged += fountain->gpuBytes();
+        } else {
+            waves = std::make_unique<AudioWaveRenderer>(device->graphics(), device->context(), w, h);
+            charged += waves->gpuBytes();
+        }
+        configure(configuration);
+        return;
+    }
     const auto world = configuration.value("world").toObject();
     assets = std::make_shared<Assets>(asset, std::max(w, h), false, &world);
     charged = std::uint64_t(w) * h * 36 + assets->statistics().estimatedGpuBytes + 32ull * 1024 * 1024;
@@ -462,6 +484,19 @@ void Engine::Impl::configure(const QJsonObject& configuration) {
                 std::abs(nextPitch) <= 1.45 && nextDistance >= 1.3 && nextDistance <= 20 && std::isfinite(metallic) &&
                 metallic >= 0 && metallic <= 1 && std::isfinite(roughness) && roughness >= 0.04 && roughness <= 1,
             "Invalid Scene3D camera or material options");
+    if (fountain || waves) {
+        if (options.isEmpty() || configuration.value("yaw") != options.value("yaw")) {
+            yaw = float(nextYaw);
+        }
+        if (options.isEmpty() || configuration.value("pitch") != options.value("pitch")) {
+            pitch = float(nextPitch);
+        }
+        if (options.isEmpty() || configuration.value("distance") != options.value("distance")) {
+            distance = float(nextDistance);
+        }
+        options = configuration;
+        return;
+    }
     if (!pbr || configuration.value("yaw") != options.value("yaw")) {
         yaw = static_cast<float>(nextYaw);
     }
@@ -705,6 +740,14 @@ void Engine::Impl::captureWorld(double simulationSeconds, bool force) {
 }
 
 void Engine::Impl::worldCommand(const QJsonObject& command) {
+    if (waves) {
+        waves->command(command);
+        return;
+    }
+    if (fountain) {
+        fountain->command(command);
+        return;
+    }
     if (command.value("type") == "reset") {
         for (const auto& value : assets->world().value("entities").toArray()) {
             auto pose = value.toObject();
@@ -796,6 +839,25 @@ void Engine::Impl::worldCommand(const QJsonObject& command) {
 }
 
 void Engine::Impl::render(double seconds, double simulationSeconds) {
+    if (fountain || waves) {
+        if (fountain) {
+            fountain->render(color->GetDefaultView(TEXTURE_VIEW_RENDER_TARGET),
+                             depth->GetDefaultView(TEXTURE_VIEW_DEPTH_STENCIL), seconds, simulationSeconds, yaw, pitch,
+                             distance);
+        } else {
+            waves->render(color->GetDefaultView(TEXTURE_VIEW_RENDER_TARGET),
+                          depth->GetDefaultView(TEXTURE_VIEW_DEPTH_STENCIL), seconds, simulationSeconds, yaw, pitch,
+                          distance);
+        }
+        device->context()->SetRenderTargets(0, nullptr, nullptr, RESOURCE_STATE_TRANSITION_MODE_NONE);
+        ResolveTextureSubresourceAttribs resolve;
+        resolve.SrcTextureTransitionMode = RESOURCE_STATE_TRANSITION_MODE_TRANSITION;
+        resolve.DstTextureTransitionMode = RESOURCE_STATE_TRANSITION_MODE_TRANSITION;
+        device->context()->ResolveTextureSubresource(color, resolved, resolve);
+        pickPending = false;
+        device->validate();
+        return;
+    }
     restoreNodes();
 #if CD_HAS_PHYSICS3D
     if (physics) {
@@ -965,6 +1027,13 @@ void Engine::input(const QJsonObject& event) {
     require(
         kind >= 0 && kind <= 6 && std::isfinite(x) && std::isfinite(y) && std::abs(x) <= 65536 && std::abs(y) <= 65536,
         "Invalid Scene3D input event");
+    if ((impl_->fountain || impl_->waves) &&
+        ((kind == 1 && (event.value("buttons").toInt() & 1)) || kind == 4 || (kind == 0 && impl_->dragging))) {
+        const auto manual = impl_->fountain ? impl_->fountain->beginManualCamera() : impl_->waves->beginManualCamera();
+        impl_->yaw = manual[0];
+        impl_->pitch = manual[1];
+        impl_->distance = manual[2];
+    }
     if (kind == 1 && (event.value("buttons").toInt() & 1)) {
         impl_->dragging = true;
         impl_->pickPending = true;
@@ -974,12 +1043,25 @@ void Engine::input(const QJsonObject& event) {
         impl_->dragging = false;
     } else if (kind == 0 && impl_->dragging) {
         impl_->yaw += float((x - impl_->pointerX) * 4);
-        impl_->pitch = std::clamp(impl_->pitch + float((y - impl_->pointerY) * 3), -1.4f, 1.4f);
+        impl_->pitch = std::clamp(impl_->pitch + float((y - impl_->pointerY) * 3),
+                                  impl_->fountain ? .15f
+                                  : impl_->waves  ? -1.f
+                                                  : -1.4f,
+                                  impl_->fountain ? 1.1f
+                                  : impl_->waves  ? 1.f
+                                                  : 1.4f);
     } else if (kind == 4) {
         const auto wheel = event.value("wheel").toDouble();
         require(std::isfinite(wheel) && std::abs(wheel) <= 12000, "Invalid Scene3D wheel input");
-        impl_->distance = std::clamp(impl_->distance * std::exp(float(-wheel / 120.0 * 0.1)), 1.3f, 20.0f);
+        impl_->distance =
+            std::clamp(impl_->distance * std::exp(float(-wheel / 120.0 * 0.1)),
+                       (impl_->fountain || impl_->waves) ? 3.7f : 1.3f, (impl_->fountain || impl_->waves) ? 8.f : 20.f);
     } else if (kind == 3) {
+        if (impl_->fountain) {
+            impl_->fountain->beginManualCamera();
+        } else if (impl_->waves) {
+            impl_->waves->beginManualCamera();
+        }
         impl_->yaw = float(impl_->options.value("yaw").toDouble(.45));
         impl_->pitch = float(impl_->options.value("pitch").toDouble(.25));
         impl_->distance = float(impl_->options.value("distance").toDouble(4));
@@ -1001,6 +1083,13 @@ void Engine::worldCommand(const QJsonObject& command) {
 }
 
 bool Engine::needsFrame() const {
+    if (impl_->waves && !impl_->waves->active()) {
+        return false;
+    }
+    if (impl_->fountain || impl_->waves) {
+        return !impl_->options.value("paused").toBool() && impl_->options.value("animate").toBool() &&
+               impl_->options.value("speed").toDouble(1) > 0;
+    }
     return !impl_->options.value("paused").toBool() && ((impl_->clip >= 0 && impl_->options.value("animate").toBool() &&
                                                          impl_->options.value("speed").toDouble(1) > 0) ||
                                                         impl_->physicsActive());
@@ -1011,6 +1100,15 @@ void Engine::saveCache() {
 }
 
 QJsonObject Engine::information() const {
+    if (impl_->fountain || impl_->waves) {
+        auto result = frameInformation();
+        result["animations"] = QJsonArray{impl_->waves ? "Audio waves" : "Water choreography"};
+        result["animationLabels"] = impl_->waves ? "[\"Audio waves\"]" : "[\"Water choreography\"]";
+        result["adapter"] = QString::fromStdString(impl_->device->name());
+        result["backend"] = "Diligent D3D11 hardware FL11_0";
+        result["gpuAccounting"] = "Descriptor payload and bounded engine allowance; excludes driver memory.";
+        return result;
+    }
     QJsonArray clips;
     for (const auto& animation : impl_->model->Animations) {
         clips.append(QString::fromStdString(animation.Name).left(256));
@@ -1061,6 +1159,14 @@ QJsonObject Engine::frameInformation() const {
                               {"yaw", impl_->yaw},
                               {"pitch", impl_->pitch},
                               {"distance", impl_->distance}};
+    if (impl_->fountain) {
+        result["fountain"] =
+            impl_->options.value("diagnostics").toBool() ? impl_->fountain->information() : QJsonObject{{"version", 1}};
+    }
+    if (impl_->waves) {
+        result["audioWaves"] =
+            impl_->options.value("diagnostics").toBool() ? impl_->waves->information() : QJsonObject{{"version", 1}};
+    }
     result["world"] = impl_->worldSnapshot;
     result["physicsActive"] = impl_->physicsActive();
     result["continuous"] = needsFrame();

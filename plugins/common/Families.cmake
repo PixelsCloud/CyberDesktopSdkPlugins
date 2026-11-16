@@ -4,6 +4,7 @@ include_guard(GLOBAL)
 set(CD_PUBLIC_PLUGIN_FAMILIES
     air-quality-suite
     ambience-suite
+    audio-waves
     beat-machine
     brick-clock
     character-chat
@@ -13,6 +14,7 @@ set(CD_PUBLIC_PLUGIN_FAMILIES
     koi-suite
     live2d-suite
     scene3d-suite
+    scene3d-fountain
     lunar-suite
     marble-clock
     mecha-desk
@@ -22,9 +24,11 @@ set(CD_PUBLIC_PLUGIN_FAMILIES
     mechanical-instruments
     mechanical-pixels
     mechanical-sign
+    luminous-fibers
     music-particles
     music-spectrum
     news-suite
+    particle-fountains
     physics-toys
     pixel-desk
     precision-clocks
@@ -40,8 +44,10 @@ set(CD_PUBLIC_PLUGIN_FAMILIES
 
 set(CD_PLUGIN_DEPENDENCIES_character-chat
     live2d-suite)
+set(CD_PLUGIN_DEPENDENCIES_luminous-fibers widget-suite)
 set(CD_PLUGIN_DEPENDENCIES_music-particles beat-machine widget-suite)
 set(CD_PLUGIN_DEPENDENCIES_music-spectrum beat-machine widget-suite)
+set(CD_PLUGIN_DEPENDENCIES_particle-fountains beat-machine)
 set(CD_PLUGIN_DEPENDENCIES_deep-whale
     air-quality-suite
     ambience-suite

@@ -1,0 +1,107 @@
+id: "com.cyberdesktop.music.luminous-fibers.4x2"
+name: "流萤纤维"
+version: "1.2.0"
+author: "CyberDesktop"
+abi_version: 1
+entry: "plugin.dll"
+description: "252根鲜明纤维随机绑定63个固定频段，频段峰值推动各自曲线短促加速生长；顶端渐隐再生，静音停留。"
+content_padding: 6
+preview: "preview.png"
+capabilities: AUDIO_FFT
+required_services { id: "audio.spectrum" version: 1 }
+tags: "音乐"
+tags: "频谱"
+layouts {
+    id: "4x2"
+    name: "4×2（宽×高）"
+    is_default: true
+    allowed_rotations: 0
+    cells { a: 0 b: 0 }
+    cells { a: 1 b: 0 }
+    cells { a: 2 b: 0 }
+    cells { a: 3 b: 0 }
+    cells { a: 0 b: 1 }
+    cells { a: 1 b: 1 }
+    cells { a: 2 b: 1 }
+    cells { a: 3 b: 1 }
+}
+footprint_rules { min_cells: 8 max_cells: 8 max_columns: 4 max_rows: 2 }
+settings_page {
+    title: "流萤纤维设置"
+    fields {
+        id: "theme"
+        label: "主题"
+        type: CHOICE
+        text_default: "dark"
+        choices { value: "light" label: "亮色" }
+        choices { value: "dark" label: "暗色" }
+        choices { value: "color" label: "彩色" }
+    }
+    fields {
+        id: "gain"
+        label: "音频灵敏度"
+        type: NUMBER
+        section: "音频"
+        number_default: 1.6
+        minimum: 0.25
+        maximum: 5
+        step: 0.1
+    }
+    fields {
+        id: "release_ms"
+        label: "速度缓降（毫秒）"
+        type: NUMBER
+        section: "音频"
+        number_default: 190
+        minimum: 60
+        maximum: 600
+        step: 10
+    }
+    fields {
+        id: "glow"
+        label: "微光强度"
+        type: NUMBER
+        section: "外观"
+        number_default: 1
+        minimum: 0.25
+        maximum: 1.5
+        step: 0.05
+    }
+    fields { id: "colored_tips" label: "暖色与多彩纤维" type: TOGGLE section: "外观" bool_default: true }
+    fields { id: "reduced_motion" label: "减少动态" type: TOGGLE section: "显示" bool_default: false }
+    fields { id: "show_background" label: "显示背景" type: TOGGLE section: "外观" bool_default: true }
+    fields { id: "background" label: "背景颜色" type: COLOR section: "外观" color_default: 51060991 }
+    fields {
+        id: "background_fill"
+        label: "背景填充"
+        type: CHOICE
+        section: "外观"
+        text_default: "linear"
+        choices { value: "solid" label: "纯色" }
+        choices { value: "linear" label: "线性渐变" }
+    }
+    fields { id: "background_gradient_end" label: "渐变终点颜色" type: COLOR section: "外观" color_default: 17176575 }
+    fields {
+        id: "background_gradient_angle"
+        label: "渐变角度"
+        type: INTEGER
+        section: "外观"
+        integer_default: 90
+        minimum: 0
+        maximum: 360
+        step: 1
+    }
+    fields { id: "accent" label: "纤维主色" type: COLOR section: "外观" color_default: 850981631 }
+    fields { id: "secondary" label: "纤维暖色" type: COLOR section: "外观" color_default: 4291059455 }
+    fields { id: "foreground" label: "末梢高光" type: COLOR section: "外观" color_default: 3942187007 }
+    fields {
+        id: "background_corner_radius"
+        label: "背景圆角"
+        type: INTEGER
+        section: "外观"
+        integer_default: 12
+        minimum: 0
+        maximum: 32
+        step: 1
+    }
+}

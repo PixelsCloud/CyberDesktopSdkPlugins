@@ -29,6 +29,9 @@ anchors time again; hidden time must not be replayed.
 An initially paused task or an explicit paused reset may publish one static frame
 with zero elapsed time. Ordinary input and periodic simulation remain disabled.
 
+Each snapshot supports up to 1 MiB; the host retains its 64 MiB aggregate pool
+budget and allocates four slots at the size requested by the task. Existing tasks
+keep their requested sizes; the larger limit does not enlarge their allocations.
 Four bounded snapshot slots have independent read leases. Do not mutate leased
 bytes, put owned pointers in them, or retain the UI host context for release.
 `output.slot` and the acquired snapshot's `slot` identify the same host-owned

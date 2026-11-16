@@ -126,7 +126,10 @@ void Renderer::Impl::drawPattern(Kind kind, const View& view, double unit, doubl
             // the tight inner turn clear during a sustained signal.
             const bool denseCurve = kind == Kind::Spiral || kind == Kind::Heart;
             if (bar.peaks && peak > .005 && (!denseCurve || peak > level + .04)) {
-                const double distance = bar.rest + bar.amplitude * peak + (denseCurve ? 3 : 4);
+                // The extended spiral bars retain their full length; a slightly
+                // tighter peak gap keeps the outermost cap inside the 6px inset.
+                const double peakGap = kind == Kind::Spiral ? 2.5 : (denseCurve ? 3 : 4);
+                const double distance = bar.rest + bar.amplitude * peak + peakGap;
                 const auto point = at(distance);
                 const double half = denseCurve ? .65 : .8;
                 canvas.ink(opacity(color, kind == Kind::Heart ? .7 : (kind == Kind::Spiral ? .55 : .85)));

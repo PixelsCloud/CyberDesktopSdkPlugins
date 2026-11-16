@@ -121,6 +121,18 @@
       "consumers": [
         "sdk"
       ]
+    },
+    {
+      "path": "plugins/particle-fountains",
+      "consumers": [
+        "sdk"
+      ]
+    },
+    {
+      "path": "plugins/beat-machine",
+      "consumers": [
+        "sdk"
+      ]
     }
   ],
   "rootFiles": [

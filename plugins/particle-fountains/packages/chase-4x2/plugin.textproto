@@ -1,0 +1,399 @@
+id: "com.cyberdesktop.particles.fountain-chase.4x2"
+name: "逐浪喷泉 4×2"
+version: "1.11.4"
+author: "CyberDesktop"
+abi_version: 1
+entry: "plugin.dll"
+layouts {
+    id: "4x2"
+    name: "4×2（宽×高）"
+    cells {}
+    cells { a: 1 }
+    cells { a: 2 }
+    cells { a: 3 }
+    cells { b: 1 }
+    cells { a: 1 b: 1 }
+    cells { a: 2 b: 1 }
+    cells { a: 3 b: 1 }
+    allowed_rotations: 0
+    is_default: true
+}
+footprint_rules { min_cells: 8 max_cells: 8 max_columns: 4 max_rows: 2 }
+capabilities: AUDIO_FFT
+capabilities: BACKGROUND_COMPUTE
+required_services { id: "audio.spectrum" version: 1 }
+required_services { id: "host.background" version: 1 }
+description: "音乐驱动的细颗粒高密度喷泉，每颗粒子绑定独立频率，频谱分别控制运动和明暗，喷头按乐句持续改变方向、角度和力度，音乐叠加增强，基础喷流不断；落地弹跳并保留 1 秒。后台 Box2D 模拟、GPU 批量渲染。支持亮、暗、彩色主题，默认透明背景，四边各留 6px。"
+content_padding: 6
+preview: "preview.png"
+tags: "简约"
+tags: "互动"
+tags: "音乐"
+settings_page {
+    title: "逐浪喷泉 4×2设置"
+    fields {
+        id: "choreography"
+        label: "喷头动作编排"
+        type: TOGGLE
+        section: "编排"
+        bool_default: true
+        description: "连续改变喷射方向、张合角度和力度，所有喷头持续出水。"
+        localized {
+            key: "en"
+            value {
+                label: "Nozzle choreography"
+                section: "Choreography"
+                description: "Continuously vary direction, spread and pressure while every nozzle keeps emitting."
+            }
+        }
+    }
+    fields {
+        id: "random_choreography"
+        label: "随机花样"
+        type: TOGGLE
+        section: "编排"
+        bool_default: true
+        description: "随机切换扫射、聚拢张开、交替、追浪、交叉、涟漪、编织和停驻摆动；平滑衔接，近期花样不重复，喷流持续不断。"
+        localized {
+            key: "en"
+            value {
+                label: "Random choreography"
+                section: "Choreography"
+                description: "Shuffle eight movement patterns with smooth transitions and no recent repeats. Keep all jets emitting."
+            }
+        }
+    }
+    fields {
+        id: "choreography_speed"
+        label: "编排速度"
+        type: NUMBER
+        section: "编排"
+        number_default: 1
+        minimum: 0.5
+        maximum: 2
+        step: 0.1
+        localized {
+            key: "en"
+            value { label: "Choreography speed" section: "Choreography" }
+        }
+    }
+    fields {
+        id: "beat_sync"
+        label: "编排跟随音乐节拍"
+        type: TOGGLE
+        section: "编排"
+        bool_default: true
+        description: "根据检测到的起音平滑调整编排速度；无音乐时继续自动编排。"
+        localized {
+            key: "en"
+            value {
+                label: "Synchronize choreography to music"
+                section: "Choreography"
+                description: "Smoothly adapt phrase speed to detected onsets; continue automatic choreography without music."
+            }
+        }
+    }
+
+    fields {
+        id: "music_reactive"
+        label: "跟随音乐"
+        type: TOGGLE
+        section: "音频"
+        bool_default: true
+        description: "始终保持基础喷发，音乐平滑增强数量与速度；落地弹跳后 1 秒渐隐。关闭后仍自动编排，不叠加音乐强度。"
+        localized {
+            key: "en"
+            value {
+                label: "Follow music"
+                section: "Audio"
+                description: "Always emit a base spray; music smoothly increases density and velocity. Drops bounce and fade one second after landing."
+            }
+        }
+    }
+    fields {
+        id: "gain"
+        label: "音乐灵敏度"
+        type: NUMBER
+        section: "音频"
+        number_default: 1.8
+        minimum: 0.25
+        maximum: 5
+        step: 0.1
+        localized {
+            key: "en"
+            value { label: "Audio sensitivity" section: "Audio" }
+        }
+    }
+    fields {
+        id: "particle_density"
+        label: "粒子密度倍率"
+        type: NUMBER
+        section: "喷泉"
+        number_default: 1.5
+        minimum: 1
+        maximum: 3
+        step: 0.1
+        description: "实际粒子预算＝基础粒子数量×密度倍率，默认提高至原来的 1.5 倍。"
+        localized {
+            key: "en"
+            value {
+                label: "Particle density multiplier"
+                section: "Fountain"
+                description: "Actual particle budget = base count times density multiplier; defaults to 1.5x."
+            }
+        }
+    }
+    fields {
+        id: "particle_count"
+        label: "基础粒子数量"
+        type: INTEGER
+        section: "喷泉"
+        integer_default: 4800
+        minimum: 400
+        maximum: 4800
+        step: 100
+        localized {
+            key: "en"
+            value { label: "Base particle count" section: "Fountain" }
+        }
+    }
+    fields {
+        id: "particle_radius"
+        label: "粒子半径（px）"
+        type: NUMBER
+        section: "喷泉"
+        number_default: 1
+        minimum: 0.35
+        maximum: 2.4
+        step: 0.05
+        localized {
+            key: "en"
+            value { label: "Particle radius (px)" section: "Fountain" }
+        }
+    }
+    fields {
+        id: "motion_speed"
+        label: "运动速度"
+        type: NUMBER
+        section: "喷泉"
+        number_default: 1
+        minimum: 0.5
+        maximum: 3
+        step: 0.1
+        localized {
+            key: "en"
+            value { label: "Motion speed" section: "Fountain" }
+        }
+    }
+    fields {
+        id: "reduced_motion"
+        label: "减少动态"
+        type: TOGGLE
+        section: "显示"
+        bool_default: false
+        localized {
+            key: "en"
+            value { label: "Reduced motion" section: "Display" }
+        }
+    }
+    fields {
+        id: "show_background"
+        label: "显示背景"
+        type: TOGGLE
+        section: "外观"
+        bool_default: false
+
+        localized {
+            key: "en"
+            value { label: "Show background" section: "Appearance" }
+        }
+    }
+    fields {
+        id: "show_shadow"
+        label: "背景阴影"
+        type: TOGGLE
+        section: "外观"
+        bool_default: false
+
+        localized {
+            key: "en"
+            value { label: "Background shadow" section: "Appearance" }
+        }
+    }
+    fields {
+        id: "background"
+        label: "背景颜色"
+        type: COLOR
+        section: "外观"
+        color_default: 4160289535
+
+        localized {
+            key: "en"
+            value { label: "Background color" section: "Appearance" }
+        }
+    }
+    fields {
+        id: "background_fill"
+        label: "背景填充"
+        type: CHOICE
+        section: "外观"
+        text_default: "solid"
+        choices {
+            value: "solid"
+            label: "纯色"
+            localized_labels { key: "en" value: "Solid" }
+        }
+        choices {
+            value: "linear"
+            label: "线性渐变"
+            localized_labels { key: "en" value: "Linear gradient" }
+        }
+        localized {
+            key: "en"
+            value { label: "Background fill" section: "Appearance" }
+        }
+    }
+    fields {
+        id: "background_gradient_end"
+        label: "渐变终点颜色"
+        type: COLOR
+        section: "外观"
+        color_default: 4160289535
+        description: "仅在线性渐变背景下生效。"
+        localized {
+            key: "en"
+            value {
+                label: "Gradient end color"
+                description: "Used only with a linear gradient background."
+                section: "Appearance"
+            }
+        }
+    }
+    fields {
+        id: "background_gradient_angle"
+        label: "渐变角度（°）"
+        type: INTEGER
+        section: "外观"
+        integer_default: 90
+        minimum: 0
+        maximum: 360
+        step: 1
+        description: "仅控制背景渐变方向。"
+        localized {
+            key: "en"
+            value {
+                label: "Gradient angle"
+                description: "Changes only the background gradient direction."
+                section: "Appearance"
+            }
+        }
+    }
+    fields {
+        id: "accent"
+        label: "粒子颜色"
+        type: COLOR
+        section: "外观"
+        color_default: 1873275391
+
+        localized {
+            key: "en"
+            value { label: "Particle color" section: "Appearance" }
+        }
+    }
+    fields {
+        id: "colored_lights"
+        label: "动态彩灯"
+        type: TOGGLE
+        section: "外观"
+        bool_default: true
+        description: "随时间和音乐节拍平滑换色，可选择分水束或整体统一；关闭后使用自选粒子颜色。"
+        localized {
+            key: "en"
+            value {
+                label: "Changing colored lights"
+                section: "Appearance"
+                description: "Colors vary smoothly with time and musical tempo. Choose per-stream or synchronized whole-fountain hues; disable to use the selected particle color."
+            }
+        }
+    }
+    fields {
+        id: "lighting_mode"
+        label: "彩灯模式"
+        type: CHOICE
+        section: "外观"
+        text_default: "streams"
+        choices {
+            value: "streams"
+            label: "分水束变色"
+            localized_labels { key: "en" value: "Per-stream colors" }
+        }
+        choices {
+            value: "whole"
+            label: "整体统一变色"
+            localized_labels { key: "en" value: "Whole-fountain color" }
+        }
+        description: "动态彩灯开启时生效。整体模式下所有水流使用同一色相并同步换色，保留各粒子的节奏明暗响应。"
+        localized {
+            key: "en"
+            value {
+                label: "Lighting pattern"
+                section: "Appearance"
+                description: "With dynamic lights enabled, choose per-stream hues or one shared cycling hue. Individual musical brightness remains active."
+            }
+        }
+    }
+    fields {
+        id: "tonal_particles"
+        label: "粒子颜色层次"
+        type: TOGGLE
+        section: "外观"
+        bool_default: true
+        description: "仅单色模式：关闭后所有粒子使用所选的同一颜色。"
+        localized {
+            key: "en"
+            value {
+                label: "Tonal particle colors"
+                description: "Disable to use the same selected color for every particle."
+                section: "Appearance"
+            }
+        }
+    }
+    fields {
+        id: "secondary"
+        label: "底部挡板颜色"
+        type: COLOR
+        section: "外观"
+        color_default: 2124332543
+
+        localized {
+            key: "en"
+            value { label: "Bottom rail color" section: "Appearance" }
+        }
+    }
+    fields {
+        id: "foreground"
+        label: "粒子高光颜色"
+        type: COLOR
+        section: "外观"
+        color_default: 2394542079
+
+        localized {
+            key: "en"
+            value { label: "Particle highlight color" section: "Appearance" }
+        }
+    }
+    fields {
+        id: "background_corner_radius"
+        label: "背景圆角"
+        type: INTEGER
+        section: "外观"
+        integer_default: 12
+        minimum: 0
+        maximum: 32
+        step: 1
+        localized {
+            key: "en"
+            value { label: "Background corner radius" section: "Appearance" }
+        }
+    }
+}

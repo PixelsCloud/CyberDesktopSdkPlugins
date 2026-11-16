@@ -34,6 +34,8 @@ struct WorldOptions {
     // This does not disable collision detection or physical response.
     bool collectEvents = true;
     bool measureTimings = false;
+    // Current-state consumers can avoid copying every body's interpolation history.
+    bool captureInterpolation = true;
 };
 
 struct BodyOptions {
@@ -64,6 +66,10 @@ struct PrismaticOptions {
     double hertz = 0, damping = .7, targetTranslation = 0;
     bool motor = false;
     double motorSpeed = 0, maximumForce = 0;
+};
+
+struct LinearState {
+    Point position{}, velocity{};
 };
 
 struct BodyState {
@@ -165,8 +171,12 @@ public:
     void velocity(Body body, Point value, double angular = 0);
     void teleport(Body body, Point position, double angle = 0);
     void wake(Body body);
+    // Disabled pooled bodies retain ownership/shapes, but leave simulation and collision work.
+    void enabled(Body body, bool value);
 
     BodyState state(Body body) const;
+    // Caller-owned output, one owner-thread validation, no allocation or angular-state reads.
+    void linearStates(std::span<const Body> bodies, std::span<LinearState> output) const;
     Point centerOfMass(Body body) const;
     BodyState interpolated(Body body) const;
     StepResult advance(double elapsed);

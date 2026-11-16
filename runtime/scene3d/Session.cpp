@@ -399,6 +399,12 @@ void Session::Impl::receive(const QJsonObject& message) {
         information["continuous"] = message.value("continuous");
         information["physicsActive"] = message.value("physicsActive");
         information["selectedEntity"] = message.value("selectedEntity");
+        if (message.contains("audioWaves")) {
+            information["audioWaves"] = message.value("audioWaves");
+        }
+        if (message.contains("fountain")) {
+            information["fountain"] = message.value("fountain");
+        }
         if (message.contains("world")) {
             information["world"] = message.value("world");
         }

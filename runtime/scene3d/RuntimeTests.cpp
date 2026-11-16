@@ -12,6 +12,8 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPainter>
+#include <QSize>
 #include <QString>
 #include <QVariant>
 #include <algorithm>
@@ -832,23 +834,27 @@ QJsonObject worldSessionTests() {
             {"command_rejection_isolated", true}};
 }
 
-QJsonObject benchmarkTests() {
+QJsonObject benchmarkTests(bool fountain = false) {
     HostDevice gpu;
     QJsonArray runs;
     for (int fps : {30, 60}) {
         cd::scene3d::Session scene;
-        scene.configure("builtin:orbit", {{"fps", fps},
-                                          {"animate", true},
-                                          {"shadows", true},
-                                          {"ibl", true},
-                                          {"diagnostics", true},
-                                          {"instanceId", "benchmark-validation"}});
+        scene.configure(fountain ? "builtin:fountain" : "builtin:orbit", {{"fps", fps},
+                                                                          {"animate", true},
+                                                                          {"shadows", true},
+                                                                          {"ibl", true},
+                                                                          {"diagnostics", true},
+                                                                          {"interactive", true},
+                                                                          {"yaw", fountain ? .4 : .45},
+                                                                          {"pitch", fountain ? .48 : .25},
+                                                                          {"distance", fountain ? 3.7 : 4.},
+                                                                          {"instanceId", "benchmark-validation"}});
         until(
             [&] {
                 return counter(scene.snapshot(), "frames") > 0 || scene.snapshot().value("state").toInt() == 3;
             },
             [&] {
-                scene.texture(gpu.device.Get(), gpu.context.Get(), {512, 512});
+                scene.texture(gpu.device.Get(), gpu.context.Get(), fountain ? QSize{480, 600} : QSize{512, 512});
             },
             25000, "Benchmark load timed out");
         require(scene.snapshot().value("state").toInt() == 2, "Benchmark worker failed");
@@ -859,6 +865,8 @@ QJsonObject benchmarkTests() {
         uint64_t observed = initial;
         uint64_t gpuSamples = 0;
         double maximumHost = 0;
+        qint64 lastAudio = -100;
+        uint64_t inputSequence = 0;
         until(
             [&] {
                 return clock.elapsed() >= 3500;
@@ -866,8 +874,16 @@ QJsonObject benchmarkTests() {
             [&] {
                 QElapsedTimer host;
                 host.start();
-                scene.texture(gpu.device.Get(), gpu.context.Get(), {512, 512});
+                scene.texture(gpu.device.Get(), gpu.context.Get(), fountain ? QSize{480, 600} : QSize{512, 512});
                 maximumHost = std::max(maximumHost, host.nsecsElapsed() / 1e6);
+                if (fountain && clock.elapsed() - lastAudio >= 33) {
+                    QJsonArray bands;
+                    for (int band = 0; band < 63; ++band) {
+                        bands.append(.25 + .15 * std::sin(clock.elapsed() * .002 + band * .2));
+                    }
+                    scene.worldCommand({{"type", "fountain"}, {"bands", bands}}, ++inputSequence);
+                    lastAudio = clock.elapsed();
+                }
                 const auto data = scene.snapshot();
                 if (counter(data, "frames") != observed) {
                     observed = counter(data, "frames");
@@ -890,6 +906,15 @@ QJsonObject benchmarkTests() {
         };
         const auto frames = counter(scene.snapshot(), "frames") - initial;
         require(frames > 30 && !gpuTimes.empty(), "Benchmark did not obtain GPU timestamps");
+        if (fountain) {
+            const double actual = frames * 1000. / clock.elapsed();
+            require(actual >= fps * .85 && actual <= fps * 1.15,
+                    "Fountain spectrum commands changed the requested frame cadence");
+            const auto effect = scene.snapshot().value("fountain").toObject();
+            require(effect.value("particles").toInt() > 100 && effect.value("musicLevel").toDouble() > .1 &&
+                        !scene.snapshot().contains("worldCommandError"),
+                    "Fountain audio command did not reach the active worker");
+        }
         runs.append(QJsonObject{{"requested_fps", fps},
                                 {"frames", int(frames)},
                                 {"actual_fps", frames * 1000. / clock.elapsed()},
@@ -897,6 +922,22 @@ QJsonObject benchmarkTests() {
                                 {"gpu_timestamp_median_ms", median(gpuTimes)},
                                 {"host_max_submit_ms", maximumHost},
                                 {"status", scene.snapshot()}});
+        if (fountain) {
+            scene.configure(
+                "builtin:fountain",
+                {{"fps", fps}, {"animate", true}, {"paused", true}, {"yaw", .4}, {"pitch", .48}, {"distance", 3.7}});
+            const auto tick = [&] {
+                scene.texture(gpu.device.Get(), gpu.context.Get(), {480, 600});
+            };
+            pump(200);
+            tick();
+            pump(200);
+            tick();
+            const auto pausedFrames = counter(scene.snapshot(), "frames");
+            pump(500);
+            tick();
+            require(counter(scene.snapshot(), "frames") == pausedFrames, "Paused fountain worker continued rendering");
+        }
         scene.stop();
         pump(250);
     }
@@ -957,6 +998,567 @@ QJsonObject lifecycleTests(unsigned cycles) {
 
 }  // namespace
 
+QJsonObject fountainTests(const QDir& output) {
+    const auto hardware = adapter();
+    QJsonObject options{{"animate", true}, {"speed", 1},      {"fps", 30},          {"yaw", .4},
+                        {"pitch", .48},    {"distance", 3.7}, {"diagnostics", true}};
+    Engine engine(640, 800, hardware.AdapterLuid.LowPart, hardware.AdapterLuid.HighPart, 192ull << 20,
+                  "builtin:fountain", output.filePath("cache"), options);
+    QJsonArray silence;
+    for (int i = 0; i < 63; ++i) {
+        silence.append(0);
+    }
+    QJsonObject command{{"type", "fountain"}, {"bands", silence}, {"light", false}, {"colored", true}};
+    engine.worldCommand(command);
+    for (int i = 0; i < 90; ++i) {
+        engine.render(i / 30.);
+    }
+    const auto dark = capture(engine);
+    require(dark.save(output.filePath("fountain-dark.png")), "Cannot write fountain capture");
+    const auto alphaStats = alpha(dark);
+    command["light"] = true;
+    engine.worldCommand(command);
+    engine.render(3);
+    const auto light = capture(engine);
+    require(light.save(output.filePath("fountain-light.png")) && different(dark, light) > 1000,
+            "Fountain light theme did not change its material");
+    QJsonArray spectrum;
+    for (int i = 0; i < 63; ++i) {
+        spectrum.append(i < 8 ? .8 : .3);
+    }
+    command["bands"] = spectrum;
+    command["light"] = false;
+    engine.worldCommand(command);
+    for (int i = 91; i <= 120; ++i) {
+        engine.render(i / 30.);
+    }
+    const auto music = capture(engine);
+    require(music.save(output.filePath("fountain-music.png")), "Cannot write fountain music capture");
+    const auto beforeRotation = engine.frameInformation();
+    engine.input({{"kind", 1}, {"buttons", 1}, {"x", .4}, {"y", .4}});
+    engine.input({{"kind", 0}, {"buttons", 1}, {"x", .6}, {"y", .43}});
+    engine.input({{"kind", 2}, {"buttons", 0}, {"x", .6}, {"y", .43}});
+    engine.render(4.1);
+    require(different(music, capture(engine)) > 1000 &&
+                engine.frameInformation().value("yaw") != beforeRotation.value("yaw"),
+            "Fountain camera did not rotate the real scene");
+    command["camera_mode"] = "fixed";
+    command["group_colors"] = false;
+    command["colored"] = false;
+    command["color"] = QJsonArray{1, .05, .03};
+    engine.worldCommand(command);
+    for (int i = 124; i < 184; ++i)
+        engine.render(i / 30.);
+    const auto red = capture(engine);
+    command["color"] = QJsonArray{.03, .2, 1};
+    engine.worldCommand(command);
+    for (int i = 184; i < 244; ++i)
+        engine.render(i / 30.);
+    require(different(red, capture(engine)) > 1000, "Fountain custom color did not reach visible water");
+    double time = 244. / 30;
+    QJsonArray patterns;
+    for (const auto* pattern :
+         {"fan", "arches", "wave", "sweep", "duet", "chase", "blossom", "weave", "orbit", "auto"}) {
+        command["pattern"] = pattern;
+        command["direction"] = 75;
+        command["spread"] = 1.5;
+        command["jet_size"] = 2;
+        command["nozzle_size"] = 1.5;
+        engine.worldCommand(command);
+        for (int step = 0; step < 25; ++step)
+            engine.render(time += 1. / 30);
+        alpha(capture(engine));
+        const auto before = engine.frameInformation().value("fountain").toObject().value("nozzleDirections").toArray();
+        for (int step = 0; step < 30; ++step) {
+            engine.render(time += 1. / 30);
+        }
+        const auto after = engine.frameInformation().value("fountain").toObject().value("nozzleDirections").toArray();
+        double movement = 0;
+        require(before.size() == 27 && after.size() == 27, "Nozzle direction diagnostics unavailable");
+        for (int nozzle = 0; nozzle < 27; ++nozzle) {
+            const auto a = before[nozzle].toArray(), b = after[nozzle].toArray();
+            double delta = 0;
+            for (int axis = 0; axis < 3; ++axis) {
+                delta += std::pow(a[axis].toDouble() - b[axis].toDouble(), 2);
+            }
+            movement = std::max(movement, std::sqrt(delta));
+        }
+        require(movement > .08, "Fountain pattern failed to steer its nozzles");
+        require(engine.frameInformation().value("fountain").toObject().value("pattern") == pattern,
+                "Fountain pattern selection was not applied");
+        patterns.append(pattern);
+    }
+    command["camera_mode"] = "orbit";
+    engine.worldCommand(command);
+    engine.render(time += 1. / 30);
+    const auto initialCamera = engine.frameInformation().value("fountain").toObject().value("cameraYaw").toDouble();
+    for (int step = 0; step < 90; ++step)
+        engine.render(time += 1. / 30);
+    const auto orbitCamera = engine.frameInformation().value("fountain").toObject().value("cameraYaw").toDouble();
+    require(std::abs(orbitCamera - initialCamera) > .05, "Orbit camera remained fixed");
+    command["camera_mode"] = "fixed";
+    engine.worldCommand(command);
+    engine.render(time += 1. / 30);
+    const auto fixedCamera = engine.frameInformation().value("fountain").toObject().value("cameraYaw");
+    for (int step = 0; step < 30; ++step)
+        engine.render(time += 1. / 30);
+    require(engine.frameInformation().value("fountain").toObject().value("cameraYaw") == fixedCamera,
+            "Fixed camera continued automatic orbiting");
+    options["paused"] = true;
+    engine.configure(options);
+    require(!engine.needsFrame(), "Paused fountain still requests continuous frames");
+    bool rejected = false;
+    command["bands"] = QJsonArray{-1};
+    try {
+        engine.worldCommand(command);
+    } catch (const std::exception&) {
+        rejected = true;
+    }
+    require(rejected, "Invalid fountain spectrum was accepted");
+    auto result = engine.information();
+    result["alpha"] = alphaStats;
+    result["theme_pixels"] = int(different(dark, light));
+    result["paused_idle"] = true;
+    result["invalid_command_rejected"] = rejected;
+    result["patterns"] = patterns;
+    result["camera_orbit_verified"] = true;
+    result["custom_color_verified"] = true;
+    QJsonArray sizes;
+    for (const auto size : {QSize{288, 360}, QSize{320, 400}, QSize{352, 440}, QSize{480, 600}}) {
+        auto configuration = options;
+        configuration["paused"] = false;
+        Engine scaled(size.width(), size.height(), hardware.AdapterLuid.LowPart, hardware.AdapterLuid.HighPart,
+                      192ull << 20, "builtin:fountain", output.filePath("cache"), configuration);
+        scaled.render(1);
+        const auto image = capture(scaled);
+        alpha(image);
+        require(image.save(output.filePath(QString("fountain-%1x%2.png").arg(size.width()).arg(size.height()))),
+                "Cannot save actual-size fountain capture");
+        sizes.append(QJsonObject{{"width", size.width()}, {"height", size.height()}, {"safe", true}});
+    }
+    result["sizes"] = sizes;
+    return result;
+}
+
+QJsonObject fountainRhythmTests(const QDir& output) {
+    const auto hardware = adapter();
+    const QJsonObject options{{"animate", true}, {"fps", 60},       {"speed", 1},         {"yaw", .4},
+                              {"pitch", .48},    {"distance", 3.7}, {"diagnostics", true}};
+    Engine engine(480, 600, hardware.AdapterLuid.LowPart, hardware.AdapterLuid.HighPart, 192ull << 20,
+                  "builtin:fountain", output.filePath("cache"), options);
+    QJsonArray silent, kick;
+    for (int i = 0; i < 63; ++i) {
+        const double hz = 20 * std::pow(800., (i + .5) / 63);
+        silent.append(0);
+        kick.append(hz >= 50 && hz <= 160 ? .06 : 0);
+    }
+    QJsonObject command{{"type", "fountain"},     {"bands", silent},       {"sample_rate", 48000},
+                        {"camera_mode", "fixed"}, {"choreography", false}, {"beat_sync", true}};
+    engine.worldCommand(command);
+    engine.render(0);
+    double peakHeight = 0, troughHeight = 10, maximumPulse = 0, latency = -1;
+    for (int frame = 1; frame <= 360; ++frame) {
+        const bool pulse = frame >= 30 && frame % 30 < 6;
+        if (frame % 2 == 0) {
+            command["bands"] = pulse ? kick : silent;
+            engine.worldCommand(command);
+        }
+        engine.render(frame / 60.);
+        const auto state = engine.frameInformation().value("fountain").toObject();
+        const double height = state.value("centralHeight").toDouble();
+        maximumPulse = std::max(maximumPulse, state.value("beatPulse").toDouble());
+        if (latency < 0 && state.value("beatCount").toDouble() > 0)
+            latency = frame / 60. - .5;
+        if (frame > 90 && frame % 30 >= 2 && frame % 30 <= 8)
+            peakHeight = std::max(peakHeight, height);
+        if (frame > 90 && frame % 30 >= 23 && frame % 30 <= 28)
+            troughHeight = std::min(troughHeight, height);
+    }
+    const auto beats = engine.frameInformation().value("fountain").toObject().value("beatCount").toInt();
+    require(beats >= 10 && beats <= 13 && maximumPulse >= .5, "50..160 Hz drum onsets did not drive the fountain");
+    require(latency >= 0 && latency <= .05, "Fountain onset response was delayed beyond three simulation frames");
+    require(peakHeight > troughHeight * 1.4, "Musical pressure was masked by autonomous choreography");
+    command["bands"] = kick;
+    for (int frame = 361; frame <= 420; ++frame) {
+        if (frame % 2 == 0)
+            engine.worldCommand(command);
+        engine.render(frame / 60.);
+    }
+    require(engine.frameInformation().value("fountain").toObject().value("beatCount").toInt() == beats,
+            "A held bass tone generated repeated false beats");
+    for (int frame = 421; frame <= 510; ++frame)
+        engine.render(frame / 60.);
+    const auto stopped = engine.frameInformation().value("fountain").toObject();
+    require(stopped.value("beatPulse").toDouble() < .01 && stopped.value("bass").toDouble() < .005,
+            "Lost audio input retained a stale rhythm pulse");
+    QJsonArray cameras;
+    for (double distance : {3.7, 8.}) {
+        auto cameraOptions = options;
+        cameraOptions["distance"] = distance;
+        Engine filming(320, 400, hardware.AdapterLuid.LowPart, hardware.AdapterLuid.HighPart, 192ull << 20,
+                       "builtin:fountain", output.filePath("cache"), cameraOptions);
+        double nearest = 100, farthest = 0, low = 100, high = -100;
+        for (int frame = 0; frame <= 360; ++frame) {
+            // Slow water must not slow the separate filming clock.
+            filming.render(frame / 120., frame / 30.);
+            const auto state = filming.frameInformation().value("fountain").toObject();
+            nearest = std::min(nearest, state.value("cameraDistance").toDouble());
+            farthest = std::max(farthest, state.value("cameraDistance").toDouble());
+            low = std::min(low, state.value("cameraPitch").toDouble());
+            high = std::max(high, state.value("cameraPitch").toDouble());
+        }
+        require(farthest - nearest > .35 && high - low > .12, "Filming failed to change both distance and elevation");
+        alpha(capture(filming));
+        cameras.append(QJsonObject{{"base_distance", distance},
+                                   {"nearest", nearest},
+                                   {"farthest", farthest},
+                                   {"low_pitch", low},
+                                   {"high_pitch", high}});
+    }
+    return {{"detected_beats", beats},       {"first_onset_latency_simulation_seconds", latency},
+            {"peak_height", peakHeight},     {"trough_height", troughHeight},
+            {"maximum_pulse", maximumPulse}, {"held_tone_no_retrigger", true},
+            {"source_loss_cleared", true},   {"camera_ranges", cameras}};
+}
+
+QJsonObject waveAlpha(const QImage& image) {
+    int visible = 0, invalid = 0;
+    for (int y = 0; y < image.height(); ++y) {
+        for (int x = 0; x < image.width(); ++x) {
+            const auto pixel = image.pixel(x, y);
+            visible += qAlpha(pixel) > 0;
+            invalid += qRed(pixel) > qAlpha(pixel) || qGreen(pixel) > qAlpha(pixel) || qBlue(pixel) > qAlpha(pixel);
+            if (x == 0 || y == 0 || x == image.width() - 1 || y == image.height() - 1)
+                require(pixel == 0, "Particle wave clipped its output boundary");
+        }
+    }
+    // A luminous particle field intentionally has no opaque solid surface.
+    require(visible > 100 && visible < image.width() * image.height() * .96 && invalid == 0,
+            "Wave coverage or premultiplied transparency invalid");
+    return {{"visible", visible}, {"invalid", invalid}};
+}
+
+QJsonObject audioWaveTests(const QDir& output) {
+    const auto hardware = adapter();
+    QJsonObject options{{"animate", true}, {"speed", 1},      {"fps", 30},          {"yaw", .65},
+                        {"pitch", .18},    {"distance", 3.7}, {"diagnostics", true}};
+    Engine engine(640, 400, hardware.AdapterLuid.LowPart, hardware.AdapterLuid.HighPart, 192ull << 20,
+                  "builtin:audio-waves", output.filePath("cache"), options);
+    QJsonArray silence;
+    for (int i = 0; i < 63; ++i)
+        silence.append(0);
+    QJsonObject command{{"type", "audio-waves"}, {"bands", silence}, {"camera_motion", false}};
+    engine.worldCommand(command);
+    for (int frame = 0; frame < 60; ++frame)
+        engine.render(frame / 60.);
+    const auto quiet = capture(engine);
+    require(quiet.save(output.filePath("wave-quiet.png")), "Cannot save quiet wave");
+    waveAlpha(quiet);
+    double maximumPulse = 0;
+    for (int frame = 60; frame < 300; ++frame) {
+        QJsonArray bands;
+        const bool kick = frame % 30 < 6;
+        for (int i = 0; i < 63; ++i) {
+            const double frequency = 20 * std::pow(800., (i + .5) / 63);
+            bands.append(kick && frequency >= 50 && frequency <= 160 ? .075
+                         : i > 25                                    ? .008 + .004 * std::sin(i * .9)
+                                                                     : 0);
+        }
+        if (frame % 2 == 0) {
+            command["bands"] = bands;
+            engine.worldCommand(command);
+        }
+        engine.render(frame / 60.);
+        maximumPulse = std::max(maximumPulse,
+                                engine.frameInformation().value("audioWaves").toObject().value("beatPulse").toDouble());
+    }
+    const auto lively = engine.frameInformation().value("audioWaves").toObject();
+    require(lively.value("beatCount").toInt() >= 8 && maximumPulse > .5, "Wave failed to detect bass transients");
+    const auto strong = capture(engine);
+    require(strong.save(output.filePath("wave-tunnel.png")) && different(quiet, strong) > 500,
+            "Music did not reshape the wave geometry");
+    waveAlpha(strong);
+    require(lively.value("particles").toInt() <= 15360 && lively.value("vertexBufferUploads").toInt() == 0,
+            "Wave exceeded its bounded GPU geometry path");
+    QJsonArray styles;
+    for (const auto* style : {"tunnel", "halo", "vortex"}) {
+        command["style"] = style;
+        engine.worldCommand(command);
+        engine.render(5.1);
+        const auto image = capture(engine);
+        waveAlpha(image);
+        require(image.save(output.filePath(QString("wave-%1.png").arg(style))), "Cannot save wave style");
+        styles.append(engine.frameInformation().value("audioWaves").toObject());
+    }
+    command["style"] = "tunnel";
+    command["light"] = true;
+    engine.worldCommand(command);
+    engine.render(5.2);
+    const auto light = capture(engine);
+    require(light.save(output.filePath("wave-light.png")) && different(light, strong) > 500,
+            "Wave light palette did not change");
+    command["light"] = false;
+    engine.worldCommand(command);
+    engine.render(5.3);
+    const auto beforeCamera = capture(engine);
+    command["camera_motion"] = true;
+    command["camera_path"] = "orbit";
+    engine.worldCommand(command);
+    const auto base = engine.frameInformation().value("audioWaves").toObject();
+    for (int i = 1; i <= 360; ++i)
+        engine.render(5.3 + i / 30.);
+    const auto moved = engine.frameInformation().value("audioWaves").toObject();
+    require(std::abs(base.value("cameraYaw").toDouble() - moved.value("cameraYaw").toDouble()) > .1 &&
+                std::abs(base.value("cameraPitch").toDouble() - moved.value("cameraPitch").toDouble()) > .05 &&
+                std::abs(base.value("cameraDistance").toDouble() - moved.value("cameraDistance").toDouble()) > .1,
+            "Wave camera did not pan, rise and dolly");
+    require(moved.value("bass").toDouble() < .005 && moved.value("beatPulse").toDouble() < .001 &&
+                moved.value("waveExpansion").toDouble() < .005,
+            "Wave retained source-loss energy");
+    QJsonArray sizes;
+    for (const QSize size :
+         {QSize{288, 180}, QSize{320, 200}, QSize{352, 220}, QSize{480, 300}, QSize{320, 400}, QSize{480, 600},
+          QSize{160, 100}, QSize{160, 200}, QSize{160, 400}, QSize{240, 200}, QSize{320, 100}, QSize{320, 300},
+          QSize{480, 200}, QSize{480, 400}, QSize{480, 300}, QSize{640, 200}, QSize{640, 400}}) {
+        Engine resized(unsigned(size.width()), unsigned(size.height()), hardware.AdapterLuid.LowPart,
+                       hardware.AdapterLuid.HighPart, 192ull << 20, "builtin:audio-waves", output.filePath("cache"),
+                       options);
+        command["bands"] = silence;
+        command["camera_motion"] = false;
+        resized.worldCommand(command);
+        resized.render(0);
+        const auto image = capture(resized);
+        waveAlpha(image);
+        // Footprint bounds already inset the host by 6 logical px; internal fitting must not clip.
+        for (int x = 0; x < image.width(); ++x)
+            require(qAlpha(image.pixel(x, 0)) == 0 && qAlpha(image.pixel(x, image.height() - 1)) == 0,
+                    "Wave clipped vertical edge");
+        for (int y = 0; y < image.height(); ++y)
+            require(qAlpha(image.pixel(0, y)) == 0 && qAlpha(image.pixel(image.width() - 1, y)) == 0,
+                    "Wave clipped horizontal edge");
+        require(image.save(output.filePath(QString("wave-%1x%2.png").arg(size.width()).arg(size.height()))),
+                "Cannot save actual size wave");
+        sizes.append(QJsonObject{{"width", size.width()}, {"height", size.height()}, {"safe", true}});
+    }
+    command["camera_motion"] = false;
+    command["bands"] = silence;
+    engine.worldCommand(command);
+    engine.render(17.4);
+    require(!engine.needsFrame(), "Silent fixed wave retained an animation timer");
+    const int beforeWake = engine.frameInformation().value("audioWaves").toObject().value("beatCount").toInt();
+    QJsonArray wake;
+    for (int i = 0; i < 63; ++i) {
+        const double hz = 20 * std::pow(800., (i + .5) / 63);
+        wake.append(hz >= 50 && hz <= 160 ? .075 : 0);
+    }
+    command["bands"] = wake;
+    engine.worldCommand(command);
+    engine.render(45);
+    require(engine.frameInformation().value("audioWaves").toObject().value("beatCount").toInt() == beforeWake + 1,
+            "First bass onset after a long idle was discarded as stale");
+    double extremeTime = 46;
+    QJsonArray full;
+    for (int i = 0; i < 63; ++i)
+        full.append(.8);
+    command["bands"] = full;
+    command["density"] = 1.5;
+    command["amplitude"] = 2;
+    command["point_size"] = 2.5;
+    command["glow"] = 2;
+    for (const auto* style : {"tunnel", "halo", "vortex"}) {
+        command["style"] = style;
+        for (int frame = 0; frame < 60; ++frame) {
+            engine.worldCommand(command);
+            engine.render(extremeTime);
+            extremeTime += 1. / 30;
+        }
+        waveAlpha(capture(engine));
+    }
+    bool rejected = false;
+    try {
+        auto bad = command;
+        bad["density"] = 100;
+        engine.worldCommand(bad);
+    } catch (const std::exception&) {
+        rejected = true;
+    }
+    require(rejected, "Wave accepted unbounded density");
+    options["paused"] = true;
+    engine.configure(options);
+    require(!engine.needsFrame(), "Paused wave requested animation");
+    return {{"music", lively}, {"maximum_pulse", maximumPulse}, {"styles", styles},           {"camera_after", moved},
+            {"sizes", sizes},  {"source_loss_cleared", true},   {"malformed_rejected", true}, {"paused_idle", true}};
+}
+
+QJsonObject audioWaveBenchmark(QSize size = {480, 300}) {
+    HostDevice gpu;
+    QJsonArray runs;
+    for (int fps : {30, 60}) {
+        cd::scene3d::Session scene;
+        QJsonObject options{{"fps", fps}, {"animate", true}, {"diagnostics", true},
+                            {"yaw", .65}, {"pitch", .18},    {"distance", 3.7}};
+        scene.configure("builtin:audio-waves", options);
+        const auto tick = [&] {
+            scene.texture(gpu.device.Get(), gpu.context.Get(), size);
+        };
+        until(
+            [&] {
+                return counter(scene.snapshot(), "frames") > 0 || scene.state() == 3;
+            },
+            tick, 25000, "Wave load timed out");
+        require(scene.state() == 2, "Wave worker failed");
+        QElapsedTimer clock;
+        clock.start();
+        const auto initial = counter(scene.snapshot(), "frames");
+        uint64_t observed = initial, queries = 0, sequence = 0;
+        qint64 lastAudio = -100;
+        std::vector<double> cpu, gpuTime;
+        until(
+            [&] {
+                return clock.elapsed() >= 3500;
+            },
+            [&] {
+                tick();
+                if (clock.elapsed() - lastAudio >= 33) {
+                    QJsonArray bands;
+                    for (int i = 0; i < 63; ++i)
+                        bands.append(.04 + .03 * std::sin(clock.elapsed() * .01 + i * .3));
+                    scene.worldCommand({{"type", "audio-waves"}, {"bands", bands}}, ++sequence);
+                    lastAudio = clock.elapsed();
+                }
+                const auto data = scene.snapshot();
+                if (counter(data, "frames") != observed) {
+                    observed = counter(data, "frames");
+                    if (data.value("cpuMs").toDouble(-1) >= 0)
+                        cpu.push_back(data.value("cpuMs").toDouble());
+                    if (counter(data, "gpuSamples") > queries && data.value("gpuMs").toDouble(-1) >= 0) {
+                        queries = counter(data, "gpuSamples");
+                        gpuTime.push_back(data.value("gpuMs").toDouble());
+                    }
+                }
+            },
+            5000, "Wave benchmark timed out");
+        const double actual = (counter(scene.snapshot(), "frames") - initial) * 1000. / clock.elapsed();
+        const auto median = [](std::vector<double> v) {
+            std::sort(v.begin(), v.end());
+            return v.empty() ? -1. : v[v.size() / 2];
+        };
+        require(actual > fps * .85 && actual < fps * 1.15 && !gpuTime.empty(),
+                "Wave cadence or GPU timings unavailable");
+        require(scene.snapshot().value("audioWaves").toObject().value("bass").toDouble() > .01 &&
+                    !scene.snapshot().contains("worldCommandError"),
+                "Wave spectrum did not reach worker");
+        runs.append(QJsonObject{{"width", size.width()},
+                                {"height", size.height()},
+                                {"requested_fps", fps},
+                                {"actual_fps", actual},
+                                {"cpu_submit_median_ms", median(cpu)},
+                                {"gpu_timestamp_median_ms", median(gpuTime)},
+                                {"status", scene.snapshot()}});
+        options["paused"] = true;
+        scene.configure("builtin:audio-waves", options);
+        pump(200);
+        tick();
+        pump(200);
+        tick();
+        const auto stopped = counter(scene.snapshot(), "frames");
+        pump(500);
+        tick();
+        require(counter(scene.snapshot(), "frames") == stopped, "Paused wave kept rendering");
+        scene.stop();
+        pump(200);
+    }
+    return {{"runs", runs},
+            {"note", "Bounded GPU command timestamps, not utilization; CPU submission reported separately."}};
+}
+
+QJsonObject audioWaveReference(const QDir& output, const QString& path) {
+    QFile input(path);
+    require(input.open(QIODevice::ReadOnly) && input.size() < 4 * 1024 * 1024,
+            "Reference spectrum unavailable or too large");
+    const auto data = QJsonDocument::fromJson(input.readAll()).object();
+    const auto frames = data.value("frames").toArray();
+    require(!frames.isEmpty() && frames.size() <= 1800, "Reference spectrum frame budget invalid");
+    const auto hardware = adapter();
+    QJsonObject options{{"animate", true}, {"speed", 1},      {"fps", 30},          {"yaw", .9},
+                        {"pitch", .16},    {"distance", 3.7}, {"diagnostics", true}};
+    const auto sizeArgument = QCoreApplication::arguments().value(4);
+    const int split = sizeArgument.indexOf('x');
+    const unsigned width = split > 0 ? sizeArgument.left(split).toUInt() : 960;
+    const unsigned height = split > 0 ? sizeArgument.mid(split + 1).toUInt() : 600;
+    require(width > 0 && width <= 2048 && height > 0 && height <= 2048, "Invalid reference output dimensions");
+    Engine engine(width, height, hardware.AdapterLuid.LowPart, hardware.AdapterLuid.HighPart, 192ull << 20,
+                  "builtin:audio-waves", output.filePath("cache"), options);
+    QJsonObject command{{"type", "audio-waves"}, {"camera_motion", true}, {"pixel_scale", 1.5}};
+    QJsonArray captures;
+    for (int i = 0; i < frames.size(); ++i) {
+        command["bands"] = frames[i];
+        engine.worldCommand(command);
+        engine.render(i / 30.);
+        if (i >= 120 && i < 240 && i % 2 == 0) {
+            const auto raw = capture(engine);
+            QImage display(raw.size(), QImage::Format_RGB32);
+            display.fill(QColor(2, 4, 11));
+            {
+                QPainter painter(&display);
+                painter.drawImage(0, 0, raw);
+            }
+            QDir().mkpath(output.filePath("motion-frames"));
+            const auto name = QString("motion-frames/frame-%1.png").arg((i - 120) / 2, 3, 10, QChar('0'));
+            require(display.save(output.filePath(name)), "Cannot save bounded motion preview frame");
+        }
+        if (i % 120 == 119 || i == frames.size() - 1) {
+            const auto raw = capture(engine);
+            waveAlpha(raw);
+            QImage display(raw.size(), QImage::Format_RGB32);
+            display.fill(QColor(2, 4, 11));
+            {
+                QPainter painter(&display);
+                painter.drawImage(0, 0, raw);
+            }
+            const auto name = QString("reference-%1.png").arg(i + 1);
+            require(display.save(output.filePath(name)), "Cannot save reference-driven output");
+            captures.append(QJsonObject{
+                {"frame", i + 1}, {"file", name}, {"effect", engine.frameInformation().value("audioWaves")}});
+        }
+    }
+    return {{"frames", frames.size()},
+            {"source_start_seconds", data.value("source_start_seconds")},
+            {"captures", captures},
+            {"note", "Actual reference audio FFT drives the procedural renderer; concept images are not used."}};
+}
+
+QJsonObject fountainMotion(const QDir& output) {
+    const auto hardware = adapter();
+    const QJsonObject options{{"animate", true}, {"speed", 1},      {"fps", 60},          {"yaw", .4},
+                              {"pitch", .48},    {"distance", 3.7}, {"diagnostics", true}};
+    Engine scene(480, 600, hardware.AdapterLuid.LowPart, hardware.AdapterLuid.HighPart, 192ull << 20,
+                 "builtin:fountain", output.filePath("cache"), options);
+    QJsonArray silence;
+    for (unsigned i = 0; i < 63; ++i) {
+        silence.append(0);
+    }
+    QJsonObject command{{"type", "fountain"}, {"bands", silence},     {"camera_mode", "fixed"},
+                        {"pattern", "auto"},  {"choreography", true}, {"random_choreography", true}};
+    scene.worldCommand(command);
+    QDir().mkpath(output.filePath("motion-frames"));
+    for (int frame = 0; frame < 360; ++frame) {
+        scene.render(frame / 60.);
+        if (frame >= 120 && frame % 4 == 0) {
+            const auto raw = capture(scene);
+            QImage display(raw.size(), QImage::Format_RGB32);
+            display.fill(QColor(8, 13, 20));
+            {
+                QPainter painter(&display);
+                painter.drawImage(0, 0, raw);
+            }
+            const auto name = QString("motion-frames/frame-%1.png").arg((frame - 120) / 4, 3, 10, QChar('0'));
+            require(display.save(output.filePath(name)), "Cannot save fountain steering preview");
+        }
+    }
+    return {{"frames", 60}, {"nozzle_steering", true}, {"camera_fixed", true}, {"effect", scene.frameInformation()}};
+}
+
 int main(int argc, char** argv) {
     QCoreApplication application(argc, argv);
     if (application.arguments().size() < 3) {
@@ -970,7 +1572,9 @@ int main(int argc, char** argv) {
     try {
         require(mode == "engine" || mode == "session" || mode == "benchmark" || mode == "assets" ||
                     mode == "lifecycle" || mode == "endurance" || mode == "world" || mode == "world-session" ||
-                    mode == "world-endurance" || mode == "world-faults",
+                    mode == "world-endurance" || mode == "world-faults" || mode == "fountain" ||
+                    mode == "fountain-benchmark" || mode == "fountain-rhythm" || mode == "audio-waves" ||
+                    mode == "audio-waves-benchmark" || mode == "audio-waves-reference" || mode == "fountain-motion",
                 "Unknown Scene3D test mode");
         if (mode == "lifecycle" || mode == "endurance" || mode == "world-endurance") {
             const auto amount = application.arguments().value(3).toUInt();
@@ -978,13 +1582,23 @@ int main(int argc, char** argv) {
                                     ? lifecycleTests(amount ? amount : 500)
                                     : runScene3DEndurance(output, amount ? amount : 7200, mode == "world-endurance");
         } else {
-            report["results"] = mode == "world-faults"    ? worldFailureTests(output)
-                                : mode == "world-session" ? worldSessionTests()
-                                : mode == "world"         ? worldTests(output)
-                                : mode == "engine"        ? engineTests(output)
-                                : mode == "session"       ? sessionTests(output)
-                                : mode == "assets"        ? scene3dAssetTests(output)
-                                                          : benchmarkTests();
+            report["results"] = mode == "fountain-motion" ? fountainMotion(output)
+                                : mode == "audio-waves-reference"
+                                    ? audioWaveReference(output, application.arguments().value(3))
+                                : mode == "audio-waves" ? audioWaveTests(output)
+                                : mode == "audio-waves-benchmark"
+                                    ? audioWaveBenchmark(application.arguments().value(3) == "large" ? QSize{960, 600}
+                                                                                                     : QSize{480, 300})
+                                : mode == "fountain-rhythm"    ? fountainRhythmTests(output)
+                                : mode == "fountain-benchmark" ? benchmarkTests(true)
+                                : mode == "fountain"           ? fountainTests(output)
+                                : mode == "world-faults"       ? worldFailureTests(output)
+                                : mode == "world-session"      ? worldSessionTests()
+                                : mode == "world"              ? worldTests(output)
+                                : mode == "engine"             ? engineTests(output)
+                                : mode == "session"            ? sessionTests(output)
+                                : mode == "assets"             ? scene3dAssetTests(output)
+                                                               : benchmarkTests();
         }
         report["passed"] = true;
     } catch (const std::exception& error) {

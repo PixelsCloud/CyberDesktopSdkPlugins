@@ -67,15 +67,15 @@ CdResult worldCapabilities(CdScene3DWorldCapabilities* output) {
     if (!output || output->struct_size < 8) {
         return CD_ERROR_ARGUMENT;
     }
-    const CdScene3DWorldCapabilities value{sizeof(value),
-                                           1,
-                                           CD_SCENE3D_WORLD_DEPTH | CD_SCENE3D_WORLD_SHADOWS |
-                                               CD_SCENE3D_WORLD_TRANSPARENCY |
-                                               (CD_SCENE3D_PHYSICS_AVAILABLE ? CD_SCENE3D_WORLD_PHYSICS : 0u),
-                                           32,
-                                           64,
-                                           32 * 1024,
-                                           2048};
+    const CdScene3DWorldCapabilities value{
+        sizeof(value),
+        1,
+        CD_SCENE3D_WORLD_DEPTH | CD_SCENE3D_WORLD_SHADOWS | CD_SCENE3D_WORLD_TRANSPARENCY | CD_SCENE3D_WORLD_FOUNTAIN |
+            CD_SCENE3D_WORLD_AUDIO_WAVES | (CD_SCENE3D_PHYSICS_AVAILABLE ? CD_SCENE3D_WORLD_PHYSICS : 0u),
+        32,
+        64,
+        32 * 1024,
+        2048};
     const auto capacity = std::min(output->struct_size, uint32_t(sizeof(value)));
     std::memcpy(output, &value, capacity);
     output->struct_size = capacity;
@@ -231,6 +231,71 @@ QJsonObject parseWorldConfiguration(const char* json, uint32_t bytes, const QStr
 QJsonObject parseWorldCommand(const char* json, uint32_t bytes) {
     const auto result = document(json, bytes, 2048);
     const auto type = result.value("type").toString();
+    if (type == "audio-waves") {
+        vector(result, "bands", 63, 0, 1, true);
+        vector(result, "color", 3, 0, 1);
+        vector(result, "accent", 3, 0, 1);
+        scalar(result, "sample_rate", 8000, 384000);
+        scalar(result, "gain", .25, 5);
+        scalar(result, "density", .5, 1.5);
+        scalar(result, "point_size", .5, 2.5);
+        scalar(result, "glow", 0, 2);
+        scalar(result, "pixel_scale", .5, 4);
+        scalar(result, "line_width", .3, 2);
+        scalar(result, "exposure", .5, 3);
+        scalar(result, "fill", .65, 1);
+        scalar(result, "amplitude", .25, 2);
+        scalar(result, "propagation", .5, 2);
+        scalar(result, "camera_speed", .25, 2);
+        for (const auto* key : {"light", "beat_sync", "camera_motion"}) {
+            require(!result.contains(key) || result.value(key).isBool(), "Invalid audio wave flag");
+        }
+        if (result.contains("camera_path")) {
+            const auto path = result.value("camera_path").toString();
+            require(path == "side" || path == "orbit", "Unknown audio wave camera path");
+        }
+        if (result.contains("style")) {
+            const auto style = result.value("style").toString();
+            require(style == "tunnel" || style == "halo" || style == "vortex", "Unknown audio wave style");
+        }
+        return result;
+    }
+    if (type == "fountain") {
+        vector(result, "bands", 63, 0, 1, true);
+        vector(result, "color", 3, 0, 1);
+        scalar(result, "gain", .25, 5);
+        scalar(result, "sample_rate", 8000, 384000);
+        scalar(result, "rhythm_strength", 0, 2);
+        scalar(result, "density", .5, 1.5);
+        scalar(result, "radius", .004, .025);
+        scalar(result, "choreography_speed", .5, 2);
+        scalar(result, "direction", -180, 180);
+        scalar(result, "spread", .25, 1.5);
+        scalar(result, "jet_height", .5, 1.3);
+        scalar(result, "jet_size", .5, 2);
+        scalar(result, "nozzle_size", .5, 1.5);
+        scalar(result, "camera_speed", .25, 2);
+        scalar(result, "camera_motion", 0, 1.5);
+        for (const auto* key : {"center_color", "arch_color", "outer_color"}) {
+            vector(result, key, 3, 0, 1);
+        }
+        if (result.contains("pattern")) {
+            const auto pattern = result.value("pattern").toString();
+            require(pattern == "auto" || pattern == "fan" || pattern == "arches" || pattern == "wave" ||
+                        pattern == "sweep" || pattern == "duet" || pattern == "chase" || pattern == "blossom" ||
+                        pattern == "weave" || pattern == "orbit",
+                    "Unknown fountain pattern");
+        }
+        if (result.contains("camera_mode")) {
+            const auto camera = result.value("camera_mode").toString();
+            require(camera == "fixed" || camera == "orbit" || camera == "cinematic", "Unknown fountain camera mode");
+        }
+        for (const auto* key :
+             {"light", "colored", "choreography", "random_choreography", "beat_sync", "group_colors"}) {
+            require(!result.contains(key) || result.value(key).isBool(), "Invalid fountain appearance flag");
+        }
+        return result;
+    }
     require(type == "pose" || type == "impulse" || type == "velocity" || type == "reset",
             "Unknown shared-scene command");
     if (type != "reset") {
@@ -247,6 +312,12 @@ QJsonObject parseWorldCommand(const char* json, uint32_t bytes) {
 }
 
 bool worldCommandTargetsScene(const QJsonObject& session, const QJsonObject& command) {
+    if (command.value("type") == "audio-waves") {
+        return session.value("audioWaves").isObject();
+    }
+    if (command.value("type") == "fountain") {
+        return session.value("fountain").isObject();
+    }
     const auto entities = session.value("world").toObject().value("entities").toArray();
     return command.value("type") == "reset" ? !entities.isEmpty()
                                             : std::any_of(entities.begin(), entities.end(), [&](const auto& value) {

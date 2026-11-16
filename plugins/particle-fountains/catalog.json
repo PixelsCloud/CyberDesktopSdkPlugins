@@ -1,0 +1,58 @@
+[
+  {
+    "folder": "cluster-4x2",
+    "id": "com.cyberdesktop.particles.fountain-cluster.4x2",
+    "name": "花簇喷泉 4×2",
+    "rows": 2,
+    "columns": 4
+  },
+  {
+    "folder": "weave-4x2",
+    "id": "com.cyberdesktop.particles.fountain-weave.4x2",
+    "name": "交织喷泉 4×2",
+    "rows": 2,
+    "columns": 4
+  },
+  {
+    "folder": "chase-4x2",
+    "id": "com.cyberdesktop.particles.fountain-chase.4x2",
+    "name": "逐浪喷泉 4×2",
+    "rows": 2,
+    "columns": 4
+  },
+  {
+    "folder": "chase-8x2",
+    "id": "com.cyberdesktop.particles.fountain-chase.8x2",
+    "name": "逐浪喷泉 8×2",
+    "rows": 2,
+    "columns": 8
+  },
+  {
+    "folder": "cluster-8x2",
+    "id": "com.cyberdesktop.particles.fountain-cluster.8x2",
+    "name": "花簇喷泉 8×2",
+    "rows": 2,
+    "columns": 8
+  },
+  {
+    "folder": "weave-8x2",
+    "id": "com.cyberdesktop.particles.fountain-weave.8x2",
+    "name": "交织喷泉 8×2",
+    "rows": 2,
+    "columns": 8
+  },
+  {
+    "folder": "radiant-4x2",
+    "id": "com.cyberdesktop.particles.fountain-radiant.4x2",
+    "name": "放射喷泉 4×2",
+    "rows": 2,
+    "columns": 4
+  },
+  {
+    "folder": "chase-12x2",
+    "id": "com.cyberdesktop.particles.fountain-chase.12x2",
+    "name": "逐浪喷泉 12×2",
+    "rows": 2,
+    "columns": 12
+  }
+]

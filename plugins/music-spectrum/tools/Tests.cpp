@@ -15,6 +15,7 @@
 #include <fstream>
 #include <iostream>
 #include <map>
+#include <optional>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -408,12 +409,12 @@ void lifecycle() {
     }
 }
 
-void rendering(const std::filesystem::path& output, bool zigzagOnly = false) {
+void rendering(const std::filesystem::path& output, std::optional<Kind> selectedKind = {}) {
     std::ofstream timing(output / "cpu.csv");
     timing << "kind,width,height,dpr,cpu_offscreen_mean_ms\n";
     for (const auto kind : {Kind::Bilateral, Kind::Segmented, Kind::Crystal, Kind::Square, Kind::Spiral, Kind::Zigzag,
                             Kind::Drum, Kind::Flaps, Kind::Pads, Kind::Trail, Kind::Heart}) {
-        if (zigzagOnly && kind != Kind::Zigzag) {
+        if (selectedKind && kind != *selectedKind) {
             continue;
         }
         Renderer renderer;
@@ -601,9 +602,9 @@ void crystalMotion() {
     }
 }
 
-void patternMotion(bool zigzagOnly = false) {
+void patternMotion(std::optional<Kind> selectedKind = {}) {
     for (const auto kind : {Kind::Square, Kind::Spiral, Kind::Zigzag, Kind::Heart}) {
-        if (zigzagOnly && kind != Kind::Zigzag) {
+        if (selectedKind && kind != *selectedKind) {
             continue;
         }
         const auto& layout = pattern(kind);
@@ -614,7 +615,10 @@ void patternMotion(bool zigzagOnly = false) {
                   "unit normal prevents geometry stretching");
             // Heart tips intentionally omit caps. Other heart bars use a 3px
             // cap offset with a small rounded stroke, rather than a 6px offset.
-            const double peakAllowance = kind == Kind::Heart ? (bar.peaks ? 4.1 : 0.) : 6.;
+            // The spiral's narrow transverse caps are checked below with a
+            // real lingering-peak frame, instead of a full-bar-width estimate.
+            const double peakAllowance =
+                kind == Kind::Spiral ? 0. : (bar.peaks ? (kind == Kind::Heart ? 4.1 : 6.) : 0.);
             for (const double distance :
                  {bar.centered ? -(bar.rest + bar.amplitude) : 0., bar.rest + bar.amplitude + peakAllowance}) {
                 const double x = bar.origin.x + bar.normal.x * distance;
@@ -642,14 +646,16 @@ void patternMotion(bool zigzagOnly = false) {
             check(renderer.render(kind, view, frame), "each new pattern bar can grow independently");
             check(pixels != quiet, "every frequency bar visibly responds rather than showing a static design image");
         }
-        view.levels.fill(1);
-        view.peaks.fill(1);
-        check(renderer.render(kind, view, frame), "full spectrum exercises the maximum motion envelope");
-        for (uint32_t y = 0; y < 200; ++y) {
-            for (uint32_t x = 0; x < width; ++x) {
-                if (x < 6 || x >= width - 6 || y < 6 || y >= 194) {
-                    check(pixels[(size_t(y) * width + x) * 4 + 3] == 0,
-                          "actual pixels preserve transparent outer margins");
+        for (const float level : {1.f, 0.f}) {
+            view.levels.fill(level);
+            view.peaks.fill(1);
+            check(renderer.render(kind, view, frame), "full bars and lingering peaks exercise the motion envelope");
+            for (uint32_t y = 0; y < 200; ++y) {
+                for (uint32_t x = 0; x < width; ++x) {
+                    if (x < 6 || x >= width - 6 || y < 6 || y >= 194) {
+                        check(pixels[(size_t(y) * width + x) * 4 + 3] == 0,
+                              "actual pixels preserve transparent outer margins");
+                    }
                 }
             }
         }
@@ -757,10 +763,16 @@ int wmain(int argc, wchar_t** argv) {
         const std::filesystem::path output(argv[1]);
         std::filesystem::create_directories(output);
         if (argc == 3 && std::wstring(argv[2]) == L"--zigzag-only") {
-            patternMotion(true);
-            rendering(output, true);
+            patternMotion(Kind::Zigzag);
+            rendering(output, Kind::Zigzag);
             compactLayouts(output, true);
             std::cout << "PASS: zigzag layouts, full-motion margins, themes and DPI.\n";
+            return 0;
+        }
+        if (argc == 3 && std::wstring(argv[2]) == L"--spiral-only") {
+            patternMotion(Kind::Spiral);
+            rendering(output, Kind::Spiral);
+            std::cout << "PASS: spiral full-motion margins, themes and DPI.\n";
             return 0;
         }
         if (argc == 3 && std::wstring(argv[2]) == L"--compact-only") {

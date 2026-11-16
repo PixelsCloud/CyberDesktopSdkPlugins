@@ -105,6 +105,46 @@ int main() {
     using namespace cybercanvas::physics;
     try {
         checkDiscardEvents();
+        for (bool capture : {false, true}) {
+            using namespace cybercanvas::physics;
+            World world({.captureInterpolation = capture});
+            std::array<Body, 2> bodies{world.createBody({.position = {0, 0}, .velocity = {1, -2}}),
+                                       world.createBody({.position = {3, 0}, .velocity = {-1, -2}})};
+            for (const auto body : bodies) {
+                world.circle(body, {}, .1);
+            }
+            world.advance(1. / 60);
+            std::array<LinearState, 2> values;
+            world.linearStates(bodies, values);
+            for (size_t i = 0; i < bodies.size(); ++i) {
+                const auto full = world.state(bodies[i]);
+                check("batch linear reads match full body state",
+                      values[i].position.x == full.position.x && values[i].position.y == full.position.y &&
+                          values[i].velocity.x == full.velocity.x && values[i].velocity.y == full.velocity.y);
+                if (!capture) {
+                    check("disabled interpolation returns current physical state",
+                          world.interpolated(bodies[i]).position.x == full.position.x);
+                }
+            }
+            check("batch linear reads reject mismatched storage", rejects([&] {
+                      world.linearStates(bodies, {});
+                  }));
+            check("batch linear reads reject unknown bodies", rejects([&] {
+                      std::array<Body, 2> invalid{bodies[0], {UINT64_MAX}};
+                      world.linearStates(invalid, values);
+                  }));
+            world.enabled(bodies[0], false);
+            const auto stopped = world.state(bodies[0]).position;
+            world.advance(1. / 30);
+            check("inactive pooled body retains ownership without simulating",
+                  world.valid(bodies[0]) && world.state(bodies[0]).position.x == stopped.x &&
+                      world.state(bodies[0]).position.y == stopped.y && world.stats().bodies == 2);
+            world.enabled(bodies[0], true);
+            world.velocity(bodies[0], {2, -1});
+            world.advance(1. / 60);
+            check("pooled body resumes without recreating its shape",
+                  world.state(bodies[0]).position.x > stopped.x && world.stats().shapes == 2);
+        }
         checkVisualEvents();
         checkSleepingBoundary();
         {

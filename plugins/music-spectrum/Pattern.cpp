@@ -56,6 +56,7 @@ cybercanvas::Point spiralPoint(double t) {
 }
 
 Pattern spiral() {
+    constexpr double lengthScale = 1.5;
     Pattern result;
     result.count = 128;
     result.guideCount = result.guide.size();
@@ -83,8 +84,8 @@ Pattern spiral() {
         const double scale = std::clamp((radius - 5) / 25, 0., 1.);
         result.bars[i] = {point,
                           {ty / length, -tx / length},
-                          2 + scale,
-                          4 + 6 * scale,
+                          (2 + scale) * lengthScale,
+                          (4 + 6 * scale) * lengthScale,
                           1.5 + 1.1 * std::clamp((radius - 5) / 59, 0., 1.),
                           false};
     }

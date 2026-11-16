@@ -1,0 +1,88 @@
+id: "com.cyberdesktop.music.neon-orbit.4x2"
+name: "霓虹星环 4×2"
+version: "0.2.0"
+author: "CyberDesktop"
+abi_version: 1
+entry: "plugin.dll"
+layouts {
+    id: "4x2"
+    name: "4×2（宽×高）"
+    cells {}
+    cells { a: 1 }
+    cells { a: 2 }
+    cells { a: 3 }
+    cells { b: 1 }
+    cells { a: 1 b: 1 }
+    cells { a: 2 b: 1 }
+    cells { a: 3 b: 1 }
+    allowed_rotations: 0
+    is_default: true
+}
+footprint_rules { min_cells: 8 max_cells: 8 max_columns: 4 max_rows: 2 }
+content_padding: 6
+preview: "preview.png"
+tags: "音乐"
+tags: "简约"
+tags: "互动"
+capabilities: AUDIO_FFT
+required_services { id: "audio.spectrum" version: 1 }
+description: "粉紫霓虹频谱圆环、从中心向外飞出的三角粒子、星尘与实时波纹倒影。各段响应不同频率，鼓点驱动呼吸与闪光。GPU 绘制，支持 30/60 帧与音频、辉光、倒影配置，四边各至少 6px。"
+settings_page {
+    title: "霓虹星环 4×2设置"
+    fields { id: "playing" label: "运行动画" section: "动画" type: TOGGLE bool_default: true }
+    fields { id: "music_reactive" label: "跟随音乐" section: "音频" type: TOGGLE bool_default: true }
+    fields {
+        id: "gain"
+        label: "音乐灵敏度"
+        section: "音频"
+        type: NUMBER
+        number_default: 1.8
+        minimum: 0.25
+        maximum: 5
+        step: 0.1
+    }
+    fields {
+        id: "speed"
+        label: "运动速度"
+        section: "动画"
+        type: NUMBER
+        number_default: 1
+        minimum: 0.25
+        maximum: 2
+        step: 0.1
+    }
+    fields {
+        id: "glow"
+        label: "辉光强度"
+        section: "外观"
+        type: NUMBER
+        number_default: 1
+        minimum: 0
+        maximum: 2
+        step: 0.1
+    }
+    fields {
+        id: "triangles"
+        label: "三角粒子上限"
+        section: "外观"
+        type: INTEGER
+        integer_default: 36
+        minimum: 8
+        maximum: 64
+        step: 1
+    }
+    fields { id: "stars" label: "星尘" section: "外观" type: TOGGLE bool_default: true }
+    fields { id: "water" label: "水面倒影" section: "外观" type: TOGGLE bool_default: true }
+    fields { id: "background" label: "深色背景" section: "外观" type: TOGGLE bool_default: true }
+    fields { id: "color" label: "霓虹颜色" section: "外观" type: COLOR color_default: 3987603455 }
+    fields {
+        id: "fps"
+        label: "动画帧率"
+        section: "动画"
+        type: CHOICE
+        text_default: "60"
+        choices { value: "30" label: "30 FPS" }
+        choices { value: "60" label: "60 FPS" }
+    }
+    fields { id: "reduced_motion" label: "减少动态效果" section: "动画" type: TOGGLE bool_default: false }
+}

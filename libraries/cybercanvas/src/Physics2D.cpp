@@ -5,6 +5,7 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <deque>
 #include <map>
@@ -13,6 +14,7 @@
 #include <stdexcept>
 #include <string_view>
 #include <thread>
+#include <unordered_map>
 
 namespace cybercanvas::physics {
 namespace {
@@ -108,30 +110,36 @@ struct World::Impl {
     WorldOptions options;
     b2WorldId world{};
     std::thread::id thread = std::this_thread::get_id();
-    std::map<uint64_t, BodyRecord> bodies;
+    std::unordered_map<uint64_t, BodyRecord> bodies;
     std::map<uint64_t, ShapeRecord> shapes;
     std::map<uint64_t, uint64_t> nativeShapes;
     std::map<uint64_t, JointRecord> joints;
     std::deque<std::function<void(World&)>> commands;
     std::vector<Event> events;
-    size_t kinematicBodies = 0;
+    size_t kinematicBodies = 0, dynamicBodies = 0;
     double accumulator = 0, rate = 1, dropped = 0;
     uint64_t steps = 0;
     uint64_t advanceNanoseconds = 0;
     uint64_t maximumAdvanceNanoseconds = 0;
     bool paused = false, advancing = false;
+    bool tracePhases = false;
+    unsigned phaseSamples = 0;
+    b2Profile phaseTotals{};
 
     explicit Impl(WorldOptions value) : options(value) {
         const auto* profile = std::getenv("CYBERDESKTOP_PHYSICS_PROFILE");
         options.measureTimings |= profile && std::string_view(profile) == "1";
+        const auto* phaseTrace = std::getenv("CYBERDESKTOP_PHYSICS_PHASE_TRACE");
+        tracePhases = phaseTrace && std::string_view(phaseTrace) == "1";
         auto definition = b2DefaultWorldDef();
         definition.gravity = vector(value.gravity);
         number(value.fixedStep, 1. / 240, 1. / 30);
         if (!value.substeps || value.substeps > 16 || !value.maximumSteps || value.maximumSteps > 16 ||
-            !value.maximumBodies || value.maximumBodies > 4096 || value.maximumDynamicBodies > value.maximumBodies ||
+            !value.maximumBodies || value.maximumBodies > 8192 || value.maximumDynamicBodies > value.maximumBodies ||
             !value.maximumShapes || value.maximumShapes > 8192 || !value.maximumJoints || value.maximumJoints > 2048) {
             throw std::invalid_argument("Invalid physics limits");
         }
+        bodies.reserve(value.maximumBodies);
         std::lock_guard lock(worldsMutex);
         if (worldCount >= 128) {
             throw std::length_error("Box2D world limit reached");
@@ -181,6 +189,31 @@ struct World::Impl {
                 b2Rot_GetAngle(b2Body_GetRotation(id)),
                 b2Body_GetAngularVelocity(id),
                 b2Body_IsAwake(id)};
+    }
+
+    void traceStep() {
+        if (!tracePhases || phaseSamples >= 300) {
+            return;
+        }
+        const auto sample = b2World_GetProfile(world);
+        phaseTotals.step += sample.step;
+        phaseTotals.pairs += sample.pairs;
+        phaseTotals.collide += sample.collide;
+        phaseTotals.solve += sample.solve;
+        phaseTotals.prepareConstraints += sample.prepareConstraints;
+        phaseTotals.solveConstraints += sample.solveConstraints;
+        phaseTotals.transforms += sample.transforms;
+        phaseTotals.refit += sample.refit;
+        phaseTotals.bullets += sample.bullets;
+        if (++phaseSamples == 300) {
+            std::fprintf(stderr,
+                         "physics-phases bodies=%zu samples=300 mean_cpu_ms: step=%.4f pairs=%.4f collide=%.4f "
+                         "solve=%.4f prepare=%.4f constraints=%.4f transforms=%.4f refit=%.4f bullets=%.4f\n",
+                         bodies.size(), phaseTotals.step / 300, phaseTotals.pairs / 300, phaseTotals.collide / 300,
+                         phaseTotals.solve / 300, phaseTotals.prepareConstraints / 300,
+                         phaseTotals.solveConstraints / 300, phaseTotals.transforms / 300, phaseTotals.refit / 300,
+                         phaseTotals.bullets / 300);
+        }
     }
 
     void shapeCapacity(size_t count = 1) const {
@@ -287,11 +320,8 @@ Body World::createBody(BodyOptions options) {
     if (static_cast<unsigned>(options.type) > 2) {
         throw std::invalid_argument("Invalid physics body type");
     }
-    const auto dynamic = std::count_if(impl_->bodies.begin(), impl_->bodies.end(), [](const auto& value) {
-        return value.second.type == BodyType::Dynamic;
-    });
     if (impl_->bodies.size() >= impl_->options.maximumBodies ||
-        (options.type == BodyType::Dynamic && size_t(dynamic) >= impl_->options.maximumDynamicBodies)) {
+        (options.type == BodyType::Dynamic && impl_->dynamicBodies >= impl_->options.maximumDynamicBodies)) {
         throw std::length_error("Physics body limit reached");
     }
     auto definition = b2DefaultBodyDef();
@@ -315,6 +345,9 @@ Body World::createBody(BodyOptions options) {
         throw;
     }
     impl_->bodies.at(value.id).previous = impl_->state(value);
+    if (options.type == BodyType::Dynamic) {
+        ++impl_->dynamicBodies;
+    }
     if (options.type == BodyType::Kinematic) {
         ++impl_->kinematicBodies;
     }
@@ -569,7 +602,8 @@ void World::mouseTarget(Joint joint, Point target) {
 
 void World::destroy(Body body) {
     const auto native = impl_->body(body).native;
-    const bool kinematic = impl_->body(body).type == BodyType::Kinematic;
+    const auto type = impl_->body(body).type;
+    const bool kinematic = type == BodyType::Kinematic;
     for (auto it = impl_->shapes.begin(); it != impl_->shapes.end();) {
         if (it->second.body == body) {
             impl_->nativeShapes.erase(b2StoreShapeId(it->second.native));
@@ -583,6 +617,9 @@ void World::destroy(Body body) {
     });
     b2DestroyBody(native);
     impl_->bodies.erase(body.id);
+    if (type == BodyType::Dynamic) {
+        --impl_->dynamicBodies;
+    }
     if (kinematic) {
         --impl_->kinematicBodies;
     }
@@ -638,15 +675,41 @@ void World::velocity(Body body, Point value, double angular) {
 void World::teleport(Body body, Point position, double angle) {
     b2Body_SetTransform(impl_->body(body).native, vector(position), b2MakeRot(number(angle)));
     wake(body);
-    impl_->bodies.at(body.id).previous = state(body);
+    if (impl_->options.captureInterpolation) {
+        impl_->bodies.at(body.id).previous = state(body);
+    }
 }
 
 void World::wake(Body body) {
     b2Body_SetAwake(impl_->body(body).native, true);
 }
 
+void World::enabled(Body body, bool value) {
+    const auto native = impl_->body(body).native;
+    if (value) {
+        b2Body_Enable(native);
+    } else {
+        b2Body_Disable(native);
+    }
+}
+
 BodyState World::state(Body body) const {
     return impl_->state(body);
+}
+
+void World::linearStates(std::span<const Body> bodies, std::span<LinearState> output) const {
+    impl_->check();
+    if (output.size() != bodies.size()) {
+        throw std::invalid_argument("Linear state output must match the body count");
+    }
+    for (size_t i = 0; i < bodies.size(); ++i) {
+        const auto found = impl_->bodies.find(bodies[i].id);
+        if (found == impl_->bodies.end()) {
+            throw std::invalid_argument("Unknown physics body");
+        }
+        output[i] = {physics::point(b2Body_GetPosition(found->second.native)),
+                     physics::point(b2Body_GetLinearVelocity(found->second.native))};
+    }
 }
 
 Point World::centerOfMass(Body body) const {
@@ -655,6 +718,9 @@ Point World::centerOfMass(Body body) const {
 
 BodyState World::interpolated(Body body) const {
     auto current = state(body);
+    if (!impl_->options.captureInterpolation) {
+        return current;
+    }
     const auto& previous = impl_->body(body).previous;
     const double alpha = impl_->accumulator / impl_->options.fixedStep;
     current.position = {std::lerp(previous.position.x, current.position.x, alpha),
@@ -687,10 +753,13 @@ StepResult World::advance(double elapsed) {
             impl_->accumulator += elapsed * impl_->rate;
             const double fixed = impl_->options.fixedStep;
             while (impl_->accumulator + 1e-12 >= fixed && result.steps < impl_->options.maximumSteps) {
-                for (auto& [id, record] : impl_->bodies) {
-                    record.previous = impl_->state({id});
+                if (impl_->options.captureInterpolation) {
+                    for (auto& [id, record] : impl_->bodies) {
+                        record.previous = impl_->state({id});
+                    }
                 }
                 b2World_Step(impl_->world, float(fixed), int(impl_->options.substeps));
+                impl_->traceStep();
                 ++impl_->steps;
                 ++result.steps;
                 impl_->accumulator = std::max(0., impl_->accumulator - fixed);
@@ -710,8 +779,10 @@ StepResult World::advance(double elapsed) {
         if (!result.active) {
             impl_->accumulator = 0;
             result.alpha = 0;
-            for (auto& [id, record] : impl_->bodies) {
-                record.previous = impl_->state({id});
+            if (impl_->options.captureInterpolation) {
+                for (auto& [id, record] : impl_->bodies) {
+                    record.previous = impl_->state({id});
+                }
             }
         }
         impl_->advancing = false;
@@ -726,8 +797,10 @@ void World::paused(bool value) {
     impl_->check();
     impl_->paused = value;
     impl_->accumulator = 0;
-    for (auto& [id, record] : impl_->bodies) {
-        record.previous = impl_->state({id});
+    if (impl_->options.captureInterpolation) {
+        for (auto& [id, record] : impl_->bodies) {
+            record.previous = impl_->state({id});
+        }
     }
 }
 
@@ -880,6 +953,9 @@ std::vector<DebugBody> World::debugBodies() const {
     for (const auto& [id, record] : impl_->bodies) {
         result.push_back({impl_->state({id}), physics::point(b2Body_GetWorldCenterOfMass(record.native))});
     }
+    std::sort(result.begin(), result.end(), [](const auto& first, const auto& second) {
+        return first.state.body.id < second.state.body.id;
+    });
     return result;
 }
 
