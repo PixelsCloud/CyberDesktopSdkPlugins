@@ -17,6 +17,7 @@
 #include <QString>
 #include <QVariant>
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -29,6 +30,7 @@
 #include "runtime/scene3d/AssetTests.h"
 #include "runtime/scene3d/Endurance.h"
 #include "runtime/scene3d/Engine.h"
+#include "runtime/scene3d/RecoveryTests.h"
 #include "runtime/scene3d/Session.h"
 #include "runtime/scene3d/WorldAssets.h"
 #include "runtime/scene3d/WorldProtocol.h"
@@ -1390,6 +1392,83 @@ QJsonObject audioWaveTests(const QDir& output) {
             {"sizes", sizes},  {"source_loss_cleared", true},   {"malformed_rejected", true}, {"paused_idle", true}};
 }
 
+QJsonObject audioWaveCameraTests(const QDir& output) {
+    const auto hardware = adapter();
+    const QJsonObject options{{"animate", true}, {"speed", 1},      {"fps", 30},          {"yaw", .65},
+                              {"pitch", .18},    {"distance", 3.7}, {"diagnostics", true}};
+    constexpr std::array<const char*, 3> fields{"cameraYaw", "cameraPitch", "cameraDistance"};
+    QJsonArray paths;
+    for (const auto* path : {"side", "orbit"}) {
+        Engine scene(480, 300, hardware.AdapterLuid.LowPart, hardware.AdapterLuid.HighPart, 192ull << 20,
+                     "builtin:audio-waves", output.filePath("cache"), options);
+        QJsonObject command{{"type", "audio-waves"}, {"camera_motion", true}, {"camera_path", path}};
+        std::array<double, 3> minimum{1000, 1000, 1000}, maximum{-1000, -1000, -1000};
+        QJsonArray shots;
+        for (int frame = 0; frame <= 360; ++frame) {
+            QJsonArray bands;
+            for (int band = 0; band < 63; ++band) {
+                bands.append(.035 + .015 * std::sin(frame * .1 + band * .45));
+            }
+            command["bands"] = bands;
+            scene.worldCommand(command);
+            scene.render(frame / 30.);
+            const auto camera = scene.frameInformation().value("audioWaves").toObject();
+            for (size_t axis = 0; axis < fields.size(); ++axis) {
+                const auto value = camera.value(fields[axis]).toDouble();
+                minimum[axis] = std::min(minimum[axis], value);
+                maximum[axis] = std::max(maximum[axis], value);
+            }
+            if (frame % 120 == 0) {
+                const auto image = capture(scene);
+                waveAlpha(image);
+                const auto name = QString("camera-%1-%2.png").arg(path).arg(frame / 30);
+                require(image.save(output.filePath(name)), "Cannot save automatic camera preview");
+                shots.append(QJsonObject{{"seconds", frame / 30}, {"camera", camera}, {"file", name}});
+            }
+        }
+        require(maximum[0] - minimum[0] > .25 && maximum[1] - minimum[1] > .12 && maximum[2] - minimum[2] > .08,
+                "Automatic wave camera no longer has visible pan, rise and dolly");
+        scene.input({{"kind", 1}, {"buttons", 1}, {"x", .5}, {"y", .5}});
+        scene.input({{"kind", 0}, {"buttons", 1}, {"x", .56}, {"y", .54}});
+        scene.input({{"kind", 2}, {"buttons", 0}, {"x", .56}, {"y", .54}});
+        scene.render(12 + 1 / 30.);
+        const auto manual = scene.frameInformation().value("audioWaves").toObject();
+        for (int frame = 2; frame < 120; ++frame) {
+            scene.render(12 + frame / 30.);
+        }
+        const auto held = scene.frameInformation().value("audioWaves").toObject();
+        for (const auto* field : fields) {
+            require(std::abs(manual.value(field).toDouble() - held.value(field).toDouble()) < .00001,
+                    "Automatic camera fought manual framing during its hold interval");
+        }
+        for (int frame = 120; frame <= 180; ++frame) {
+            scene.render(12 + frame / 30.);
+        }
+        const auto resumed = scene.frameInformation().value("audioWaves").toObject();
+        require(std::abs(resumed.value("cameraYaw").toDouble() - held.value("cameraYaw").toDouble()) > .04,
+                "Automatic wave camera did not resume after manual interaction");
+        command["camera_motion"] = false;
+        scene.worldCommand(command);
+        scene.render(18 + 1 / 30.);
+        const auto fixed = scene.frameInformation().value("audioWaves").toObject();
+        for (int frame = 2; frame <= 30; ++frame) {
+            scene.render(18 + frame / 30.);
+        }
+        const auto stopped = scene.frameInformation().value("audioWaves").toObject();
+        for (const auto* field : fields) {
+            require(fixed.value(field) == stopped.value(field), "Disabled automatic camera continued to move");
+        }
+        paths.append(QJsonObject{{"path", path},
+                                 {"yaw_range", maximum[0] - minimum[0]},
+                                 {"pitch_range", maximum[1] - minimum[1]},
+                                 {"distance_range", maximum[2] - minimum[2]},
+                                 {"manual_resume", true},
+                                 {"fixed_mode", true},
+                                 {"shots", shots}});
+    }
+    return {{"paths", paths}};
+}
+
 QJsonObject audioWaveBenchmark(QSize size = {480, 300}) {
     HostDevice gpu;
     QJsonArray runs;
@@ -1574,7 +1653,8 @@ int main(int argc, char** argv) {
                     mode == "lifecycle" || mode == "endurance" || mode == "world" || mode == "world-session" ||
                     mode == "world-endurance" || mode == "world-faults" || mode == "fountain" ||
                     mode == "fountain-benchmark" || mode == "fountain-rhythm" || mode == "audio-waves" ||
-                    mode == "audio-waves-benchmark" || mode == "audio-waves-reference" || mode == "fountain-motion",
+                    mode == "audio-waves-benchmark" || mode == "audio-waves-reference" ||
+                    mode == "audio-waves-camera" || mode == "fountain-motion" || mode == "recovery",
                 "Unknown Scene3D test mode");
         if (mode == "lifecycle" || mode == "endurance" || mode == "world-endurance") {
             const auto amount = application.arguments().value(3).toUInt();
@@ -1582,10 +1662,12 @@ int main(int argc, char** argv) {
                                     ? lifecycleTests(amount ? amount : 500)
                                     : runScene3DEndurance(output, amount ? amount : 7200, mode == "world-endurance");
         } else {
-            report["results"] = mode == "fountain-motion" ? fountainMotion(output)
+            report["results"] = mode == "recovery"          ? runScene3DRecoveryTests()
+                                : mode == "fountain-motion" ? fountainMotion(output)
                                 : mode == "audio-waves-reference"
                                     ? audioWaveReference(output, application.arguments().value(3))
-                                : mode == "audio-waves" ? audioWaveTests(output)
+                                : mode == "audio-waves-camera" ? audioWaveCameraTests(output)
+                                : mode == "audio-waves"        ? audioWaveTests(output)
                                 : mode == "audio-waves-benchmark"
                                     ? audioWaveBenchmark(application.arguments().value(3) == "large" ? QSize{960, 600}
                                                                                                      : QSize{480, 300})

@@ -188,6 +188,17 @@ void Worker::receive(const QJsonObject& message) {
         information["privateBytes"] = QString::number(measuredPrivate_);
         send(information);
         configure(options);
+#ifdef CD_SCENE3D_TEST_WORKER
+        if (fault_ == "delayed-crash" || fault_ == "delayed-hang") {
+            QTimer::singleShot(1500, this, [this] {
+                if (fault_ == "delayed-crash") {
+                    RaiseFailFastException(nullptr, nullptr, 0);
+                } else {
+                    Sleep(INFINITE);
+                }
+            });
+        }
+#endif
         return;
     }
     require(engine_ && message.value("epoch").toString() == epoch_, "Scene3D command has a stale epoch");

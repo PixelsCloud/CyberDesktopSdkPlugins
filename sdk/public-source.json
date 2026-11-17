@@ -4,6 +4,12 @@
   "activation": "public publication authorized 2026-10-30",
   "trees": [
     {
+      "path": "libraries/task-runtime",
+      "consumers": [
+        "desktop", "image", "monitor", "player", "files"
+      ]
+    },
+    {
       "path": "sdk",
       "consumers": [
         "sdk"

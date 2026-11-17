@@ -22,7 +22,11 @@ bool readFrameSnapshot(std::span<const std::byte> bytes, uint32_t maximumCount, 
         header.visible > header.count || bytes.size() < frameSnapshotBytes(header.count)) {
         return false;
     }
-    frame.particles.resize(header.count);
+    if (frame.particles.size() != header.count) {
+        // Replace the UI copy on count changes rather than retaining a former
+        // maximum-size allocation after returning to the default density.
+        std::vector<Particle>(header.count).swap(frame.particles);
+    }
     std::memcpy(frame.particles.data(), bytes.data() + sizeof(header), header.count * sizeof(Particle));
     static_cast<FrameHeader&>(frame) = header;
     return true;
@@ -36,7 +40,7 @@ static_assert(std::is_trivially_copyable_v<Drive> && sizeof(Drive) <= CD_BACKGRO
 
 class Worker final : public cdsdk::BackgroundModel {
 public:
-    explicit Worker(Kind kind);
+    Worker(Kind kind, Configuration configuration);
     CdResult execute(const CdBackgroundWork& work, CdBackgroundOutput& output) override;
     void dispose() noexcept override;
 
@@ -46,9 +50,7 @@ private:
     std::unique_ptr<Model> model_;
 };
 
-Worker::Worker(Kind kind) : kind_(kind) {
-    configuration_.count = defaultParticleCount(kind);
-}
+Worker::Worker(Kind kind, Configuration configuration) : kind_(kind), configuration_(configuration) {}
 
 CdResult Worker::execute(const CdBackgroundWork& work, CdBackgroundOutput& output) {
     if (!model_ || (work.flags & CD_BACKGROUND_RESET)) {
@@ -100,6 +102,10 @@ void Worker::dispose() noexcept {
 }  // namespace
 
 std::shared_ptr<cdsdk::BackgroundModel> makeWorker(Kind kind) {
-    return std::make_shared<Worker>(kind);
+    return makeWorker(kind, Configuration{.count = defaultParticleCount(kind)});
+}
+
+std::shared_ptr<cdsdk::BackgroundModel> makeWorker(Kind kind, Configuration configuration) {
+    return std::make_shared<Worker>(kind, configuration);
 }
 }  // namespace fountains

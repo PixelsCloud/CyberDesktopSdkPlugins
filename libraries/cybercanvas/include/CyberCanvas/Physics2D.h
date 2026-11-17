@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -129,6 +130,31 @@ struct DebugJoint {
     bool mouse = false;
 };
 
+struct IndexedForce {
+    uint32_t index = 0;
+    Point value;
+};
+
+// Owner-thread, non-owning cache of a fixed body set. Creating or destroying
+// a body invalidates existing batches; disabling/teleporting bodies does not.
+class BodyBatch {
+public:
+    BodyBatch();
+    ~BodyBatch();
+    BodyBatch(BodyBatch&&) noexcept;
+    BodyBatch& operator=(BodyBatch&&) noexcept;
+    BodyBatch(const BodyBatch&) = delete;
+    BodyBatch& operator=(const BodyBatch&) = delete;
+    void forces(std::span<const IndexedForce> values);
+    void linearStates(std::span<const uint32_t> indices, std::span<LinearState> output) const;
+
+private:
+    struct Impl;
+    explicit BodyBatch(std::unique_ptr<Impl> impl);
+    std::unique_ptr<Impl> impl_;
+    friend class World;
+};
+
 // Meters, seconds, radians; x right, y down. One owning thread, no worker or
 // timer. Handles are local to this linked module and validated by each World.
 class World {
@@ -177,6 +203,7 @@ public:
     BodyState state(Body body) const;
     // Caller-owned output, one owner-thread validation, no allocation or angular-state reads.
     void linearStates(std::span<const Body> bodies, std::span<LinearState> output) const;
+    BodyBatch bodyBatch(std::span<const Body> bodies) const;
     Point centerOfMass(Body body) const;
     BodyState interpolated(Body body) const;
     StepResult advance(double elapsed);

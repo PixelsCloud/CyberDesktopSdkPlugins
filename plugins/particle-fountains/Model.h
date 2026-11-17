@@ -48,6 +48,9 @@ struct Configuration {
     uint32_t captureInterpolation = 0;
     uint32_t disableParked = 1;
     uint32_t partitionPhysics = 1;
+    uint32_t partitionBodies = 256;
+    uint32_t cachedBodies = 1;
+    uint32_t cachedPublication = 1;
 };
 
 struct Drive {
@@ -118,4 +121,5 @@ private:
 };
 
 std::shared_ptr<cdsdk::BackgroundModel> makeWorker(Kind kind);
+std::shared_ptr<cdsdk::BackgroundModel> makeWorker(Kind kind, Configuration configuration);
 }  // namespace fountains

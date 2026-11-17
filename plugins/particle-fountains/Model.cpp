@@ -98,6 +98,8 @@ bool validConfiguration(const Configuration& configuration) {
            configuration.musicReactive <= 1 && configuration.choreography <= 1 && configuration.beatSync <= 1 &&
            configuration.randomChoreography <= 1 && configuration.captureInterpolation <= 1 &&
            configuration.disableParked <= 1 && configuration.partitionPhysics <= 1 &&
+           configuration.partitionBodies >= 96 && configuration.partitionBodies <= 1800 &&
+           configuration.cachedBodies <= 1 && configuration.cachedPublication <= 1 &&
            std::isfinite(configuration.choreographySpeed) && configuration.choreographySpeed >= .5f &&
            configuration.choreographySpeed <= 2;
 }
@@ -106,6 +108,7 @@ struct Model::Impl {
     struct Drop {
         physics::Body body;
         size_t shard = 0;
+        uint32_t slot = 0;
         cybercanvas::Point position, previous;
         double age = 0, flight = 0;
         double landingAge = -1, verticalVelocity = 0;
@@ -123,7 +126,10 @@ struct Model::Impl {
 
     struct PhysicsShard {
         std::unique_ptr<physics::World> world;
+        physics::BodyBatch batch;
         std::vector<physics::Body> activeBodies;
+        std::vector<uint32_t> activeSlots;
+        std::vector<physics::IndexedForce> forces;
         std::vector<size_t> activeIndices;
         std::vector<physics::LinearState> linearStates;
     };
@@ -139,6 +145,7 @@ struct Model::Impl {
     std::array<NozzlePose, kMaximumNozzles> poses{};
     bool measure;
     bool suspended = false;
+    bool particleStateDirty = true, accentStateDirty = true;
     Drive input{};
     std::array<double, 63> bands{};
     double sinceInput = 1, energy = 0, pulse = 0;
@@ -182,7 +189,9 @@ void Model::Impl::excite(Drop& drop, double strength) {
     }
     drop.lastAccent = time;
     drop.lastAccentStrength = strength;
+    const auto before = drop.accent;
     drop.accent = std::max(drop.accent, float(std::clamp(strength, 0., 1.)));
+    accentStateDirty |= before != drop.accent;
     if (drop.live) {
         drop.pendingAccent = std::max(drop.pendingAccent, drop.accent);
         ++snapshot.onsets;
@@ -289,6 +298,10 @@ void Model::Impl::park(size_t index) {
 }
 
 void Model::Impl::step() {
+    particleStateDirty = true;
+    for (auto& shard : shards) {
+        shard.forces.clear();
+    }
     time += kStep;
     wallTime += kStep / configuration.speed;
     clock.advance(kStep / configuration.speed, configuration.choreographySpeed,
@@ -352,8 +365,12 @@ void Model::Impl::step() {
                 lift(drop, drop.maximumUp * .45 * rise);
             }
             // Individual frequency-dependent lift; the maximum still preserves the original 6px envelope.
-            shards[drop.shard].world->force(drop.body,
-                                            {0, -drop.mass * kGravity / kPixelsPerMeter * .06 * drop.spectrum});
+            const cybercanvas::Point force{0, -drop.mass * kGravity / kPixelsPerMeter * .06 * drop.spectrum};
+            if (configuration.cachedBodies) {
+                shards[drop.shard].forces.push_back({drop.slot, force});
+            } else {
+                shards[drop.shard].world->force(drop.body, force);
+            }
         }
     }
     for (size_t nozzle = 0; nozzle < nozzles; ++nozzle) {
@@ -380,8 +397,12 @@ void Model::Impl::step() {
     }
     const auto physicsStarted = measure ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
     for (auto& shard : shards) {
+        if (configuration.cachedBodies) {
+            shard.batch.forces(shard.forces);
+        }
         shard.world->advance(kStep);
         shard.activeBodies.clear();
+        shard.activeSlots.clear();
         shard.activeIndices.clear();
     }
     if (measure) {
@@ -392,12 +413,21 @@ void Model::Impl::step() {
     for (size_t i = 0; i < configuration.count; ++i) {
         if (drops[i].live) {
             auto& shard = shards[drops[i].shard];
-            shard.activeBodies.push_back(drops[i].body);
+            if (configuration.cachedBodies) {
+                shard.activeSlots.push_back(drops[i].slot);
+            } else {
+                shard.activeBodies.push_back(drops[i].body);
+            }
             shard.activeIndices.push_back(i);
         }
     }
     for (auto& shard : shards) {
-        shard.world->linearStates(shard.activeBodies, std::span(shard.linearStates.data(), shard.activeBodies.size()));
+        if (configuration.cachedBodies) {
+            shard.batch.linearStates(shard.activeSlots, std::span(shard.linearStates.data(), shard.activeSlots.size()));
+        } else {
+            shard.world->linearStates(shard.activeBodies,
+                                      std::span(shard.linearStates.data(), shard.activeBodies.size()));
+        }
         for (size_t j = 0; j < shard.activeIndices.size(); ++j) {
             const size_t i = shard.activeIndices[j];
             auto& drop = drops[i];
@@ -430,51 +460,81 @@ Model::Impl::Impl(Kind value, Configuration options, bool measureTimings)
     drops.resize(options.count);
     // Particle/particle contacts are forbidden by both masks. Isolate small
     // independent sets so Box2D never searches the full dense cloud for pairs.
-    const size_t shardCount = configuration.partitionPhysics ? (options.count + 899) / 900 : 1;
-    shards.resize(shardCount);
+    size_t shardCount = configuration.partitionPhysics
+                            ? std::min(32u, (options.count + options.partitionBodies - 1) / options.partitionBodies)
+                            : 1;
     nozzles = nozzleCount(kind);
     arrange();
     for (size_t i = 0; i < nozzles; ++i) {
         cursors[i] = i;
         durations[i] = maximumFlight();
     }
-    std::vector<size_t> capacities(shardCount);
-    for (size_t i = 0; i < configuration.count; ++i) {
-        // Offset each generation so every jet is spread across all partitions.
-        // i % shardCount alone aliases when nozzle and partition counts share a factor.
-        drops[i].shard = (i / nozzles + i % nozzles) % shards.size();
-        ++capacities[drops[i].shard];
-    }
-    for (size_t i = 0; i < shards.size(); ++i) {
-        auto& shard = shards[i];
-        const size_t capacity = capacities[i];
-        shard.activeBodies.reserve(capacity);
-        shard.activeIndices.reserve(capacity);
-        shard.linearStates.resize(capacity);
-        shard.world = std::make_unique<physics::World>(
-            physics::WorldOptions{.gravity = {0, kGravity / kPixelsPerMeter},
-                                  .fixedStep = kStep,
-                                  .substeps = 2,
-                                  .maximumSteps = 1,
-                                  .maximumBodies = capacity + 1,
-                                  .maximumDynamicBodies = capacity,
-                                  .maximumShapes = capacity + 3,
-                                  .collectEvents = false,
-                                  .measureTimings = measure,
-                                  .captureInterpolation = configuration.captureInterpolation != 0});
-        const auto ground = shard.world->createBody({.type = physics::BodyType::Static});
-        const physics::Material boundary{.friction = .25, .restitution = .38, .category = 2, .mask = 1};
-        shard.world->box(ground, {(sceneWidth(kind) / 2 - 7) / kPixelsPerMeter, 2.5 / kPixelsPerMeter},
-                         {sceneWidth(kind) / 2 / kPixelsPerMeter, (kFloor + 2.5) / kPixelsPerMeter}, 0, boundary);
-        shard.world->box(ground, {1.5 / kPixelsPerMeter, 90 / kPixelsPerMeter},
-                         {7.5 / kPixelsPerMeter, 100 / kPixelsPerMeter}, 0, boundary);
-        shard.world->box(ground, {1.5 / kPixelsPerMeter, 90 / kPixelsPerMeter},
-                         {(sceneWidth(kind) - 7.5) / kPixelsPerMeter, 100 / kPixelsPerMeter}, 0, boundary);
+    for (;;) {
+        shards.resize(shardCount);
+        std::vector<size_t> capacities(shardCount);
+        for (size_t i = 0; i < configuration.count; ++i) {
+            // Offset each generation so every jet is spread across all partitions.
+            // i % shardCount alone aliases when nozzle and partition counts share a factor.
+            drops[i].shard = (i / nozzles + i % nozzles) % shards.size();
+            ++capacities[drops[i].shard];
+        }
+        try {
+            for (size_t i = 0; i < shards.size(); ++i) {
+                auto& shard = shards[i];
+                const size_t capacity = capacities[i];
+                shard.activeBodies.reserve(capacity);
+                shard.activeSlots.reserve(capacity);
+                shard.forces.reserve(capacity);
+                shard.activeIndices.reserve(capacity);
+                shard.linearStates.resize(capacity);
+                shard.world = std::make_unique<physics::World>(
+                    physics::WorldOptions{.gravity = {0, kGravity / kPixelsPerMeter},
+                                          .fixedStep = kStep,
+                                          .substeps = 2,
+                                          .maximumSteps = 1,
+                                          .maximumBodies = capacity + 1,
+                                          .maximumDynamicBodies = capacity,
+                                          .maximumShapes = capacity + 3,
+                                          .collectEvents = false,
+                                          .measureTimings = measure,
+                                          .captureInterpolation = configuration.captureInterpolation != 0});
+                const auto ground = shard.world->createBody({.type = physics::BodyType::Static});
+                const physics::Material boundary{.friction = .25, .restitution = .38, .category = 2, .mask = 1};
+                shard.world->box(ground, {(sceneWidth(kind) / 2 - 7) / kPixelsPerMeter, 2.5 / kPixelsPerMeter},
+                                 {sceneWidth(kind) / 2 / kPixelsPerMeter, (kFloor + 2.5) / kPixelsPerMeter}, 0,
+                                 boundary);
+                shard.world->box(ground, {1.5 / kPixelsPerMeter, 90 / kPixelsPerMeter},
+                                 {7.5 / kPixelsPerMeter, 100 / kPixelsPerMeter}, 0, boundary);
+                shard.world->box(ground, {1.5 / kPixelsPerMeter, 90 / kPixelsPerMeter},
+                                 {(sceneWidth(kind) - 7.5) / kPixelsPerMeter, 100 / kPixelsPerMeter}, 0, boundary);
+            }
+        } catch (const std::length_error&) {
+            // World construction can reach Box2D's shared 128-world limit when
+            // several instances coexist. Release this attempt and use fewer,
+            // larger partitions; keep every particle and the same solver settings.
+            shards.clear();
+            // Reserve three boundary shapes and allow uneven nozzle distribution
+            // inside the SDK's 8192-shape/body limit for each world.
+            constexpr size_t maximum = 8192 - 3 - kMaximumNozzles;
+            const size_t minimum = (configuration.count + maximum - 1) / maximum;
+            if (shardCount <= minimum) {
+                throw;
+            }
+            shardCount = std::max(minimum, shardCount / 2);
+            continue;
+        }
+        break;
     }
     snapshot.count = configuration.count;
     snapshot.particles.resize(configuration.count);
     snapshot.width = uint32_t(sceneWidth(kind));
     const physics::Material material{.density = 1, .friction = .1, .restitution = .38, .category = 1, .mask = 2};
+    std::vector<std::vector<physics::Body>> handles(shards.size());
+    if (configuration.cachedBodies) {
+        for (size_t i = 0; i < shards.size(); ++i) {
+            handles[i].reserve(shards[i].linearStates.size());
+        }
+    }
     for (size_t i = 0; i < configuration.count; ++i) {
         auto& drop = drops[i];
         const double frequencyFraction = std::fmod((double(i) + .5) * .6180339887498948, 1.);
@@ -486,10 +546,19 @@ Model::Impl::Impl(Kind value, Configuration options, bool measureTimings)
              .fixedRotation = true,
              .sleepingAllowed = true});
         shards[drop.shard].world->circle(drop.body, {}, drop.radius / kPixelsPerMeter, material);
+        if (configuration.cachedBodies) {
+            drop.slot = uint32_t(handles[drop.shard].size());
+            handles[drop.shard].push_back(drop.body);
+        }
         if (i >= size_t(configuration.count * .5)) {
             park(i);
         } else {
             spawn(i, true);
+        }
+    }
+    if (configuration.cachedBodies) {
+        for (size_t i = 0; i < shards.size(); ++i) {
+            shards[i].batch = shards[i].world->bodyBatch(handles[i]);
         }
     }
     mapFrequencies(48000);
@@ -502,39 +571,56 @@ void Model::Impl::publish() {
     snapshot.lightPhase = float(std::fmod(clock.phase() / 16, 1.));
     snapshot.choreographyChanges = director.changes();
     snapshot.choreographyPattern = director.pattern();
-    snapshot.visible = 0;
-    snapshot.accented = 0;
-    snapshot.accentMean = 0;
-    for (size_t i = 0; i < configuration.count; ++i) {
+    const bool particlesChanged = particleStateDirty || !configuration.cachedPublication;
+    const bool accentsChanged = particlesChanged || accentStateDirty;
+    if (particlesChanged) {
+        snapshot.visible = 0;
+    }
+    if (accentsChanged) {
+        snapshot.accented = 0;
+        snapshot.accentMean = 0;
+    }
+    for (size_t i = 0; accentsChanged && i < configuration.count; ++i) {
         const auto& drop = drops[i];
-        const double fade = drop.landingAge <= .75 ? 1 : std::clamp((1 - drop.landingAge) / .25, 0., 1.);
-        snapshot.particles[i] = {
-            float(drop.position.x),
-            float(drop.position.y),
-            drop.radius,
-            drop.live ? float(fade) : 0,
-            float(drop.landingAge),
-            float(drop.frequencyHz),
-            drop.spectrum,
-            drop.accent,
-            int16_t(std::clamp(std::lround((drop.position.x - drop.previous.x) * 256), -32768l, 32767l)),
-            int16_t(std::clamp(std::lround((drop.position.y - drop.previous.y) * 256), -32768l, 32767l))};
-        snapshot.visible += drop.live ? 1 : 0;
+        if (particlesChanged) {
+            const double fade = drop.landingAge <= .75 ? 1 : std::clamp((1 - drop.landingAge) / .25, 0., 1.);
+            snapshot.particles[i] = {
+                float(drop.position.x),
+                float(drop.position.y),
+                drop.radius,
+                drop.live ? float(fade) : 0,
+                float(drop.landingAge),
+                float(drop.frequencyHz),
+                drop.spectrum,
+                drop.accent,
+                int16_t(std::clamp(std::lround((drop.position.x - drop.previous.x) * 256), -32768l, 32767l)),
+                int16_t(std::clamp(std::lround((drop.position.y - drop.previous.y) * 256), -32768l, 32767l))};
+            snapshot.visible += drop.live ? 1 : 0;
+        } else {
+            // Audio onsets can change accents between fixed physics steps.
+            // Keep their immediate response without rebuilding unchanged poses.
+            snapshot.particles[i].accent = drop.accent;
+        }
         snapshot.accented += drop.live && drop.accent > .2f ? 1 : 0;
         snapshot.accentMean += drop.live ? drop.accent : 0;
     }
-    snapshot.steps = 0;
-    snapshot.physicsNs = 0;
-    for (const auto& shard : shards) {
-        const auto stats = shard.world->stats();
-        snapshot.steps = std::max(snapshot.steps, stats.steps);
-        snapshot.physicsNs += stats.advanceNanoseconds;
+    if (particlesChanged) {
+        snapshot.steps = 0;
+        snapshot.physicsNs = 0;
+        for (const auto& shard : shards) {
+            const auto stats = shard.world->stats();
+            snapshot.steps = std::max(snapshot.steps, stats.steps);
+            snapshot.physicsNs += stats.advanceNanoseconds;
+        }
     }
     snapshot.maximumPhysicsNs = maximumPhysicsNs;
     snapshot.energy = float(energy);
     snapshot.pulse = float(pulse);
     snapshot.active = true;
-    snapshot.accentMean /= float(std::max(1u, snapshot.visible));
+    if (accentsChanged) {
+        snapshot.accentMean /= float(std::max(1u, snapshot.visible));
+    }
+    particleStateDirty = accentStateDirty = false;
 }
 
 Model::Model(Kind kind) : Model(kind, Configuration{.count = defaultParticleCount(kind)}) {}
@@ -552,9 +638,15 @@ void Model::configure(Configuration configuration) {
     if (configuration.count != p.configuration.count || configuration.radius != p.configuration.radius ||
         configuration.captureInterpolation != p.configuration.captureInterpolation ||
         configuration.disableParked != p.configuration.disableParked ||
-        configuration.partitionPhysics != p.configuration.partitionPhysics) {
+        configuration.partitionPhysics != p.configuration.partitionPhysics ||
+        configuration.partitionBodies != p.configuration.partitionBodies ||
+        configuration.cachedBodies != p.configuration.cachedBodies) {
         impl_ = std::make_unique<Impl>(p.kind, configuration, p.measure);
     } else {
+        if (p.configuration.cachedPublication != configuration.cachedPublication) {
+            p.configuration.cachedPublication = configuration.cachedPublication;
+            p.particleStateDirty = true;
+        }
         p.configuration.speed = configuration.speed;
         if (p.configuration.choreographySeed != configuration.choreographySeed) {
             p.director.reseed(configuration.choreographySeed);
@@ -572,6 +664,7 @@ void Model::configure(Configuration configuration) {
             p.mapFrequencies(48000);
             p.bands.fill(0);
             p.sinceInput = 1;
+            p.particleStateDirty = true;
             p.publish();
         }
     }
@@ -647,6 +740,7 @@ void Model::advance(double seconds) {
 }
 
 void Model::suspend() {
+    impl_->particleStateDirty = true;
     if (!impl_->suspended) {
         for (auto& shard : impl_->shards) {
             shard.world->paused(true);

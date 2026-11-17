@@ -3,24 +3,33 @@
 
 #include <algorithm>
 #include <atomic>
+#include <boost/unordered/unordered_flat_map.hpp>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <deque>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <numbers>
 #include <stdexcept>
 #include <string_view>
 #include <thread>
 #include <unordered_map>
+#include <utility>
 
 namespace cybercanvas::physics {
 namespace {
 std::atomic<uint64_t> nextHandle{1};
 std::mutex worldsMutex;
 unsigned worldCount = 0;
+
+struct BodyAccess {
+    std::thread::id thread;
+    uint64_t revision = 0;
+    std::vector<b2Vec2> positions;
+};
 
 uint64_t handle() {
     const auto value = nextHandle.fetch_add(1);
@@ -92,7 +101,6 @@ struct World::Impl {
     struct BodyRecord {
         b2BodyId native;
         BodyType type;
-        BodyState previous;
     };
 
     struct ShapeRecord {
@@ -110,7 +118,9 @@ struct World::Impl {
     WorldOptions options;
     b2WorldId world{};
     std::thread::id thread = std::this_thread::get_id();
-    std::unordered_map<uint64_t, BodyRecord> bodies;
+    boost::unordered_flat_map<uint64_t, BodyRecord> bodies;
+    std::vector<BodyState> previousStates;
+    std::shared_ptr<BodyAccess> bodyAccess;
     std::map<uint64_t, ShapeRecord> shapes;
     std::map<uint64_t, uint64_t> nativeShapes;
     std::map<uint64_t, JointRecord> joints;
@@ -140,6 +150,9 @@ struct World::Impl {
             throw std::invalid_argument("Invalid physics limits");
         }
         bodies.reserve(value.maximumBodies);
+        if (options.captureInterpolation) {
+            previousStates.reserve(value.maximumBodies + 1);
+        }
         std::lock_guard lock(worldsMutex);
         if (worldCount >= 128) {
             throw std::length_error("Box2D world limit reached");
@@ -152,6 +165,7 @@ struct World::Impl {
     }
 
     ~Impl() {
+        bodyAccess.reset();
         std::lock_guard lock(worldsMutex);
         b2DestroyWorld(world);
         --worldCount;
@@ -160,6 +174,17 @@ struct World::Impl {
     void check() const {
         if (std::this_thread::get_id() != thread) {
             throw std::logic_error("Physics world used from another thread");
+        }
+    }
+
+    void updateBodyPositions() {
+        if (!bodyAccess) {
+            return;
+        }
+        const auto movement = b2World_GetBodyEvents(world);
+        for (int i = 0; i < movement.moveCount; ++i) {
+            const auto& event = movement.moveEvents[i];
+            bodyAccess->positions.at(size_t(event.bodyId.index1)) = event.transform.p;
         }
     }
 
@@ -315,6 +340,69 @@ World::World(WorldOptions options) : impl_(std::make_unique<Impl>(options)) {}
 
 World::~World() = default;
 
+struct BodyBatch::Impl {
+    std::weak_ptr<BodyAccess> owner;
+    uint64_t revision = 0;
+    std::vector<b2BodyId> bodies;
+
+    std::shared_ptr<BodyAccess> check() const {
+        auto state = owner.lock();
+        if (!state || state->thread != std::this_thread::get_id() || state->revision != revision) {
+            throw std::logic_error("Physics body batch owner/thread/revision is no longer valid");
+        }
+        return state;
+    }
+};
+
+BodyBatch::BodyBatch() = default;
+BodyBatch::~BodyBatch() = default;
+BodyBatch::BodyBatch(BodyBatch&&) noexcept = default;
+BodyBatch& BodyBatch::operator=(BodyBatch&&) noexcept = default;
+
+BodyBatch::BodyBatch(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
+
+void BodyBatch::forces(std::span<const IndexedForce> values) {
+    if (!impl_) {
+        throw std::logic_error("Physics body batch is not bound");
+    }
+    const auto owner = impl_->check();
+    for (const auto& value : values) {
+        b2Body_ApplyForceToCenter(impl_->bodies.at(value.index), vector(value.value), true);
+    }
+}
+
+void BodyBatch::linearStates(std::span<const uint32_t> indices, std::span<LinearState> output) const {
+    if (!impl_ || indices.size() != output.size()) {
+        throw std::invalid_argument("Physics body batch output must match its indices");
+    }
+    const auto owner = impl_->check();
+    for (size_t i = 0; i < indices.size(); ++i) {
+        const auto native = impl_->bodies.at(indices[i]);
+        output[i] = {point(owner->positions.at(size_t(native.index1))), point(b2Body_GetLinearVelocity(native))};
+    }
+}
+
+BodyBatch World::bodyBatch(std::span<const Body> bodies) const {
+    impl_->check();
+    auto result = std::make_unique<BodyBatch::Impl>();
+    result->bodies.reserve(bodies.size());
+    for (const auto body : bodies) {
+        result->bodies.push_back(impl_->body(body).native);
+    }
+    if (!impl_->bodyAccess) {
+        auto access = std::make_shared<BodyAccess>();
+        access->thread = impl_->thread;
+        access->positions.resize(impl_->options.maximumBodies + 1);
+        for (const auto& [id, body] : impl_->bodies) {
+            access->positions.at(size_t(body.native.index1)) = b2Body_GetPosition(body.native);
+        }
+        impl_->bodyAccess = std::move(access);
+    }
+    result->owner = impl_->bodyAccess;
+    result->revision = impl_->bodyAccess->revision;
+    return BodyBatch(std::move(result));
+}
+
 Body World::createBody(BodyOptions options) {
     impl_->check();
     if (static_cast<unsigned>(options.type) > 2) {
@@ -339,12 +427,21 @@ Body World::createBody(BodyOptions options) {
     const Body value{handle()};
     const auto native = b2CreateBody(impl_->world, &definition);
     try {
-        impl_->bodies.emplace(value.id, Impl::BodyRecord{native, options.type, {}});
+        if (impl_->options.captureInterpolation && size_t(native.index1) >= impl_->previousStates.size()) {
+            impl_->previousStates.resize(size_t(native.index1) + 1);
+        }
+        impl_->bodies.emplace(value.id, Impl::BodyRecord{native, options.type});
     } catch (...) {
         b2DestroyBody(native);
         throw;
     }
-    impl_->bodies.at(value.id).previous = impl_->state(value);
+    if (impl_->options.captureInterpolation) {
+        impl_->previousStates.at(size_t(native.index1)) = impl_->state(value);
+    }
+    if (impl_->bodyAccess) {
+        ++impl_->bodyAccess->revision;
+        impl_->bodyAccess->positions.at(size_t(native.index1)) = b2Body_GetPosition(native);
+    }
     if (options.type == BodyType::Dynamic) {
         ++impl_->dynamicBodies;
     }
@@ -617,6 +714,9 @@ void World::destroy(Body body) {
     });
     b2DestroyBody(native);
     impl_->bodies.erase(body.id);
+    if (impl_->bodyAccess) {
+        ++impl_->bodyAccess->revision;
+    }
     if (type == BodyType::Dynamic) {
         --impl_->dynamicBodies;
     }
@@ -673,10 +773,14 @@ void World::velocity(Body body, Point value, double angular) {
 }
 
 void World::teleport(Body body, Point position, double angle) {
-    b2Body_SetTransform(impl_->body(body).native, vector(position), b2MakeRot(number(angle)));
+    const auto native = impl_->body(body).native;
+    b2Body_SetTransform(native, vector(position), b2MakeRot(number(angle)));
+    if (impl_->bodyAccess) {
+        impl_->bodyAccess->positions.at(size_t(native.index1)) = b2Body_GetPosition(native);
+    }
     wake(body);
     if (impl_->options.captureInterpolation) {
-        impl_->bodies.at(body.id).previous = state(body);
+        impl_->previousStates.at(size_t(native.index1)) = state(body);
     }
 }
 
@@ -721,7 +825,7 @@ BodyState World::interpolated(Body body) const {
     if (!impl_->options.captureInterpolation) {
         return current;
     }
-    const auto& previous = impl_->body(body).previous;
+    const auto& previous = impl_->previousStates.at(size_t(impl_->body(body).native.index1));
     const double alpha = impl_->accumulator / impl_->options.fixedStep;
     current.position = {std::lerp(previous.position.x, current.position.x, alpha),
                         std::lerp(previous.position.y, current.position.y, alpha)};
@@ -755,10 +859,11 @@ StepResult World::advance(double elapsed) {
             while (impl_->accumulator + 1e-12 >= fixed && result.steps < impl_->options.maximumSteps) {
                 if (impl_->options.captureInterpolation) {
                     for (auto& [id, record] : impl_->bodies) {
-                        record.previous = impl_->state({id});
+                        impl_->previousStates.at(size_t(record.native.index1)) = impl_->state({id});
                     }
                 }
                 b2World_Step(impl_->world, float(fixed), int(impl_->options.substeps));
+                impl_->updateBodyPositions();
                 impl_->traceStep();
                 ++impl_->steps;
                 ++result.steps;
@@ -781,7 +886,7 @@ StepResult World::advance(double elapsed) {
             result.alpha = 0;
             if (impl_->options.captureInterpolation) {
                 for (auto& [id, record] : impl_->bodies) {
-                    record.previous = impl_->state({id});
+                    impl_->previousStates.at(size_t(record.native.index1)) = impl_->state({id});
                 }
             }
         }
@@ -799,7 +904,7 @@ void World::paused(bool value) {
     impl_->accumulator = 0;
     if (impl_->options.captureInterpolation) {
         for (auto& [id, record] : impl_->bodies) {
-            record.previous = impl_->state({id});
+            impl_->previousStates.at(size_t(record.native.index1)) = impl_->state({id});
         }
     }
 }

@@ -27,6 +27,7 @@
       "description": "Optional static Box2D, ThorVG and FastNoiseLite rendering components",
       "dependencies": [
         "box2d",
+        "boost-unordered",
         "thorvg",
         "nlohmann-json",
         "fastnoiselite"

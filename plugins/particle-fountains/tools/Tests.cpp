@@ -1,5 +1,6 @@
 #include <CyberCanvas/GpuInterop.h>
 #include <CyberCanvas/Native.h>
+#include <CyberCanvas/Physics2D.h>
 #include <d3d11.h>
 #include <sdk/Appearance.h>
 #include <sdk/cpp/BackgroundReference.h>
@@ -21,6 +22,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "plugins/beat-machine/AudioMotion.h"
@@ -243,6 +245,217 @@ void timingBreakdown(const std::filesystem::path& output) {
     }
 }
 
+auto frameValues(const Frame& f) {
+    return std::tie(f.count, f.visible, f.width, f.steps, f.physicsNs, f.maximumPhysicsNs, f.recycled, f.beats,
+                    f.energy, f.pulse, f.accentMean, f.accented, f.onsets, f.choreographyChanges, f.choreographyPattern,
+                    f.lightPhase, f.interpolation, f.motionSpeed, f.sampleMonotonicNs, f.active);
+}
+
+auto particleValues(const Particle& p) {
+    return std::tie(p.x, p.y, p.radius, p.opacity, p.landingAge, p.frequencyHz, p.spectrum, p.accent, p.deltaX256,
+                    p.deltaY256);
+}
+
+void publicationBenchmark(const std::filesystem::path& output) {
+    std::ofstream report(output / "publication.csv");
+    report << "kind,particles,reference_mean_ms,cached_mean_ms,reference_no_step_ms,cached_no_step_ms\n";
+    for (const auto count : {7200u, kMaximumParticles}) {
+        for (const auto kind : {Kind::Cluster, Kind::Weave, Kind::Radiant, Kind::ChaseUltraWide}) {
+            if (count == kMaximumParticles && kind != Kind::Cluster) {
+                continue;
+            }
+            Configuration options{.count = count, .cachedPublication = 0};
+            Model before(kind, options);
+            options.cachedPublication = 1;
+            Model after(kind, options);
+            double oldTime = 0, newTime = 0;
+            const std::array<double, 8> intervals{0, 1. / 120, 1. / 60, .01, 0, .015, 1. / 240, .005};
+            for (int tick = 0; tick < 540; ++tick) {
+                if (tick % 3 == 0) {
+                    Drive input;
+                    input.bands.fill(float(tick % 30) / 30);
+                    input.rawBands.fill(float(tick % 17) / 17);
+                    input.rawValid = 1;
+                    input.energy = input.strength = input.bands[0];
+                    input.beat = uint64_t(tick / 15 + 1);
+                    input.sampleRate = tick % 99 < 50 ? 48000 : 24000;
+                    before.drive(input);
+                    after.drive(input);
+                }
+                if (tick % 100 == 99) {
+                    before.suspend();
+                    after.suspend();
+                }
+                if (tick == 150 || tick == 240 || tick == 360) {
+                    options.musicReactive = tick == 150 ? 0 : 1;
+                    options.speed = tick == 360 ? 3 : .5f;
+                    options.cachedPublication = 0;
+                    before.configure(options);
+                    options.cachedPublication = 1;
+                    after.configure(options);
+                }
+                const auto start = std::chrono::steady_clock::now();
+                before.advance(intervals[size_t(tick) % intervals.size()]);
+                const auto middle = std::chrono::steady_clock::now();
+                after.advance(intervals[size_t(tick) % intervals.size()]);
+                const auto end = std::chrono::steady_clock::now();
+                if (tick >= 60) {
+                    oldTime += std::chrono::duration<double, std::milli>(middle - start).count();
+                    newTime += std::chrono::duration<double, std::milli>(end - middle).count();
+                }
+                const auto& a = before.frame();
+                const auto& b = after.frame();
+                check(frameValues(a) == frameValues(b),
+                      "Cached publication changed frame metadata or immediate audio accents");
+                for (size_t i = 0; i < count; ++i) {
+                    check(particleValues(a.particles[i]) == particleValues(b.particles[i]),
+                          "Cached publication changed particle state or interpolation deltas");
+                }
+            }
+            const auto noStep = [](Model& model) {
+                const auto start = std::chrono::steady_clock::now();
+                for (int tick = 0; tick < 1000; ++tick) {
+                    model.advance(0);
+                }
+                return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() /
+                       1000;
+            };
+            const auto oldIdle = noStep(before), newIdle = noStep(after);
+            report << int(kind) << ',' << count << ',' << oldTime / 480 << ',' << newTime / 480 << ',' << oldIdle << ','
+                   << newIdle << '\n';
+            report.flush();
+        }
+    }
+}
+
+void bodyBatchBenchmark(const std::filesystem::path& output) {
+    std::ofstream report(output / "body-batch.csv");
+    report << "kind,particles,reference_mean_ms,cached_mean_ms,trajectory_error_px,state_mismatches\n";
+    for (const auto count : {7200u, kMaximumParticles}) {
+        for (const auto kind : {Kind::Cluster, Kind::Weave, Kind::Radiant, Kind::ChaseUltraWide}) {
+            if (count == kMaximumParticles && kind != Kind::Cluster) {
+                continue;
+            }
+            Configuration configuration{.count = count, .cachedBodies = 0};
+            Model reference(kind, configuration);
+            configuration.cachedBodies = 1;
+            Model candidate(kind, configuration);
+            double beforeTime = 0, afterTime = 0, error = 0;
+            size_t mismatches = 0;
+            for (int tick = 0; tick < 240; ++tick) {
+                Drive drive;
+                drive.bands.fill(tick % 60 < 30 ? .6f : .08f);
+                drive.energy = drive.strength = drive.bands[0];
+                drive.beat = uint64_t(tick / 30 + 1);
+                reference.drive(drive);
+                candidate.drive(drive);
+                const auto start = std::chrono::steady_clock::now();
+                reference.advance(1. / 60);
+                const auto middle = std::chrono::steady_clock::now();
+                candidate.advance(1. / 60);
+                const auto end = std::chrono::steady_clock::now();
+                if (tick >= 60) {
+                    beforeTime += std::chrono::duration<double, std::milli>(middle - start).count();
+                    afterTime += std::chrono::duration<double, std::milli>(end - middle).count();
+                }
+                const auto& before = reference.frame();
+                const auto& after = candidate.frame();
+                check(before.count == after.count && before.visible == after.visible, "Body cache changed count");
+                containment(after);
+                for (size_t i = 0; i < before.count; ++i) {
+                    error = std::max(error, std::hypot(double(before.particles[i].x) - after.particles[i].x,
+                                                       double(before.particles[i].y) - after.particles[i].y));
+                    mismatches += before.particles[i].opacity != after.particles[i].opacity ||
+                                  before.particles[i].landingAge != after.particles[i].landingAge;
+                }
+            }
+            report << int(kind) << ',' << configuration.count << ',' << beforeTime / 180 << ',' << afterTime / 180
+                   << ',' << error << ',' << mismatches << '\n';
+            report.flush();
+            check(error == 0 && mismatches == 0, "Body cache changed trajectories, landing or opacity");
+        }
+    }
+}
+
+void partitionSweep(const std::filesystem::path& output) {
+    std::ofstream report(output / "partition-sweep.csv");
+    report << "kind,particles,partition_bodies,model_mean_ms,trajectory_error_px,opacity_mismatches\n";
+    for (const auto kind : {Kind::Cluster, Kind::Weave, Kind::Radiant, Kind::ChaseUltraWide}) {
+        for (const auto capacity : {128u, 256u, 450u, 900u, 1800u}) {
+            Configuration configuration{.count = defaultParticleCount(kind), .partitionBodies = 900};
+            Model reference(kind, configuration);
+            configuration.partitionBodies = capacity;
+            Model candidate(kind, configuration);
+            double milliseconds = 0, error = 0;
+            size_t mismatches = 0;
+            for (int tick = 0; tick < 240; ++tick) {
+                Drive drive;
+                drive.bands.fill(tick % 60 < 30 ? .6f : .08f);
+                drive.energy = drive.strength = drive.bands[0];
+                drive.beat = uint64_t(tick / 30 + 1);
+                reference.drive(drive);
+                candidate.drive(drive);
+                reference.advance(1. / 60);
+                const auto start = std::chrono::steady_clock::now();
+                candidate.advance(1. / 60);
+                const auto elapsed =
+                    std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+                if (tick >= 60) {
+                    milliseconds += elapsed;
+                }
+                const auto& before = reference.frame();
+                const auto& after = candidate.frame();
+                check(before.count == after.count, "Partitioning changed particle count");
+                containment(after);
+                for (size_t i = 0; i < before.count; ++i) {
+                    error = std::max(error, std::hypot(double(before.particles[i].x) - after.particles[i].x,
+                                                       double(before.particles[i].y) - after.particles[i].y));
+                    mismatches += before.particles[i].opacity != after.particles[i].opacity ||
+                                  before.particles[i].landingAge != after.particles[i].landingAge;
+                }
+            }
+            report << int(kind) << ',' << configuration.count << ',' << capacity << ',' << milliseconds / 180 << ','
+                   << error << ',' << mismatches << '\n';
+            report.flush();
+            check(mismatches == 0, "Partitioning changed landing or opacity");
+            check(error < .05, "Partitioning changed particle trajectories");
+        }
+    }
+}
+
+void sharedWorldBudget() {
+    for (const auto count : {7200u, 16380u, kMaximumParticles}) {
+        Frame expected;
+        {
+            Model reference(Kind::Cluster, {.count = count, .partitionBodies = 900});
+            for (int tick = 0; tick < 120; ++tick) {
+                reference.advance(1. / 60);
+            }
+            expected = reference.frame();
+        }
+        std::vector<std::unique_ptr<cybercanvas::physics::World>> occupied;
+        const int reserved = count == 16380 ? 125 : 124;
+        for (int i = 0; i < reserved; ++i) {
+            occupied.push_back(std::make_unique<cybercanvas::physics::World>(cybercanvas::physics::WorldOptions{
+                .maximumBodies = 1, .maximumDynamicBodies = 1, .maximumShapes = 1, .maximumJoints = 1}));
+        }
+        Model candidate(Kind::Cluster, {.count = count});
+        for (int tick = 0; tick < 120; ++tick) {
+            candidate.advance(1. / 60);
+        }
+        const auto& actual = candidate.frame();
+        check(actual.count == expected.count && actual.visible == expected.visible,
+              "Shared world pressure changed particle count");
+        for (size_t i = 0; i < expected.count; ++i) {
+            check(actual.particles[i].opacity == expected.particles[i].opacity &&
+                      actual.particles[i].landingAge == expected.particles[i].landingAge &&
+                      std::hypot(double(actual.particles[i].x) - expected.particles[i].x,
+                                 double(actual.particles[i].y) - expected.particles[i].y) < .05,
+                  "Shared world fallback changed particle motion");
+        }
+    }
+}
+
 void optimizedPhysics(const std::filesystem::path& output) {
     std::ofstream report(output / "physics-optimization.csv");
     report << "kind,particles,single_world_cpu_ms,partitioned_cpu_ms,trajectory_max_error_px\n";
@@ -380,7 +593,7 @@ cdsdk::WidgetAppearance appearance(Kind kind, const std::string& theme) {
 
 void singleSourceRays() {
     Choreographer director(Kind::Radiant, 7129);
-    check(nozzleCount(Kind::Radiant) == 9 && defaultParticleCount(Kind::Radiant) == 5400,
+    check(nozzleCount(Kind::Radiant) == 9 && defaultParticleCount(Kind::Radiant) == 7200,
           "the single-source fountain keeps nine dense independent streams");
     double minAim = 320, maxAim = 0, minWidth = 320, maxWidth = 0, minCore = 200, maxCore = 0;
     for (int tick = 0; tick < 7680; ++tick) {
@@ -771,6 +984,7 @@ struct Host {
 
     CdServiceHostApi api{};
     cdsdk::BackgroundReferenceHost background{cdsdk::BackgroundReferenceHost::Mode::Deterministic};
+    std::vector<uint32_t> snapshotCapacities;
     std::map<uint64_t, Audio> audio;
     std::map<uint64_t, Timer> timers;
     std::set<uint64_t> statuses;
@@ -802,7 +1016,33 @@ Host::Host() {
     };
     api.query_service = [](void* context, const char* id, uint32_t version, void* output, uint32_t bytes) -> CdResult {
         if (version == 1 && !std::strcmp(id, CD_SERVICE_BACKGROUND) && bytes >= sizeof(CdBackgroundApi)) {
-            *static_cast<CdBackgroundApi*>(output) = static_cast<Host*>(context)->background.api();
+            *static_cast<CdBackgroundApi*>(output) = {
+                sizeof(CdBackgroundApi),
+                1,
+                context,
+                [](void* pointer, const CdBackgroundTaskDesc* desc, uint64_t* token) -> CdResult {
+                    auto& host = *static_cast<Host*>(pointer);
+                    host.snapshotCapacities.push_back(desc->snapshot_bytes);
+                    const auto api = host.background.api();
+                    return api.create(api.context, desc, token);
+                },
+                [](void* pointer, uint64_t token, const CdBackgroundCommand* command) -> CdResult {
+                    const auto api = static_cast<Host*>(pointer)->background.api();
+                    return api.submit(api.context, token, command);
+                },
+                [](void* pointer, uint64_t token, const CdBackgroundControl* control,
+                   uint64_t* generation) -> CdResult {
+                    const auto api = static_cast<Host*>(pointer)->background.api();
+                    return api.control(api.context, token, control, generation);
+                },
+                [](void* pointer, uint64_t token, CdBackgroundSnapshot* snapshot) -> CdResult {
+                    const auto api = static_cast<Host*>(pointer)->background.api();
+                    return api.acquire(api.context, token, snapshot);
+                },
+                [](void* pointer, uint64_t token, CdBackgroundStats* stats) -> CdResult {
+                    const auto api = static_cast<Host*>(pointer)->background.api();
+                    return api.stats(api.context, token, stats);
+                }};
             return CD_OK;
         }
         if (version == 1 && !std::strcmp(id, CD_SERVICE_ENVIRONMENT) && bytes >= sizeof(CdEnvironmentApi)) {
@@ -937,6 +1177,8 @@ void musicReaction(const std::filesystem::path& output) {
             const CdCreateContext create{
                 sizeof(create), 1, pluginId(kind), "fft-delivery", "", &host.api.input.media.base, &host};
             Instance instance(create);
+            check(host.snapshotCapacities.back() == frameSnapshotBytes(defaultParticleCount(kind)),
+                  "snapshot pool allocation follows the real initial particle count");
             check(host.audio.size() == 1 && host.statuses.size() == 1, "one FFT and status subscription");
             std::vector<uint8_t> pixels(320 * 200 * 4);
             const CdFrame frame{sizeof(frame), 320, 200, 1280, uint64_t(pixels.size()), pixels.data(), 1};
@@ -1339,7 +1581,11 @@ void densitySettings() {
             check(instance.applySettings(&original, 1) == CD_OK, "density can return to original count");
             host.background.tick(1.08);
             instance.render(frame);
+            host.background.tick(1.09);
+            instance.render(frame);
             check(instance.physicsCounters()[2] == baseParticleCount(kind), "density controls real body count");
+            check(host.snapshotCapacities.back() == frameSnapshotBytes(baseParticleCount(kind)),
+                  "lower density releases the former larger snapshot pool");
             const std::array<CdSettingValue, 4> maximum{
                 {{sizeof(CdSettingValue), CD_SETTING_INTEGER, "particle_count", maximumBaseParticles(kind)},
                  {sizeof(CdSettingValue), CD_SETTING_NUMBER, "particle_density", 0, 3},
@@ -1348,8 +1594,26 @@ void densitySettings() {
             check(instance.applySettings(maximum.data(), uint32_t(maximum.size())) == CD_OK,
                   "all four doubled setting limits are accepted together");
             host.background.tick(1.12);
+            instance.render(frame);
+            host.background.tick(1.13);
             check(instance.render(frame) == CD_OK && instance.physicsCounters()[2] == maximumParticles(kind),
                   "expanded settings create every requested physical particle without truncation");
+            check(host.snapshotCapacities.back() == frameSnapshotBytes(maximumParticles(kind)),
+                  "expanded settings allocate the complete required snapshot capacity");
+            const std::array<CdSettingValue, 2> minimum{
+                {{sizeof(CdSettingValue), CD_SETTING_INTEGER, "particle_count", 400},
+                 {sizeof(CdSettingValue), CD_SETTING_NUMBER, "particle_density", 0, 1}}};
+            instance.setPaused(true);
+            check(instance.applySettings(minimum.data(), uint32_t(minimum.size())) == CD_OK,
+                  "a hidden instance can replace its maximum pool with the minimum configuration");
+            host.background.tick(1.16);
+            instance.setPaused(false);
+            host.background.tick(1.20);
+            instance.render(frame);
+            host.background.tick(1.24);
+            check(instance.render(frame) == CD_OK && instance.physicsCounters()[2] == 400 &&
+                      host.snapshotCapacities.back() == frameSnapshotBytes(400),
+                  "resumed minimum pool starts with the matching count, without oversized first frames");
             const CdSettingValue invalid{sizeof(invalid), CD_SETTING_NUMBER, "particle_density", 0, 3.01};
             check(instance.applySettings(&invalid, 1) != CD_OK, "density cannot exceed its bounded pool budget");
         }
@@ -1423,6 +1687,23 @@ int wmain(int argc, wchar_t** argv) {
         }
         if (argc == 3 && std::wstring(argv[2]) == L"--timings") {
             timingBreakdown(output);
+            return 0;
+        }
+        if (argc == 3 && std::wstring(argv[2]) == L"--publication") {
+            publicationBenchmark(output);
+            return 0;
+        }
+        if (argc == 3 && std::wstring(argv[2]) == L"--body-batch") {
+            bodyBatchBenchmark(output);
+            return 0;
+        }
+        if (argc == 3 && std::wstring(argv[2]) == L"--partition-sweep") {
+            partitionSweep(output);
+            return 0;
+        }
+        if (argc == 3 && std::wstring(argv[2]) == L"--world-budget") {
+            sharedWorldBudget();
+            std::cout << "PASS: full particles and trajectories up to 28800 with only 3-4 Box2D worlds available.\n";
             return 0;
         }
         if (argc == 3 && std::wstring(argv[2]) == L"--motion") {

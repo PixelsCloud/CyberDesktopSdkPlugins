@@ -36,7 +36,7 @@ foreach(target cd_scene3d_session cd_scene3d_assets cd_scene3d_engine cd_scene3d
     target_compile_options(${target} PRIVATE /utf-8 /W4)
     set_target_properties(${target} PROPERTIES MSVC_RUNTIME_LIBRARY MultiThreaded AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
 endforeach()
-add_executable(cd_scene3d_tests EXCLUDE_FROM_ALL RuntimeTests.cpp AssetTests.cpp Endurance.cpp)
+add_executable(cd_scene3d_tests EXCLUDE_FROM_ALL RuntimeTests.cpp AssetTests.cpp Endurance.cpp RecoveryTests.cpp)
 target_link_libraries(cd_scene3d_tests PRIVATE cd_scene3d_engine cd_scene3d_assets cd_scene3d_session Qt6::Gui d3d11 dxgi)
 target_include_directories(cd_scene3d_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../..")
 target_compile_definitions(cd_scene3d_tests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)

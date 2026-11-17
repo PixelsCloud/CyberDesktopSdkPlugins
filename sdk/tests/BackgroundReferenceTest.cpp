@@ -281,6 +281,50 @@ void threaded() {
     require(!counters->wrongThread && held.bytes().size() == sizeof(Frame), "Preview context/read lease lifetime");
 }
 
+void replacedChannel() {
+    Host host(cdsdk::BackgroundReferenceHost::Mode::Deterministic);
+    auto original = std::make_shared<Counters>();
+    auto replacement = std::make_shared<Counters>();
+    auto pausedReplacement = std::make_shared<Counters>();
+    {
+        cdsdk::BackgroundChannel channel(host.context(), std::make_shared<Model>(original), sizeof(Frame));
+        host.background.tick(1);
+        auto held = channel.acquire();
+        require(bool(held), "Initial replacement fixture frame missing");
+        Frame previous{};
+        std::memcpy(&previous, held.bytes().data(), sizeof(previous));
+        channel.replace(std::make_shared<Model>(replacement), sizeof(Frame));
+        require(channel.replacing() && !channel.acquire(), "Replacement bypassed owner disposal");
+        host.background.tick(1.04);
+        require(original->disposed == 1 && !channel.acquire() && channel.replacing(),
+                "Replacement bypassed a retained old snapshot lease");
+        require(std::memcmp(held.bytes().data(), &previous, sizeof(previous)) == 0,
+                "Retiring snapshot changed while its lease was held");
+        held.reset();
+        require(!channel.acquire() && !channel.replacing(), "Retired task did not admit its replacement");
+        host.background.tick(1.08);
+        require(bool(channel.acquire()), "Replacement sequence one was mistaken for the old publication");
+        channel.replace(std::make_shared<Model>(pausedReplacement), sizeof(Frame));
+        channel.pause(true);
+        channel.restart();
+        host.background.tick(1.12);
+        require(!channel.acquire() && !channel.replacing() && channel.paused(),
+                "Pending replacement lost its paused state");
+        host.background.tick(1.16);
+        // The service permits one initialized still frame while paused.
+        channel.acquire();
+        host.background.tick(1.18);
+        require(!channel.acquire(), "Paused replacement continued publishing after its initial still frame");
+        channel.pause(false);
+        host.background.tick(1.20);
+        require(bool(channel.acquire()), "Paused replacement could not resume");
+    }
+    host.background.tick(1.24);
+    require(original->disposed == 1 && replacement->disposed == 1 && pausedReplacement->disposed == 1 &&
+                !original->wrongThread && !replacement->wrongThread && !pausedReplacement->wrongThread,
+            "Replacement lifecycle duplicated disposal or changed owner threads");
+}
+
 void faultedChannelRead() {
     Host host(cdsdk::BackgroundReferenceHost::Mode::Threaded);
     auto counters = std::make_shared<Counters>();
@@ -328,6 +372,7 @@ int main() try {
     idleWake();
     threaded();
     faultedChannelRead();
+    replacedChannel();
     std::cout << "SDK deterministic and single-lane threaded references: commands, snapshots, pause and cancellation "
                  "passed\n";
     return 0;

@@ -38,6 +38,8 @@ constexpr int kMaximumWorkers = 4;
 std::atomic_int workers{0};
 std::atomic<std::uint64_t> reservedGpu{0};
 constexpr std::uint64_t kAggregateBudget = 768ull * 1024 * 1024;
+constexpr std::array<int, 3> kRestartDelays{1000, 3000, 10000};
+constexpr int kStableMilliseconds = 60000;
 
 struct Admission {
     Desktop desktop{nullptr, &CloseDesktop};
@@ -62,13 +64,14 @@ struct Session::Impl : public QObject {
     QLocalServer server;
     QPointer<QLocalSocket> socket;
     QPointer<renderbridge::WorkerProcess> process;
+    QPointer<renderbridge::WorkerProcess> retiring;
     Handle job{nullptr, &CloseHandle};
     std::shared_ptr<Admission> admission;
-    QTimer health, retry, idle, inputTimer, resizeTimer;
+    QTimer health, retry, idle, inputTimer, resizeTimer, restartTimer;
     QSize pendingSize;
     bool resizeReady = false;
     QJsonObject pendingInput;
-    QElapsedTimer progress, loading, pendingClock;
+    QElapsedTimer progress, loading, pendingClock, healthy;
     QByteArray inputBuffer;
     QString asset, error;
     QJsonObject options, information;
@@ -77,11 +80,16 @@ struct Session::Impl : public QObject {
     ComPtr<ID3D11Device> failedDevice;
     std::uint64_t epoch = 0, sequence = 0, frames = 0, inputSequence = 0;
     unsigned state = 0, retries = 0;
+    unsigned restartAttempts = 0;
+    int restartDelay = 0;
+    bool restartPending = false;
     bool paused = false, ready = false, notification = false, frameExpected = false, hello = false;
 
     void publish();
     void closeWorker();
-    void fail(const QString& reason);
+    void fail(const QString& reason, bool recoverable = false);
+    void restart();
+    void cancelRecovery();
     void start();
     void send(QJsonObject message);
     void flushInput();
@@ -130,7 +138,7 @@ Session::Impl::Impl(Session& session) : owner(session) {
             });
             connect(connection, &QLocalSocket::disconnected, this, [this, connection] {
                 if (socket == connection && state != 0 && state != 3) {
-                    fail("Scene3D worker disconnected");
+                    fail("Scene3D worker disconnected", true);
                 }
             });
         }
@@ -138,9 +146,9 @@ Session::Impl::Impl(Session& session) : owner(session) {
     health.setInterval(250);
     connect(&health, &QTimer::timeout, this, [this] {
         if (state == 1 && (loading.elapsed() > 20000 || progress.elapsed() > 5000)) {
-            fail("Scene3D loading timed out");
+            fail("Scene3D loading timed out", true);
         } else if (state == 2 && frameExpected && !paused && progress.elapsed() > 5000 && !pool.full()) {
-            fail("Scene3D rendering timed out");
+            fail("Scene3D rendering timed out", true);
         }
     });
     retry.setSingleShot(true);
@@ -148,6 +156,10 @@ Session::Impl::Impl(Session& session) : owner(session) {
         if (pool.pending() && !paused && state != 3 && state != 0) {
             publish();
         }
+    });
+    restartTimer.setSingleShot(true);
+    connect(&restartTimer, &QTimer::timeout, this, [this] {
+        restart();
     });
     idle.setSingleShot(true);
     idle.setInterval(4000);
@@ -157,12 +169,15 @@ Session::Impl::Impl(Session& session) : owner(session) {
             pool.clear();
             device.Reset();
             size = {};
-            state = 0;
+            if (state != 3) {
+                state = 0;
+            }
         }
     });
 }
 
 Session::Impl::~Impl() {
+    cancelRecovery();
     closeWorker();
 }
 
@@ -213,6 +228,7 @@ void Session::Impl::closeWorker() {
     job.reset();
     if (process) {
         auto* old = process.data();
+        retiring = old;
         process = nullptr;
         disconnect(old, nullptr, this, nullptr);
         old->setParent(QCoreApplication::instance());
@@ -231,10 +247,40 @@ void Session::Impl::closeWorker() {
     inputBuffer.clear();
 }
 
-void Session::Impl::fail(const QString& reason) {
+void Session::Impl::cancelRecovery() {
+    restartTimer.stop();
+    restartPending = false;
+    restartAttempts = 0;
+    restartDelay = 0;
+    healthy.invalidate();
+}
+
+void Session::Impl::restart() {
+    if (!restartPending || state != 3 || paused || asset.isEmpty()) {
+        return;
+    }
+    restartPending = false;
+    // Do not overlap a replacement with a supervisor still retiring. In
+    // particular, a driver stall must not grow the process/resource budget.
+    if (retiring && !retiring->isFinished()) {
+        error = "Scene3D previous worker has not exited; retry after it finishes";
+        publish();
+        return;
+    }
+    failedDevice.Reset();
+    state = 1;
+    error.clear();
+    publish();
+}
+
+void Session::Impl::fail(const QString& reason, bool recoverable) {
     if (state == 3) {
         return;
     }
+    if (healthy.isValid() && healthy.elapsed() >= kStableMilliseconds) {
+        restartAttempts = 0;
+    }
+    healthy.invalidate();
     closeWorker();
     pool.clear();
     failedDevice = device;
@@ -242,6 +288,20 @@ void Session::Impl::fail(const QString& reason) {
     size = {};
     state = 3;
     error = reason.left(512);
+    if (recoverable && !asset.isEmpty() && restartAttempts < kRestartDelays.size()) {
+        restartDelay = kRestartDelays[restartAttempts++];
+        restartPending = true;
+        if (!paused) {
+            restartTimer.start(restartDelay);
+        }
+        error = QString("%1\nAutomatic retry %2/%3 after %4 s")
+                    .arg(error.left(350))
+                    .arg(restartAttempts)
+                    .arg(kRestartDelays.size())
+                    .arg(restartDelay / 1000);
+    } else if (recoverable) {
+        error = QString("%1\nAutomatic retries stopped; use Retry to try again").arg(error.left(400));
+    }
     publish();
 }
 
@@ -319,7 +379,7 @@ void Session::Impl::start() {
     const QPointer<renderbridge::WorkerProcess> worker = process;
     connect(process, &QThread::finished, this, [this, worker] {
         if (worker && process == worker) {
-            fail(worker->error().isEmpty() ? "Scene3D process exited unexpectedly" : worker->error());
+            fail(worker->error().isEmpty() ? "Scene3D process exited unexpectedly" : worker->error(), true);
         }
     });
     state = 1;
@@ -373,7 +433,11 @@ void Session::Impl::receive(const QJsonObject& message) {
     if (type == "progress" && state == 1) {
         progress.restart();
     } else if (type == "ready" && state == 1) {
-        information = message;
+        // Keep the most recently synchronized camera/world until a replacement
+        // actually reports new state; loading failures must not erase recovery.
+        for (auto it = message.begin(); it != message.end(); ++it) {
+            information[it.key()] = it.value();
+        }
         ready = true;
         frameExpected = true;
         progress.restart();
@@ -433,7 +497,8 @@ ID3D11ShaderResourceView* Session::Impl::texture(ID3D11Device* graphics, ID3D11D
     if (changed) {
         *changed = false;
     }
-    if (state == 3 && graphics && failedDevice && graphics != failedDevice.Get()) {
+    if (state == 3 && !restartPending && graphics && failedDevice && graphics != failedDevice.Get() &&
+        (!retiring || retiring->isFinished())) {
         failedDevice.Reset();
         state = 1;
         error.clear();
@@ -472,7 +537,7 @@ ID3D11ShaderResourceView* Session::Impl::texture(ID3D11Device* graphics, ID3D11D
     }
     const auto adopted = pool.adopt(context);
     if (adopted.failed) {
-        fail(QString::fromStdString(pool.error()));
+        fail(QString::fromStdString(pool.error()), true);
         return nullptr;
     }
     for (unsigned index = 0; index < adopted.count; ++index) {
@@ -484,6 +549,9 @@ ID3D11ShaderResourceView* Session::Impl::texture(ID3D11Device* graphics, ID3D11D
                 publish();
             }
             state = 2;
+            if (!healthy.isValid()) {
+                healthy.start();
+            }
             frameExpected = information.value("continuous").toBool() && !effectiveOptions().value("paused").toBool();
             if (!frameExpected) {
                 health.stop();
@@ -493,7 +561,7 @@ ID3D11ShaderResourceView* Session::Impl::texture(ID3D11Device* graphics, ID3D11D
     }
     if (adopted.pending && !retry.isActive()) {
         if (pendingClock.isValid() && pendingClock.elapsed() > 1500) {
-            fail("Scene3D GPU output did not become available before its deadline");
+            fail("Scene3D GPU output did not become available before its deadline", true);
             return nullptr;
         }
         retry.start(std::min(32U, 4U << std::min(3U, retries++)));
@@ -511,8 +579,17 @@ Session::Session(QObject* parent) : QObject(parent), impl_(std::make_unique<Impl
 
 Session::~Session() = default;
 
-void Session::configure(const QString& asset, const QJsonObject& options) {
-    const bool reload = asset != impl_->asset || impl_->state == 3 ||
+void Session::configure(const QString& asset, const QJsonObject& options, bool retryFailed) {
+    auto nextDefinition = options;
+    auto previousDefinition = impl_->options;
+    nextDefinition.remove("paused");
+    previousDefinition.remove("paused");
+    const bool preserve = impl_->state == 3 && asset == impl_->asset &&
+                          options.value("world") == impl_->options.value("world") &&
+                          (options.value("worldState").toObject().isEmpty() ||
+                           options.value("worldState") == impl_->information.value("world"));
+    const bool reload = asset != impl_->asset ||
+                        (impl_->state == 3 && (retryFailed || nextDefinition != previousDefinition)) ||
                         options.value("world") != impl_->options.value("world") ||
                         (!options.value("worldState").toObject().isEmpty() &&
                          options.value("worldState").toObject().value("entities") !=
@@ -525,6 +602,10 @@ void Session::configure(const QString& asset, const QJsonObject& options) {
     impl_->asset = asset;
     impl_->options = options;
     if (reload || asset.isEmpty()) {
+        // A same-asset explicit retry retains the synchronized state. A new
+        // asset/world configuration starts with its own authoritative options.
+        const auto previous = impl_->information;
+        impl_->cancelRecovery();
         impl_->closeWorker();
         impl_->pool.clear();
         impl_->device.Reset();
@@ -532,7 +613,7 @@ void Session::configure(const QString& asset, const QJsonObject& options) {
         impl_->size = {};
         impl_->state = asset.isEmpty() ? 0 : 1;
         impl_->error.clear();
-        impl_->information = {};
+        impl_->information = preserve ? previous : QJsonObject{};
         impl_->publish();
     } else if (impl_->ready) {
         impl_->frameExpected = true;
@@ -591,6 +672,8 @@ void Session::setPaused(bool paused) {
     }
     impl_->paused = paused;
     if (paused) {
+        impl_->restartTimer.stop();
+        impl_->healthy.invalidate();
         impl_->resizeTimer.stop();
         impl_->resizeReady = false;
         impl_->inputTimer.stop();
@@ -600,6 +683,9 @@ void Session::setPaused(bool paused) {
         impl_->idle.start();
     } else {
         impl_->idle.stop();
+        if (impl_->restartPending) {
+            impl_->restartTimer.start(impl_->restartDelay);
+        }
     }
     if (impl_->ready) {
         impl_->send({{"type", "options"}, {"options", impl_->effectiveOptions()}});
@@ -613,6 +699,7 @@ void Session::setPaused(bool paused) {
 }
 
 void Session::stop() {
+    impl_->cancelRecovery();
     impl_->idle.stop();
     impl_->closeWorker();
     impl_->pool.clear();
@@ -620,6 +707,24 @@ void Session::stop() {
     impl_->failedDevice.Reset();
     impl_->size = {};
     impl_->state = 0;
+}
+
+bool Session::canRetry() const {
+    return impl_->state == 3 && !impl_->restartPending && !impl_->asset.isEmpty() &&
+           (!impl_->retiring || impl_->retiring->isFinished());
+}
+
+bool Session::retry() {
+    if (!canRetry()) {
+        return false;
+    }
+    impl_->cancelRecovery();
+    impl_->restartPending = true;
+    if (!impl_->paused) {
+        impl_->restartTimer.start(0);
+    }
+    impl_->publish();
+    return true;
 }
 
 ID3D11ShaderResourceView* Session::texture(ID3D11Device* device, ID3D11DeviceContext* context, const QSize& size,
@@ -637,9 +742,13 @@ QJsonObject Session::snapshot() const {
     result["hostGpuBytes"] = QString::number(impl_->pool.bytes());
     result["pid"] = impl_->process ? impl_->process->processId() : 0;
     result["hostPaused"] = impl_->paused;
+    result["restartAttempts"] = int(impl_->restartAttempts);
+    result["restartPending"] = impl_->restartPending;
+    result["restartDelayMs"] = impl_->restartDelay;
+    result["retryAvailable"] = canRetry();
     result["activeTimers"] = int(impl_->health.isActive()) + int(impl_->retry.isActive()) +
                              int(impl_->idle.isActive()) + int(impl_->inputTimer.isActive()) +
-                             int(impl_->resizeTimer.isActive());
+                             int(impl_->resizeTimer.isActive()) + int(impl_->restartTimer.isActive());
     return result;
 }
 
@@ -657,6 +766,10 @@ int Session::selectedNode() const {
 
 std::uint64_t Session::inputSequence() const {
     return impl_->inputSequence;
+}
+
+std::uint64_t Session::epoch() const {
+    return impl_->epoch;
 }
 
 }  // namespace cd::scene3d

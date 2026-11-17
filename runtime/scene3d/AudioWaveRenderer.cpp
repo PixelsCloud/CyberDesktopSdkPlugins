@@ -332,10 +332,10 @@ void AudioWaveRenderer::render(ITextureView* color, ITextureView* depth, double 
         const float blend = t * t * (3 - 2 * t);
         const bool side = p.cameraPath == "side";
         const float targetYaw =
-            side ? std::clamp(yaw, .25f, .35f) + float(std::sin(p.phase * .55)) * .04f : yaw + float(p.phase);
+            side ? std::clamp(yaw, .65f, .95f) + float(std::sin(p.phase * .85)) * .35f : yaw + float(p.phase);
         yaw += (targetYaw - yaw) * blend;
-        pitch += float(std::sin(p.phase * .7)) * (side ? .08f : .30f) * blend;
-        distance += float(1 - std::cos(p.phase * .65)) * (side ? .10f : .20f) * blend;
+        pitch += float(std::sin(p.phase * .7)) * (side ? .22f : .30f) * blend;
+        distance += float(1 - std::cos(p.phase * .65)) * (side ? .22f : .20f) * blend;
     }
     pitch = std::clamp(pitch, -1.f, 1.f);
     distance = std::clamp(distance, 3.7f, 8.f);
@@ -520,6 +520,8 @@ QJsonObject AudioWaveRenderer::information() const {
             {"beatCount", double(p.beats)},
             {"beatPulse", p.pulse},
             {"waveExpansion", p.maximumRadius},
+            {"cameraMotion", p.camera},
+            {"cameraPath", p.cameraPath},
             {"cameraYaw", p.actualYaw},
             {"cameraPitch", p.actualPitch},
             {"cameraDistance", p.actualDistance},

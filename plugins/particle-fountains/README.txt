@@ -21,6 +21,10 @@ Radius (0.35–2.4px), motion speed (0.5–3), music gain and appearance remain
 configurable. Light/dark/color previews and transparent backgrounds are included.
 Every outer edge retains at least six logical px, including moving drops.
 
+Physics uses bounded independent Box2D partitions and Boost.Unordered body lookup
+(Boost Software License 1.0, included). Partitions adapt to shared world capacity;
+particle count, fixed steps, collisions, motion and appearance remain unchanged.
+
 Eight randomized movement families continuously vary direction, pressure and
 spread. Per-instance runtime entropy diversifies instances. Phrase lengths vary
 among 8, 12 and 16 beats; the three latest cues cannot repeat. Quintic three-beat
@@ -117,3 +121,27 @@ lighting patterns changes only the palette strategy and never rebuilds physics.
 
 Radiant choreography retains its larger, faster whole-fan sweep and wider
 pressure/opening range independently of the filled central main fountains.
+
+Fixed particle pools bind an owner-thread BodyBatch once. Native body IDs are
+validated at binding; body creation/destruction invalidates the batch, while
+world retirement expires its weak lifetime token. Box2D move events update the
+position cache after every original fixed step. Teleports update it immediately,
+including disabled pooled particles. Frequency forces use preallocated batches.
+Solver steps, particle counts, music delivery and rendering cadence are unchanged.
+The --body-batch test compares against uncached access with identical input and
+checks every particle position, landing age and opacity on every frame.
+
+Snapshot storage follows the actual configured particle count, not its maximum.
+Changing density retires the old background task and waits for its final readers
+before allocating the replacement pool. It uses ordinary presentation callbacks
+with a bounded replacement deadline; it adds no thread, wait or resident timer.
+The last displayed frame remains available until the replacement publishes.
+The worker starts with the full requested configuration, including small pools.
+Reducing the count also releases the formerly larger UI particle copy.
+
+World interpolation history is allocated only when CPU interpolation is enabled;
+GPU presentation interpolation and particle motion deltas remain unchanged.
+Between physics steps, unchanged particle poses are reused while immediate
+music accents are updated. The --publication mode compares every frame field
+and every particle field against full publication, including zero/small time
+increments, audio onsets, source-rate changes, suspension and configuration.

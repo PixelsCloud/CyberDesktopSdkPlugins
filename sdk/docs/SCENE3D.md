@@ -40,6 +40,38 @@ Mesh/texture/morph payloads and render targets are charged before GPU allocation
 
 Hidden scenes pause immediately and release their worker/pool after four seconds. Static ready scenes have no render/health polling timer. Shared NT surfaces use a three-slot producer pool, retained host surface, keyed mutex `AcquireSync(…,0)` and latest-only bounded adoption. No ordinary display pixel readback occurs. The common bridge is also used by Live2D. No DWM injection, desktop-input hook or compositor-private interface is involved.
 
+## Worker recovery
+
+Unexpected worker exit, disconnection, loading/render-progress deadlines and GPU
+handoff deadlines trigger at most three automatic replacement attempts, after
+1, 3 and 10 seconds. Model validation/import errors, malformed protocol and
+admission/budget errors remain failed without automatic retries. A replacement
+never overlaps a supervisor that has not finished retiring. Existing job,
+memory, worker-count and GPU reservation limits remain in force.
+
+Recovery keeps the latest synchronized camera and world checkpoint, including
+entity poses and velocities, and creates a new output epoch and shared pool.
+Unsynchronized interaction and the exact animation frame are not replayed.
+Effect plugins resend their current audio/settings when the new epoch is ready.
+Sixty seconds of healthy visible uptime grants a fresh retry budget on the next
+failure; this does not add a resident timer to static scenes.
+
+Hiding pauses recovery and releases the worker/pool after four seconds; showing
+resumes pending backoff, but does not bypass an exhausted retry budget. Stop,
+unload, destruction and explicit reconfiguration cancel old recovery callbacks.
+Repeated plugin configuration notifications that only change visibility do not
+reset a terminal failure or its retry budget. The lifecycle adapter requests an
+explicit retry only when the renderer configuration actually changes.
+Desktop exposes a localized **Retry** context action for terminal failures.
+`Session::retry()` explicitly starts a fresh bounded recovery cycle and preserves
+the checkpoint. Public plugin service ABI and model rendering are unchanged.
+Bounded diagnostic snapshots include `restartAttempts`, `restartPending`,
+`restartDelayMs` and `retryAvailable`; these do not enable periodic logging.
+
+The `recovery` runtime test uses owned fault workers for crash/hang/retry tests
+and verifies an independent scene continues responding. It never provokes a GPU
+driver reset, touches DWM, or kills a worker belonging to the running Desktop.
+
 ## Standalone SDK preview
 
 Minimal SDK tools keep the service optional. Build `build-sdk.ps1 -FullPreview` with the existing Qt and Cubism roots and the pinned `diligent-core[scene]:x64-windows-static-release` overlay dependency to enable both model previews. `CD_SDK_PREVIEW_SCENE3D=ON` can enable just the 3D preview in a source build. Keep the packaged `cyber_scene3d_host.exe` beside the preview executable and deploy Qt Core/Gui/Network. The SDK preview explicitly reads GPU output for CPU preview/export; its staging readback uses `DO_NOT_WAIT`. This is separate from Desktop's zero-readback display path.

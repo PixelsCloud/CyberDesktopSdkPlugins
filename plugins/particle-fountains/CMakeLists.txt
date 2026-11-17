@@ -48,9 +48,10 @@ foreach(index RANGE 0 ${last})
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/README.txt" "$<TARGET_FILE_DIR:${target}>/README.txt"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CD_FOUNTAINS_LICENSE}" "$<TARGET_FILE_DIR:${target}>/licenses/CyberDesktopSDK-MIT.txt"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CD_FOUNTAINS_BOX_LICENSE}" "$<TARGET_FILE_DIR:${target}>/licenses/Box2D-MIT.txt"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/../../sdk/third_party/boost-LICENSE.txt" "$<TARGET_FILE_DIR:${target}>/licenses/Boost-BSL-1.0.txt"
         DEPENDS ${target} cd_fountains_sdk_tool "${source}/plugin.textproto" "${source}/preview.png"
             "${source}/preview-light.png" "${source}/preview-dark.png" "${source}/preview-color.png"
-            "${CMAKE_CURRENT_SOURCE_DIR}/README.txt" VERBATIM)
+            "${CMAKE_CURRENT_SOURCE_DIR}/README.txt" "${CMAKE_CURRENT_SOURCE_DIR}/../../sdk/third_party/boost-LICENSE.txt" VERBATIM)
     list(APPEND packages ${target}_package)
 endforeach()
 add_custom_target(cd_fountains_packages DEPENDS ${packages})

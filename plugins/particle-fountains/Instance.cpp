@@ -16,6 +16,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
+#include <memory>
 #include <random>
 #include <span>
 #include <stdexcept>
@@ -121,7 +122,7 @@ Instance::Impl::Impl(const CdCreateContext& context, cdsdk::Settings& values)
     : context(context),
       settings(values),
       kind(kindForId(context.plugin_id ? std::string_view(context.plugin_id) : std::string_view())),
-      background(context, makeWorker(kind), frameSnapshotBytes(maximumParticles(kind)), 16666667) {
+      background(context) {
     renderer.bind(context);
     redraw.bind(context);
     environment.bind(context);
@@ -143,7 +144,7 @@ Instance::Impl::Impl(const CdCreateContext& context, cdsdk::Settings& values)
     }
     appearance();
     const auto options = configuration(settings, choreographySeed);
-    background.submit(1, std::as_bytes(std::span(&options, 1)), true, 1);
+    background.create(makeWorker(kind, options), frameSnapshotBytes(options.count), 16666667);
     subscribe();
     schedulePresentation();
 }
@@ -367,9 +368,11 @@ CdResult Instance::applySettings(const CdSettingValue* values, uint32_t count) {
                after = configuration(next, impl_->choreographySeed);
     const bool motion = next.at("reduced_motion").integer != settings.at("reduced_motion").integer;
     const bool music = before.musicReactive != after.musicReactive;
-    if (before.count != after.count || before.radius != after.radius || before.speed != after.speed || music ||
-        before.choreography != after.choreography || before.choreographySpeed != after.choreographySpeed ||
-        before.beatSync != after.beatSync || before.randomChoreography != after.randomChoreography) {
+    if (before.count != after.count || impl_->background.replacing()) {
+        impl_->background.replace(makeWorker(impl_->kind, after), frameSnapshotBytes(after.count), 16666667);
+    } else if (before.radius != after.radius || before.speed != after.speed || music ||
+               before.choreography != after.choreography || before.choreographySpeed != after.choreographySpeed ||
+               before.beatSync != after.beatSync || before.randomChoreography != after.randomChoreography) {
         impl_->background.submit(1, std::as_bytes(std::span(&after, 1)), true, 1);
     }
     settings = std::move(next);

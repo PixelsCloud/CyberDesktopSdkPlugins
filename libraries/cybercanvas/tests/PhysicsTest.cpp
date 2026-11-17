@@ -3,6 +3,8 @@
 #include <array>
 #include <cmath>
 #include <iostream>
+#include <limits>
+#include <memory>
 #include <stdexcept>
 #include <thread>
 
@@ -22,6 +24,83 @@ bool rejects(Action action) {
     } catch (const std::exception&) {
         return true;
     }
+}
+
+void checkBodyBatch() {
+    using namespace cybercanvas::physics;
+    BodyBatch batch;
+    check("unbound batch rejects access", rejects([&] {
+              batch.forces({});
+          }));
+    auto world = std::make_unique<World>();
+    World reference;
+    const auto configure = [](World& value) {
+        const auto floor = value.createBody({.type = BodyType::Static, .position = {0, 2}});
+        value.box(floor, {4, .1});
+        const auto body = value.createBody();
+        value.circle(body, {}, .1);
+        return body;
+    };
+    const auto body = configure(*world), original = configure(reference);
+    batch = world->bodyBatch(std::array{body});
+    std::array<LinearState, 1> states;
+    const std::array<uint32_t, 1> indices{0};
+    bool equivalent = true;
+    for (int frame = 0; frame < 1200; ++frame) {
+        if (frame < 30) {
+            batch.forces(std::array{IndexedForce{0, {.01, -.02}}});
+            reference.force(original, {.01, -.02});
+        }
+        if (frame == 700) {
+            world->enabled(body, false);
+            reference.enabled(original, false);
+            world->teleport(body, {.3, 0});
+            reference.teleport(original, {.3, 0});
+        }
+        if (frame == 720) {
+            world->enabled(body, true);
+            reference.enabled(original, true);
+        }
+        world->advance(1. / 60);
+        reference.advance(1. / 60);
+        batch.linearStates(indices, states);
+        const auto native = world->state(body), expected = reference.state(original);
+        equivalent &= states[0].position.x == native.position.x && states[0].position.y == native.position.y &&
+                      states[0].velocity.x == native.velocity.x && states[0].velocity.y == native.velocity.y &&
+                      native.position.x == expected.position.x && native.position.y == expected.position.y;
+    }
+    check("cached batch preserves force, sleep, teleport and pooled-body trajectories", equivalent);
+    check("batch rejects invalid output size", rejects([&] {
+              batch.linearStates(indices, {});
+          }));
+    check("batch rejects invalid slot", rejects([&] {
+              batch.forces(std::array{IndexedForce{1, {}}});
+          }));
+    check("batch rejects non-finite force", rejects([&] {
+              batch.forces(std::array{IndexedForce{0, {std::numeric_limits<double>::quiet_NaN(), 0}}});
+          }));
+    bool wrongThread = false;
+    std::thread foreign([&] {
+        wrongThread = rejects([&] {
+            batch.linearStates(indices, states);
+        });
+    });
+    foreign.join();
+    check("batch enforces owner thread", wrongThread);
+    const auto added = world->createBody();
+    check("creating bodies invalidates existing batches", rejects([&] {
+              batch.forces({});
+          }));
+    batch = world->bodyBatch(std::array{body});
+    world->destroy(added);
+    check("destroying bodies invalidates existing batches", rejects([&] {
+              batch.forces({});
+          }));
+    batch = world->bodyBatch(std::array{body});
+    world.reset();
+    check("batch does not retain or access a destroyed world", rejects([&] {
+              batch.forces({});
+          }));
 }
 
 void checkDiscardEvents() {
@@ -104,6 +183,7 @@ int main() {
     using namespace cybercanvas;
     using namespace cybercanvas::physics;
     try {
+        checkBodyBatch();
         checkDiscardEvents();
         for (bool capture : {false, true}) {
             using namespace cybercanvas::physics;
@@ -185,6 +265,16 @@ int main() {
               std::abs(linear.interpolated(mover).position.x - 1. / 120) < 1e-6);
         linear.teleport(mover, {2, 3});
         check("teleport resets interpolation history", linear.interpolated(mover).position.x == 2);
+        const auto temporary = linear.createBody({.position = {4, 0}});
+        linear.circle(temporary, {}, .1);
+        linear.destroy(temporary);
+        const auto replacement = linear.createBody({.position = {8, 0}, .velocity = {2, 0}});
+        linear.circle(replacement, {}, .1);
+        linear.advance(1. / 60);
+        linear.advance(1. / 120);
+        check("reused native body slot initializes fresh interpolation history",
+              linear.interpolated(replacement).body == replacement &&
+                  std::abs(linear.interpolated(replacement).position.x - (8 + 1. / 30)) < 1e-6);
         check("cross-world handle rejected", rejects([&] {
                   World other;
                   other.state(mover);

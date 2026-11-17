@@ -39,6 +39,7 @@ if(CYBERCANVAS_BUILD_NOISE)
 endif()
 if(CYBERCANVAS_BUILD_PHYSICS)
   find_package(box2d CONFIG REQUIRED)
+  find_package(Boost CONFIG REQUIRED COMPONENTS unordered)
   get_target_property(CYBERCANVAS_BOX2D_KIND box2d::box2d TYPE)
   if(NOT CYBERCANVAS_BOX2D_KIND STREQUAL "STATIC_LIBRARY")
     message(FATAL_ERROR "CyberCanvas Physics2D requires static Box2D")
@@ -52,10 +53,13 @@ if(CYBERCANVAS_BUILD_PHYSICS)
   target_include_directories(cybercanvas_physics PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
   target_link_libraries(cybercanvas_physics PRIVATE
+    $<BUILD_INTERFACE:Boost::unordered>
     $<BUILD_INTERFACE:box2d::box2d> $<INSTALL_INTERFACE:CyberCanvas::Box2D>)
   install(TARGETS cybercanvas_physics EXPORT CyberCanvasTargets)
   install(FILES "$<TARGET_FILE:box2d::box2d>" DESTINATION ${CMAKE_INSTALL_LIBDIR} RENAME cybercanvas-box2d.lib)
   install(FILES "${box2d_DIR}/copyright" DESTINATION ${CMAKE_INSTALL_DATADIR}/cybercanvas/third_party/box2d RENAME LICENSE)
+  install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../../sdk/third_party/boost-LICENSE.txt"
+      DESTINATION ${CMAKE_INSTALL_DATADIR}/cybercanvas/third_party/boost RENAME LICENSE)
   add_executable(cybercanvas_physics_tests EXCLUDE_FROM_ALL tests/PhysicsTest.cpp)
   target_link_libraries(cybercanvas_physics_tests PRIVATE CyberCanvas::Physics2D)
   set_target_properties(cybercanvas_physics_tests PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF

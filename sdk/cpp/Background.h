@@ -87,6 +87,10 @@ public:
     BackgroundChannel(const BackgroundChannel&) = delete;
     BackgroundChannel& operator=(const BackgroundChannel&) = delete;
     void create(std::shared_ptr<BackgroundModel> model, uint32_t frameBytes, uint64_t periodNs = 33000000);
+    // Nonblocking replacement. The initial model already contains its desired
+    // configuration; submit returns zero while the previous task retires.
+    void replace(std::shared_ptr<BackgroundModel> model, uint32_t frameBytes, uint64_t periodNs = 33000000);
+    bool replacing() const;
     bool consume(void* frame, uint32_t bytes);
     BackgroundSnapshot acquire();
     uint64_t submit(uint32_t kind, std::span<const std::byte> data = {}, bool latest = false, uint64_t key = 0);
