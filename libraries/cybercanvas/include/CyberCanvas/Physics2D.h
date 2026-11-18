@@ -10,6 +10,10 @@
 #include "CyberCanvas/Types.h"
 
 namespace cybercanvas::physics {
+// All Box2D allocations in this linked library copy, including every world.
+// Excludes adapter/images/drivers; do not sum this value for individual worlds.
+uint64_t allocatedBytes();
+
 struct Body {
     uint64_t id = 0;
     bool operator==(const Body&) const = default;
@@ -146,6 +150,7 @@ public:
     BodyBatch(const BodyBatch&) = delete;
     BodyBatch& operator=(const BodyBatch&) = delete;
     void forces(std::span<const IndexedForce> values);
+    void impulse(uint32_t index, Point value);
     void linearStates(std::span<const uint32_t> indices, std::span<LinearState> output) const;
 
 private:
@@ -197,6 +202,7 @@ public:
     void velocity(Body body, Point value, double angular = 0);
     void teleport(Body body, Point position, double angle = 0);
     void wake(Body body);
+    void sleep(Body body);
     // Disabled pooled bodies retain ownership/shapes, but leave simulation and collision work.
     void enabled(Body body, bool value);
 

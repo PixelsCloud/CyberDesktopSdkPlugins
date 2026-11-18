@@ -460,9 +460,7 @@ void FountainRenderer::Impl::update(double seconds, double realSeconds) {
     audio.advance(delta, stale, gain);
     const auto& signal = audio.signal();
     for (unsigned i = 0; i < envelope.size(); ++i) {
-        const float desired = stale ? 0 : fountains::spectrumResponse(target[i], gain);
-        const double response = desired > envelope[i] ? .012 : .10;
-        envelope[i] += (desired - envelope[i]) * float(1 - std::exp(-delta / response));
+        envelope[i] = stale ? 0 : fountains::spectrumResponse(target[i], gain);
     }
     beatPulse *= float(std::exp(-delta / .10));
     phrase.advance(delta, choreography ? choreographySpeed : 0, beatSync && choreography);

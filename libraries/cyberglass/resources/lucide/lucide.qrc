@@ -1,5 +1,10 @@
 <RCC>
   <qresource prefix="/icons/lucide">
+    <file alias="atom.svg">atom.svg</file>
+    <file alias="flask-conical.svg">flask-conical.svg</file>
+    <file alias="radio-tower.svg">radio-tower.svg</file>
+    <file alias="map-pin.svg">map-pin.svg</file>
+    <file alias="droplets.svg">droplets.svg</file>
     <file alias="cpu.svg">cpu.svg</file>
     <file alias="memory-stick.svg">memory-stick.svg</file>
     <file alias="lock-keyhole.svg">lock-keyhole.svg</file>

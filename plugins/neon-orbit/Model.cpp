@@ -89,7 +89,9 @@ Model::~Model() = default;
 void Model::feed(std::span<const float> bands, uint32_t sampleRate) {
     auto& p = *impl_;
     p.input.fill(0);
-    if (sampleRate < 1000 || bands.empty()) {
+    // Host FFT deliveries contain normalized bands and use rate/channels = 0;
+    // they are not raw PCM and do not require a sampling rate to be valid.
+    if ((sampleRate != 0 && sampleRate < 1000) || bands.empty()) {
         p.audio.clear();
         return;
     }
@@ -120,9 +122,11 @@ void Model::advance(double seconds, bool stale, double gain, double speed, unsig
     }
     for (size_t i = 0; i < p.input.size(); ++i) {
         const double raw = stale ? 0 : p.input[i];
-        const double value = raw < .002 ? 0 : std::pow(1 - std::exp(-raw * gain * 4), 1.2);
-        const double rate = value > p.state.bands[i] ? .035 : .19;
-        p.state.bands[i] += float((value - p.state.bands[i]) * (1 - std::exp(-dt / rate)));
+        p.state.bands[i] = raw < .002 ? 0 : float(std::pow(-std::expm1(-raw * gain * 4), 1.2));
+        const double driven = raw < .002 ? 0 : raw * gain;
+        // Use a gradual gain curve for bar length. At the maximum gain of 5,
+        // only a full-scale band reaches the full length.
+        p.state.barBands[i] = float(driven / (1 + .8 * driven));
     }
     p.particles(dt * speed, triangles);
 }
@@ -131,6 +135,7 @@ void Model::clearInput() {
     impl_->input.fill(0);
     impl_->audio.clear();
     impl_->state.bands.fill(0);
+    impl_->state.barBands.fill(0);
     impl_->state.bass = impl_->state.high = impl_->state.pulse = 0;
     impl_->state.beats = 0;
 }

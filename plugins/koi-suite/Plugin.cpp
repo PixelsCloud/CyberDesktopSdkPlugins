@@ -13,6 +13,6 @@ extern "C" CD_PLUGIN_EXPORT CdResult CD_CALL cd_plugin_query(uint32_t abi, CdPlu
     if (!output || size < sizeof(CdPluginApi)) {
         return CD_ERROR_BUFFER;
     }
-    *output = {sizeof(CdPluginApi), CD_PLUGIN_ABI_VERSION, CD_KOI_ID, "1.1.7", create};
+    *output = {sizeof(CdPluginApi), CD_PLUGIN_ABI_VERSION, CD_KOI_ID, "1.1.8", create};
     return CD_OK;
 }

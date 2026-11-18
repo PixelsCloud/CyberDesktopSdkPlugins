@@ -24,6 +24,37 @@ struct DrawingDevice {
     ComPtr<ID3D11DeviceContext1> immediate;
     ComPtr<ID3DDeviceContextState> drawState, previous;
     bool drawing = false;
+
+    struct Recorded {
+        ComPtr<ID3D11Texture2D> target;
+        ComPtr<ID3D11CommandList> commands;
+    };
+
+    std::vector<Recorded> nativeCommands;
+    ComPtr<ID3DDeviceContextState> nativeState;
+    ComPtr<ID3D11DeviceContext> nativeRecorder;
+    bool recordingNative = false;
+
+    bool hasNative(ID3D11Texture2D* target) const {
+        return std::any_of(nativeCommands.begin(), nativeCommands.end(), [target](const Recorded& value) {
+            return value.target.Get() == target;
+        });
+    }
+
+    bool enqueue(ID3D11Texture2D* target, ComPtr<ID3D11CommandList> commands) {
+        if (hasNative(target)) {
+            return false;
+        }
+        if (nativeCommands.size() >= 256) {
+            return false;
+        }
+        if (!nativeCommands.capacity()) {
+            nativeCommands.reserve(16);
+        }
+        nativeCommands.push_back({target, std::move(commands)});
+        return true;
+    }
+
     MemoryBudget outputs{512ULL * 1024 * 1024};
     std::chrono::steady_clock::time_point lastUse;
 
@@ -60,20 +91,40 @@ struct DrawingDevice {
     }
 
     bool finish() noexcept {
-        if (!drawing) {
+        if (!drawing && nativeCommands.empty()) {
             return true;
         }
-        const auto status = commands->EndDraw();
-        commands->SetTarget(nullptr);
-        immediate->SwapDeviceContextState(previous.Get(), nullptr);
-        previous.Reset();
-        drawing = false;
+        HRESULT status = S_OK;
+        if (drawing) {
+            status = commands->EndDraw();
+            commands->SetTarget(nullptr);
+            immediate->SwapDeviceContextState(previous.Get(), nullptr);
+            previous.Reset();
+            drawing = false;
+        }
+        if (FAILED(status)) {
+            nativeCommands.clear();
+            return false;
+        }
+        if (!nativeCommands.empty()) {
+            // Recorded native draws touch independent retained widget outputs.
+            // Execute only after all D2D backgrounds, with one state boundary.
+            ComPtr<ID3DDeviceContextState> saved;
+            immediate->SwapDeviceContextState(nativeState.Get(), &saved);
+            for (const auto& command : nativeCommands) {
+                immediate->ExecuteCommandList(command.commands.Get(), FALSE);
+            }
+            immediate->ClearState();
+            immediate->SwapDeviceContextState(saved.Get(), nullptr);
+            nativeCommands.clear();
+        }
         lastUse = std::chrono::steady_clock::now();
-        return SUCCEEDED(status);
+        return true;
     }
 
     bool retire(uint32_t milliseconds) {
-        if (drawing || std::chrono::steady_clock::now() - lastUse < std::chrono::milliseconds(milliseconds)) {
+        if (drawing || recordingNative || !nativeCommands.empty() ||
+            std::chrono::steady_clock::now() - lastUse < std::chrono::milliseconds(milliseconds)) {
             return false;
         }
         // A saved D3D state owns its bound textures even after bitmap caches
@@ -81,6 +132,8 @@ struct DrawingDevice {
         // instead of modifying a live Direct2D context behind its state cache.
         commands.Reset();
         drawState.Reset();
+        nativeState.Reset();
+        nativeRecorder.Reset();
         previous.Reset();
         immediate.Reset();
         d2d->ClearResources(milliseconds);
@@ -214,9 +267,23 @@ public:
                 width_ = width;
                 height_ = height;
             }
+            if (domain_->hasNative(texture_.Get()) && !domain_->finish()) {
+                return nullptr;
+            }
+            nativeQueued_ = false;
             auto* commands = domain_->begin(target_.Get(), context);
             commands->SetUnitMode(D2D1_UNIT_MODE_DIPS);
             commands->SetDpi(float(96 * dpi), float(96 * dpi));
+
+            struct Painting {
+                bool& value;
+
+                ~Painting() {
+                    value = false;
+                }
+            } painting{painting_};
+
+            painting_ = true;
             if (!std::forward<Paint>(paint)(static_cast<ID2D1RenderTarget*>(commands), true)) {
                 domain_->finish();
                 return nullptr;
@@ -235,10 +302,61 @@ public:
         }
     }
 
+    bool nativePass(void* context, GpuSurface::NativePaint paint) {
+        if (!painting_ || nativeDrawing_ || nativeQueued_ || !paint || !domain_ || !texture_ ||
+            domain_->recordingNative) {
+            return false;
+        }
+        try {
+            if (!domain_->nativeRecorder) {
+                require(domain_->device->CreateDeferredContext(0, &domain_->nativeRecorder));
+            }
+            if (!nativeTarget_) {
+                require(domain_->device->CreateRenderTargetView(texture_.Get(), nullptr, &nativeTarget_));
+            }
+            if (!domain_->nativeState) {
+                ComPtr<ID3D11Device1> device;
+                require(domain_->device.As(&device));
+                const auto level = device->GetFeatureLevel();
+                require(device->CreateDeviceContextState(0, &level, 1, D3D11_SDK_VERSION, __uuidof(ID3D11Device),
+                                                         nullptr, &domain_->nativeState));
+            }
+
+            struct Recording {
+                bool& surface;
+                bool& shared;
+
+                ~Recording() {
+                    surface = false;
+                    shared = false;
+                }
+            } recording{nativeDrawing_, domain_->recordingNative};
+
+            nativeDrawing_ = true;
+            domain_->recordingNative = true;
+            if (!paint(context, domain_->device.Get(), domain_->nativeRecorder.Get(), nativeTarget_.Get())) {
+                domain_->nativeRecorder.Reset();
+                return false;
+            }
+            ComPtr<ID3D11CommandList> commands;
+            require(domain_->nativeRecorder->FinishCommandList(FALSE, &commands));
+            nativeQueued_ = domain_->enqueue(texture_.Get(), std::move(commands));
+            return nativeQueued_;
+        } catch (...) {
+            domain_->nativeRecorder.Reset();
+            nativeTarget_.Reset();
+            return false;
+        }
+    }
+
     void reset() {
         if (domain_) {
+            if (domain_->hasNative(texture_.Get())) {
+                domain_->finish();
+            }
             domain_->retire(0);
         }
+        nativeTarget_.Reset();
         target_.Reset();
         view_.Reset();
         texture_.Reset();
@@ -248,7 +366,11 @@ public:
     }
 
     bool retireIdleResources(uint32_t milliseconds) {
-        return !domain_ || domain_->retire(milliseconds);
+        const bool retired = !domain_ || domain_->retire(milliseconds);
+        if (retired) {
+            nativeTarget_.Reset();
+        }
+        return retired;
     }
 
 private:
@@ -258,6 +380,8 @@ private:
     ComPtr<ID3D11Texture2D> texture_;
     ComPtr<ID3D11ShaderResourceView> view_;
     ComPtr<ID2D1Bitmap1> target_;
+    ComPtr<ID3D11RenderTargetView> nativeTarget_;
+    bool painting_ = false, nativeDrawing_ = false, nativeQueued_ = false;
     uint32_t width_ = 0, height_ = 0;
 };
 
@@ -271,6 +395,10 @@ bool GpuSurface::matches(ID3D11Device* device, uint32_t width, uint32_t height) 
 
 ID3D11ShaderResourceView* GpuSurface::view() const {
     return impl_->view();
+}
+
+bool GpuSurface::nativePass(void* context, NativePaint paint) {
+    return impl_->nativePass(context, paint);
 }
 
 ID3D11ShaderResourceView* GpuSurface::renderImpl(ID3D11Device* device, ID3D11DeviceContext* context, uint32_t width,

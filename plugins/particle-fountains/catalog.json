@@ -54,5 +54,75 @@
     "name": "逐浪喷泉 12×2",
     "rows": 2,
     "columns": 12
+  },
+  {
+    "folder": "spectrum-4x1",
+    "id": "com.cyberdesktop.particles.fountain-spectrum.4x1",
+    "name": "粒子柱状频谱 4×1",
+    "rows": 1,
+    "columns": 4
+  },
+  {
+    "folder": "spectrum-6x1",
+    "id": "com.cyberdesktop.particles.fountain-spectrum.6x1",
+    "name": "粒子柱状频谱 6×1",
+    "rows": 1,
+    "columns": 6
+  },
+  {
+    "folder": "spectrum-8x1",
+    "id": "com.cyberdesktop.particles.fountain-spectrum.8x1",
+    "name": "粒子柱状频谱 8×1",
+    "rows": 1,
+    "columns": 8
+  },
+  {
+    "folder": "spectrum-10x1",
+    "id": "com.cyberdesktop.particles.fountain-spectrum.10x1",
+    "name": "粒子柱状频谱 10×1",
+    "rows": 1,
+    "columns": 10
+  },
+  {
+    "folder": "spectrum-12x1",
+    "id": "com.cyberdesktop.particles.fountain-spectrum.12x1",
+    "name": "粒子柱状频谱 12×1",
+    "rows": 1,
+    "columns": 12
+  },
+  {
+    "folder": "spectrum-4x2",
+    "id": "com.cyberdesktop.particles.fountain-spectrum.4x2",
+    "name": "粒子柱状频谱 4×2",
+    "rows": 2,
+    "columns": 4
+  },
+  {
+    "folder": "spectrum-6x2",
+    "id": "com.cyberdesktop.particles.fountain-spectrum.6x2",
+    "name": "粒子柱状频谱 6×2",
+    "rows": 2,
+    "columns": 6
+  },
+  {
+    "folder": "spectrum-8x2",
+    "id": "com.cyberdesktop.particles.fountain-spectrum.8x2",
+    "name": "粒子柱状频谱 8×2",
+    "rows": 2,
+    "columns": 8
+  },
+  {
+    "folder": "spectrum-10x2",
+    "id": "com.cyberdesktop.particles.fountain-spectrum.10x2",
+    "name": "粒子柱状频谱 10×2",
+    "rows": 2,
+    "columns": 10
+  },
+  {
+    "folder": "spectrum-12x2",
+    "id": "com.cyberdesktop.particles.fountain-spectrum.12x2",
+    "name": "粒子柱状频谱 12×2",
+    "rows": 2,
+    "columns": 12
   }
 ]

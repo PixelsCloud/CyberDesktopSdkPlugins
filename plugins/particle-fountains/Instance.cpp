@@ -22,6 +22,7 @@
 #include <stdexcept>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "plugins/beat-machine/AudioMotion.h"
 #include "plugins/particle-fountains/AudioResponse.h"
@@ -43,41 +44,50 @@ uint32_t initialSeed() {
 }
 
 cdsdk::Settings defaultSettings(Kind kind) {
-    auto result = cdsdk::modernSettings({{"particle_count",
-                                          CD_SETTING_INTEGER,
-                                          baseParticleCount(kind),
-                                          0,
-                                          {},
-                                          400,
-                                          double(maximumBaseParticles(kind))},
-                                         {"particle_density", CD_SETTING_NUMBER, 0, 1.5, {}, 1, 3},
-                                         {"particle_radius", CD_SETTING_NUMBER, 0, 1, {}, .35, 2.4},
-                                         {"motion_speed", CD_SETTING_NUMBER, 0, 1, {}, .5, 3},
-                                         {"music_reactive", CD_SETTING_TOGGLE, 1},
-                                         {"choreography", CD_SETTING_TOGGLE, 1},
-                                         {"random_choreography", CD_SETTING_TOGGLE, 1},
-                                         {"choreography_speed", CD_SETTING_NUMBER, 0, 1, {}, .5, 2},
-                                         {"beat_sync", CD_SETTING_TOGGLE, 1},
-                                         {"gain", CD_SETTING_NUMBER, 0, 1.8, {}, .25, 5},
-                                         {"reduced_motion", CD_SETTING_TOGGLE, 0},
-                                         {"tonal_particles", CD_SETTING_TOGGLE, 1}});
+    auto result =
+        cdsdk::modernSettings({{"particle_count",
+                                CD_SETTING_INTEGER,
+                                baseParticleCount(kind),
+                                0,
+                                {},
+                                400,
+                                double(maximumBaseParticles(kind))},
+                               {"particle_density", CD_SETTING_NUMBER, 0, 1.5, {}, 1, 3},
+                               {"particle_radius", CD_SETTING_NUMBER, 0, defaultParticleRadius(kind), {}, .35, 2.4},
+                               {"motion_speed", CD_SETTING_NUMBER, 0, 1, {}, .5, 3},
+                               {"music_reactive", CD_SETTING_TOGGLE, 1},
+                               {"choreography", CD_SETTING_TOGGLE, 1},
+                               {"random_choreography", CD_SETTING_TOGGLE, 1},
+                               {"choreography_speed", CD_SETTING_NUMBER, 0, 1, {}, .5, 2},
+                               {"beat_sync", CD_SETTING_TOGGLE, 1},
+                               {"gain", CD_SETTING_NUMBER, 0, 1.8, {}, .25, 5},
+                               {"reduced_motion", CD_SETTING_TOGGLE, 0},
+                               {"tonal_particles", CD_SETTING_TOGGLE, 1}});
     result.define({{"colored_lights", CD_SETTING_TOGGLE, 1},
                    {"lighting_mode", CD_SETTING_CHOICE, 0, 0, "streams", 0, 0, {"streams", "whole"}}});
     result.define({{"show_background", CD_SETTING_TOGGLE, 0}, {"show_shadow", CD_SETTING_TOGGLE, 0}});
+    if (kind == Kind::Spectrum) {
+        result.define({{"colored_lights", CD_SETTING_TOGGLE, 0},
+                       {"choreography", CD_SETTING_TOGGLE, 0},
+                       {"random_choreography", CD_SETTING_TOGGLE, 0}});
+    }
     return result;
 }
 
-Configuration configuration(const cdsdk::Settings& settings, uint32_t seed) {
-    return {
-        uint32_t(std::lround(double(settings.at("particle_count").integer) * settings.at("particle_density").number)),
-        float(settings.at("particle_radius").number),
-        float(settings.at("motion_speed").number),
-        uint32_t(settings.at("music_reactive").integer),
-        uint32_t(settings.at("choreography").integer),
-        float(settings.at("choreography_speed").number),
-        uint32_t(settings.at("beat_sync").integer),
-        uint32_t(settings.at("random_choreography").integer),
-        seed};
+Configuration configuration(const cdsdk::Settings& settings, uint32_t seed, uint32_t columns) {
+    Configuration result;
+    result.count =
+        uint32_t(std::lround(double(settings.at("particle_count").integer) * settings.at("particle_density").number));
+    result.radius = float(settings.at("particle_radius").number);
+    result.speed = float(settings.at("motion_speed").number);
+    result.musicReactive = uint32_t(settings.at("music_reactive").integer);
+    result.choreography = uint32_t(settings.at("choreography").integer);
+    result.choreographySpeed = float(settings.at("choreography_speed").number);
+    result.beatSync = uint32_t(settings.at("beat_sync").integer);
+    result.randomChoreography = uint32_t(settings.at("random_choreography").integer);
+    result.choreographySeed = seed;
+    result.spectrumColumns = columns;
+    return result;
 }
 }  // namespace
 
@@ -85,6 +95,7 @@ struct Instance::Impl {
     CdCreateContext context;
     cdsdk::Settings& settings;
     Kind kind;
+    uint32_t columns = 63;
     uint32_t choreographySeed = initialSeed();
     Renderer renderer;
     cdsdk::BackgroundChannel background;
@@ -99,7 +110,9 @@ struct Instance::Impl {
     uint64_t lastAudio = 0, sentBeat = 0;
     bool sentStale = true;
     uint32_t audioStatus = CD_DATA_LOADING;
-    Frame latest;
+    FrameView latest;
+    Frame retained;
+    cdsdk::BackgroundSnapshot displayed;
     CdRect safe{};
     bool hidden = false;
     uint32_t traceRemaining = 0;
@@ -123,6 +136,7 @@ Instance::Impl::Impl(const CdCreateContext& context, cdsdk::Settings& values)
       settings(values),
       kind(kindForId(context.plugin_id ? std::string_view(context.plugin_id) : std::string_view())),
       background(context) {
+    columns = spectrumColumnsForId(context.plugin_id ? std::string_view(context.plugin_id) : std::string_view());
     renderer.bind(context);
     redraw.bind(context);
     environment.bind(context);
@@ -143,14 +157,16 @@ Instance::Impl::Impl(const CdCreateContext& context, cdsdk::Settings& values)
         traceInterval = 33;
     }
     appearance();
-    const auto options = configuration(settings, choreographySeed);
-    background.create(makeWorker(kind, options), frameSnapshotBytes(options.count), 16666667);
+    const auto options = configuration(settings, choreographySeed, columns);
+    background.create(makeWorker(kind, options), frameSnapshotBytes(options.count), 1000000000ull / kPhysicsHz,
+                      CD_BACKGROUND_DISPLAY_PACED);
     subscribe();
     schedulePresentation();
 }
 
 void Instance::Impl::schedulePresentation() {
     if (frozen()) {
+        renderer.releaseGpuParticles();
         presentation.stop();
     } else if (presentation.start(16, environment.snapshot().monotonic_ms) != CD_OK) {
         throw std::runtime_error("Cannot schedule fountain presentation");
@@ -317,9 +333,17 @@ Instance::~Instance() {
 CdResult Instance::render(const CdFrame& frame) {
     auto& p = *impl_;
     {
-        const auto snapshot = p.background.acquire();
-        if (snapshot && !readFrameSnapshot(snapshot.bytes(), maximumParticles(p.kind), p.latest)) {
-            return CD_ERROR_BUFFER;
+        auto snapshot = p.background.acquire();
+        if (snapshot) {
+            FrameView view;
+            if (!readFrameView(snapshot.bytes(), maximumParticles(p.kind), view)) {
+                return CD_ERROR_BUFFER;
+            }
+            p.displayed = std::move(snapshot);
+            p.latest = view;
+            if (!p.retained.particles.empty()) {
+                std::vector<Particle>().swap(p.retained.particles);
+            }
         }
     }
     p.updates.beginFrame();
@@ -351,6 +375,9 @@ void Instance::setPaused(bool paused) {
     p.audioStatus = CD_DATA_LOADING;
     p.redraw.pause(paused);
     p.background.pause(p.frozen());
+    if (p.frozen()) {
+        p.renderer.releaseGpuParticles();
+    }
     if (!paused) {
         p.subscribe();
         p.schedulePresentation();
@@ -364,12 +391,22 @@ CdResult Instance::applySettings(const CdSettingValue* values, uint32_t count) {
     if (result != CD_OK) {
         return result;
     }
-    const auto before = configuration(settings, impl_->choreographySeed),
-               after = configuration(next, impl_->choreographySeed);
+    const auto before = configuration(settings, impl_->choreographySeed, impl_->columns),
+               after = configuration(next, impl_->choreographySeed, impl_->columns);
     const bool motion = next.at("reduced_motion").integer != settings.at("reduced_motion").integer;
     const bool music = before.musicReactive != after.musicReactive;
     if (before.count != after.count || impl_->background.replacing()) {
-        impl_->background.replace(makeWorker(impl_->kind, after), frameSnapshotBytes(after.count), 16666667);
+        if (impl_->displayed) {
+            // Preserve the displayed pose once, then release the lease so the
+            // retiring task can drain and admit the replacement asynchronously.
+            if (!readFrameSnapshot(impl_->displayed.bytes(), maximumParticles(impl_->kind), impl_->retained)) {
+                return CD_ERROR_BUFFER;
+            }
+            impl_->latest = {static_cast<const FrameHeader&>(impl_->retained), impl_->retained.particles};
+            impl_->displayed.reset();
+        }
+        impl_->background.replace(makeWorker(impl_->kind, after), frameSnapshotBytes(after.count),
+                                  1000000000ull / kPhysicsHz, CD_BACKGROUND_DISPLAY_PACED);
     } else if (before.radius != after.radius || before.speed != after.speed || music ||
                before.choreography != after.choreography || before.choreographySpeed != after.choreographySpeed ||
                before.beatSync != after.beatSync || before.randomChoreography != after.randomChoreography) {

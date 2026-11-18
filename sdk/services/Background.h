@@ -16,6 +16,10 @@
 #define CD_BACKGROUND_TICK 4u
 #define CD_BACKGROUND_SUSPEND 8u
 #define CD_BACKGROUND_ACTIVE 1u
+/* Opt-in visual simulation: host display policy may lengthen the periodic
+   callback interval. Input remains immediate; elapsed_ns retains fixed-step
+   catchup. Hosts predating this extension reject the flag. */
+#define CD_BACKGROUND_DISPLAY_PACED 1u
 
 #define CD_BACKGROUND_PAUSE 1u
 #define CD_BACKGROUND_RESUME 2u
@@ -84,7 +88,13 @@ typedef void(CD_CALL* CdBackgroundDestroy)(void* model_context);
    On failure, ownership stays with the caller. Callbacks must return and must
    not access UI/rendering/host services. No C++ object crosses this ABI. */
 typedef struct CdBackgroundTaskDesc {
-    uint32_t struct_size, version, snapshot_bytes, reserved;
+    uint32_t struct_size, version, snapshot_bytes;
+
+    union {
+        uint32_t flags;
+        uint32_t reserved; /* Source/ABI alias for older callers passing zero. */
+    };
+
     uint64_t period_ns;
     void* model_context;
     CdBackgroundExecute execute;

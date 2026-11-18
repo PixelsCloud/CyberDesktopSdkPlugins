@@ -2,6 +2,16 @@
 
 ## SDK 1.4.0 / CyberCanvas 1.2.0 (development validation)
 
+- Adds opt-in display-paced background periods with live 30/60 FPS host policy, while retaining immediate commands,
+  bounded catchup and each model's fixed physics step. Task descriptor layout stays unchanged; old `reserved = 0`
+  callers retain their scheduling. Flagged callers require the updated host. Fountains also retain snapshot leases
+  for direct rendering and copy the previous pose only when retiring a task for a particle-count change.
+
+- Pins static Box2D 3.2.0 with SIMD and single precision. Small worlds use one native worker and the host's bounded
+  executor. Joint frames, open-chain ghost endpoints and mouse picking retain facade semantics; revolute angular
+  bounds now follow Box2D's supported ±0.99π range and reject invalid input before native creation.
+  Fountain partitions target 450 bodies after CPU/private-memory comparisons; counts, solver steps and CCD stay intact.
+
 - Adds optional `render.scene3d.world`: bounded shared entities with one camera/depth, cross-object shadows, global transparency sorting and stable entity picking. Optional pinned Jolt 5.5.0 provides real 3D rigid bodies, CCD, hinge/distance constraints, fixed steps, interpolation, sleeping, impulses and checkpoints. ORBIT settings and the installed shared-world example expose both modes. Model export waits for the current epoch's completed readback instead of exporting a loading placeholder; full-preview backends are exclusive and can switch after unload. See [SCENE3D_WORLD.md](docs/SCENE3D_WORLD.md).
 
 - Adds optional `render.scene3d` ABI 1, isolated hardware PBR/glTF worker, public C++ facade, bounded capabilities/status, metadata animation choices, file-path settings editor, ORBIT plugin and explicit standalone GPU preview/export. Normal Desktop display does not read back pixels. See [SCENE3D.md](docs/SCENE3D.md).

@@ -12,11 +12,9 @@
 
 namespace koiplugin {
 cdsdk::Settings defaults(Spec spec) {
-    return cdsdk::modernSettings({{{"lighting", CD_SETTING_CHOICE, 0, 0, "theme", 0, 0, {"theme", "day", "night"}},
-                                   {"fish_count", CD_SETTING_INTEGER, spec.fishCount, 0, "", 1, 12},
+    return cdsdk::modernSettings({{{"fish_count", CD_SETTING_INTEGER, spec.fishCount, 0, "", 1, 12},
                                    {"mouse_behavior", CD_SETTING_CHOICE, 0, 0, "flee", 0, 0, {"flee", "follow"}},
                                    {"show_background", CD_SETTING_TOGGLE, 1},
-                                   {"blessings", CD_SETTING_TOGGLE, 1},
                                    {"swim_speed", CD_SETTING_NUMBER, 0, 1, "", .3, 2},
                                    {"motion_speed", CD_SETTING_NUMBER, 0, kDefaultMotionSpeed, "", .25, 4},
                                    {"shimmer", CD_SETTING_INTEGER, 65, 0, "", 0, 100},
@@ -33,7 +31,9 @@ cdsdk::Settings defaults(Spec spec) {
 
 namespace {
 struct Instance {
-    explicit Instance(Spec value) : spec(value), settings(defaults(value)), startupSeed(std::random_device{}()) {}
+    explicit Instance(Spec value) : spec(value), settings(defaults(value)), startupSeed(std::random_device{}()) {
+        scene.setBlessingsEnabled(false);
+    }
 
     Spec spec;
     cdsdk::Settings settings;
@@ -44,17 +44,11 @@ struct Instance {
     cdsdk::Timer timer;
     uint64_t lastTick = 0, lastPondFrame = 0;
     CdRect safe{};
-    bool paused = false, themeNight = false, lightingKnown = false, pressed = false;
+    bool paused = false, pressed = false;
     Vec pressPosition{};
-    double night = 0;
     double motionTime = 0;
     bool pondDirty = true;
     uint32_t startupSeed;
-
-    double targetNight() const {
-        const auto& mode = settings.at("lighting").text;
-        return mode == "night" || (mode == "theme" && themeNight) ? 1 : 0;
-    }
 
     void configure() {
         scene.configure(safe.width, safe.height, int(settings.at("fish_count").integer),
@@ -86,18 +80,12 @@ void CD_CALL tick(void* pointer, uint64_t now) noexcept {
         }
         const double seconds = now >= self.lastTick ? std::min(.15, (now - self.lastTick) / 1000.0) : 0;
         self.lastTick = now;
-        const int previousWord = self.scene.blessing().word;
         self.scene.advance(seconds, self.settings.at("swim_speed").number);
         self.motionTime += seconds * self.settings.at("motion_speed").number;
-        const double desired = self.targetNight();
-        self.night += std::clamp(desired - self.night, -seconds * .8, seconds * .8);
         const double pondInterval = 1000.0 / std::stoi(self.settings.at("frame_rate").text);
         const bool pondDue =
             !self.lastPondFrame || now < self.lastPondFrame || now - self.lastPondFrame >= pondInterval;
-        const auto& word = self.scene.blessing();
-        const bool textMotion = self.settings.at("blessings").integer && word.word >= 0 &&
-                                (self.scene.time() < 1.2 || word.age < 1.2 || word.age > kBlessingDuration - 1.3);
-        if (seconds > 0 && (pondDue || textMotion || word.word != previousWord)) {
+        if (seconds > 0 && pondDue) {
             self.redraw(pondDue);
         }
     } catch (...) {
@@ -109,8 +97,7 @@ CdResult subscribe(Instance& self, const cdsdk::Settings& settings, cdsdk::Timer
     if (self.paused || !settings.at("animation").integer) {
         return CD_OK;
     }
-    const uint32_t fps =
-        std::max(uint32_t(std::stoi(settings.at("frame_rate").text)), settings.at("blessings").integer ? 60u : 0u);
+    const uint32_t fps = uint32_t(std::stoi(settings.at("frame_rate").text));
     return timer.replace((1000 + fps - 1) / fps, tick, &self);
 }
 
@@ -131,19 +118,18 @@ CdResult CD_CALL render(void* pointer, const CdFrame* frame) noexcept {
             self.safe = {0, 0, frame->width / frame->device_pixel_ratio, frame->height / frame->device_pixel_ratio};
         }
         self.configure();
-        Appearance appearance{self.night,
+        Appearance appearance{0,
                               self.settings.at("shimmer").integer / 100.0,
                               float(self.settings.at("background_corner_radius").integer),
                               self.settings.at("leaves").integer != 0,
                               self.settings.at("flowers").integer != 0,
                               uint32_t(self.settings.at("color").integer),
                               self.settings.at("show_background").integer != 0,
-                              self.settings.at("blessings").integer != 0,
+                              false,
                               self.motionTime,
                               self.pondDirty};
         appearance.modern = true;
         appearance.style = cdsdk::widgetAppearance(self.settings);
-        appearance.fontFamily = self.settings.at("font_family").text;
         if (!self.renderer.render(self.scene, appearance, *frame, self.safe)) {
             return CD_ERROR_INTERNAL;
         }
@@ -174,15 +160,6 @@ void CD_CALL layout(void* pointer, const CdLayout* value) noexcept {
         safe.width = std::clamp(safe.width, 0.0, value->logical_width - safe.x);
         safe.height = std::clamp(safe.height, 0.0, value->logical_height - safe.y);
         self.safe = safe;
-        // C ABI 1 exposes theme text/accent colors, not a material name. Bright text
-        // means dark surface. Host sends a fresh layout when the theme color changes.
-        const double brightness =
-            value->text_color.r * .2126 + value->text_color.g * .7152 + value->text_color.b * .0722;
-        self.themeNight = brightness > 140;
-        if (!self.lightingKnown || !self.settings.at("animation").integer || self.paused) {
-            self.night = self.targetNight();
-            self.lightingKnown = true;
-        }
         self.pressed = false;
         self.scene.clearPointer();
         self.configure();
@@ -283,8 +260,7 @@ CdResult CD_CALL apply(void* pointer, const CdSettingValue* values, uint32_t cou
         }
 
         const bool resubscribe = next.at("animation").integer != self.settings.at("animation").integer ||
-                                 next.at("frame_rate").text != self.settings.at("frame_rate").text ||
-                                 next.at("blessings").integer != self.settings.at("blessings").integer;
+                                 next.at("frame_rate").text != self.settings.at("frame_rate").text;
         cdsdk::Timer replacement;
         if (resubscribe) {
             const auto subscribed = subscribe(self, next, replacement);
@@ -297,9 +273,6 @@ CdResult CD_CALL apply(void* pointer, const CdSettingValue* values, uint32_t cou
         }
         cdsdk::normalizeModernColors(next);
         self.settings = std::move(next);
-        if (!self.settings.at("animation").integer || self.paused) {
-            self.night = self.targetNight();
-        }
         self.configure();
         self.redraw();
         return CD_OK;

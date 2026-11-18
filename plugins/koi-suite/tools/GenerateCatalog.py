@@ -4,9 +4,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FIELDS = [
-    ("lighting", "昼夜模式", "Lighting", "CHOICE", 'text_default: "theme"',
-     [("theme", "跟随桌面主题", "Follow desktop theme"), ("day", "白天", "Day"), ("night", "黑夜", "Night")],
-     "跟随模式依据主题文字明暗选择昼夜；也可手动固定。", "Theme mode follows the desktop text contrast; manual day and night are available."),
     ("fish_count", "锦鲤数量", "Koi count", "INTEGER", "minimum: 1 maximum: 12 step: 1 integer_default: {count}", [],
      "只调整当前池塘的鱼群。", "Adjusts only this pond."),
     ("mouse_behavior", "鼠标交互", "Mouse interaction", "CHOICE", 'text_default: "flee"',
@@ -16,8 +13,6 @@ FIELDS = [
     ("show_background", "显示背景", "Show background", "TOGGLE", "bool_default: true", [],
      "关闭池水底色、水底石子与边框，保留锦鲤、水面波光、荷叶和荷花。",
      "Hide the water fill, submerged stones and border; retain fish, shimmer, lily pads and lotus blossoms."),
-    ("blessings", "显示祝福", "", "TOGGLE", "bool_default: true", [],
-     "50 个简体中文祝福词随机轮换；调试期间每约 6 秒出现一次，淡入、轻浮、淡出。", ""),
     ("swim_speed", "游动速度", "Swim speed", "NUMBER", "minimum: 0.3 maximum: 2 step: 0.1 number_default: 1", [], "", ""),
     ("shimmer", "水面波光强度", "Water shimmer", "INTEGER", "minimum: 0 maximum: 100 step: 1 integer_default: 65", [], "", ""),
     ("color", "锦鲤花纹颜色", "Koi marking color", "COLOR", "color_default: 0xDE593CFF", [], "保留白、金和墨色，仅调整红色花纹。", "Adjusts red markings; white, gold and black remain."),
@@ -46,10 +41,10 @@ def generate():
         size = f"{rows}x{columns}"
         plugin_id = f"com.cyberdesktop.koi.{size}"
         catalog.append(dict(id=plugin_id, folder=size, rows=rows, columns=columns, fishCount=count))
-        text = [f'id: "{plugin_id}"', f'name: "锦鲤池 {columns}×{rows}"', 'version: "1.1.1"',
+        text = [f'id: "{plugin_id}"', f'name: "锦鲤池 {columns}×{rows}"', 'version: "1.1.8"',
                 'author: "CyberDesktop / argonaut (procedural fish)"', 'abi_version: 1', 'entry: "plugin.dll"',
                 'preview: "preview.png"', 'content_padding: 4',
-                'description: "程序化锦鲤、水面波光、荷叶和荷花；昼夜随主题变化，独立设置与局部刷新。"',
+                'description: "程序化锦鲤、水面波光、荷叶和荷花；固定白天模式，独立设置与局部刷新。"',
                 f'footprint_rules {{ topology: RECT min_cells: {rows*columns} max_cells: {rows*columns} max_columns: {columns} max_rows: {rows} }}',
                 f'layouts {{ id: "{size}" name: "{columns}×{rows}（宽×高）" topology: RECT is_default: true allowed_rotations: 0']
         text.extend(f'  cells {{ a: {x} b: {y} }}' for y in range(rows) for x in range(columns))

@@ -1401,7 +1401,8 @@ QJsonObject audioWaveCameraTests(const QDir& output) {
     for (const auto* path : {"side", "orbit"}) {
         Engine scene(480, 300, hardware.AdapterLuid.LowPart, hardware.AdapterLuid.HighPart, 192ull << 20,
                      "builtin:audio-waves", output.filePath("cache"), options);
-        QJsonObject command{{"type", "audio-waves"}, {"camera_motion", true}, {"camera_path", path}};
+        QJsonObject command{
+            {"type", "audio-waves"}, {"camera_motion", true}, {"camera_path", path}, {"camera_flythrough", false}};
         std::array<double, 3> minimum{1000, 1000, 1000}, maximum{-1000, -1000, -1000};
         QJsonArray shots;
         for (int frame = 0; frame <= 360; ++frame) {
@@ -1467,6 +1468,159 @@ QJsonObject audioWaveCameraTests(const QDir& output) {
                                  {"shots", shots}});
     }
     return {{"paths", paths}};
+}
+
+QJsonObject audioWaveFramingTests(const QDir& output) {
+    const auto hardware = adapter();
+    const QJsonObject options{{"animate", true}, {"speed", 1},      {"fps", 30},          {"yaw", .65},
+                              {"pitch", .18},    {"distance", 3.7}, {"diagnostics", true}};
+    QJsonArray layouts;
+    for (const QSize size : {QSize{480, 600}, QSize{960, 300}, QSize{960, 600}}) {
+        Engine scene(unsigned(size.width()), unsigned(size.height()), hardware.AdapterLuid.LowPart,
+                     hardware.AdapterLuid.HighPart, 192ull << 20, "builtin:audio-waves", output.filePath("cache"),
+                     options);
+        QJsonObject command{
+            {"type", "audio-waves"}, {"camera_motion", true}, {"camera_path", "side"}, {"camera_flythrough", false}};
+        QJsonArray shots;
+        qint64 submissionNs = 0;
+        for (int frame = 0; frame <= 360; ++frame) {
+            QJsonArray bands;
+            for (int band = 0; band < 63; ++band) {
+                bands.append(.035 + .015 * std::sin(frame * .1 + band * .45));
+            }
+            command["bands"] = bands;
+            scene.worldCommand(command);
+            QElapsedTimer timer;
+            timer.start();
+            scene.render(frame / 30.);
+            submissionNs += timer.nsecsElapsed();
+            if (frame >= 240 && frame % 60 == 0) {
+                const auto image = capture(scene);
+                QRect ink;
+                for (int y = 0; y < image.height(); ++y) {
+                    for (int x = 0; x < image.width(); ++x) {
+                        if (qAlpha(image.pixel(x, y)) >= 48) {
+                            ink = ink.united(QRect(x, y, 1, 1));
+                        }
+                    }
+                }
+                const auto name = QString("framing-%1x%2-%3.png").arg(size.width()).arg(size.height()).arg(frame / 30);
+                require(image.save(output.filePath(name)), "Cannot save wave framing preview");
+                std::fprintf(stderr, "%dx%d t=%d fill=%.3fx%.3f effect=%s\n", size.width(), size.height(), frame / 30,
+                             double(ink.width()) / size.width(), double(ink.height()) / size.height(),
+                             QJsonDocument(scene.frameInformation().value("audioWaves").toObject())
+                                 .toJson(QJsonDocument::Compact)
+                                 .constData());
+                shots.append(QJsonObject{{"seconds", frame / 30},
+                                         {"width_fill", double(ink.width()) / size.width()},
+                                         {"height_fill", double(ink.height()) / size.height()},
+                                         {"file", name},
+                                         {"effect", scene.frameInformation().value("audioWaves")}});
+                require(ink.width() > size.width() * .7 && ink.height() > size.height() * .7,
+                        "Wave luminous body leaves excessive unused width or height");
+            }
+        }
+        layouts.append(QJsonObject{{"width", size.width()},
+                                   {"height", size.height()},
+                                   {"shots", shots},
+                                   {"cpu_submission_mean_ms", double(submissionNs) / 361000000.}});
+    }
+    Engine pulse(320, 200, hardware.AdapterLuid.LowPart, hardware.AdapterLuid.HighPart, 192ull << 20,
+                 "builtin:audio-waves", output.filePath("cache"), options);
+    QJsonArray burst, silence;
+    for (int band = 0; band < 63; ++band) {
+        burst.append(.08);
+        silence.append(0);
+    }
+    QJsonObject command{{"type", "audio-waves"}, {"camera_motion", false}, {"retention_seconds", 5}, {"bands", burst}};
+    for (int frame = 0; frame < 12; ++frame) {
+        pulse.worldCommand(command);
+        pulse.render(frame / 30.);
+    }
+    command["bands"] = silence;
+    double retained = 0;
+    for (int frame = 12; frame <= 210; ++frame) {
+        pulse.worldCommand(command);
+        pulse.render(frame / 30.);
+        if (frame == 105) {
+            retained = pulse.frameInformation().value("audioWaves").toObject().value("retainedActivity").toDouble();
+        }
+    }
+    require(retained > .02, "Wave rings disappear before their configured retention interval");
+    require(!pulse.needsFrame(), "Expired silent rings keep the fixed camera scene awake");
+    return {{"layouts", layouts}, {"retained_activity_at_3_5s", retained}, {"expired_idle", true}};
+}
+
+QJsonObject audioWaveFlightTests(const QDir& output) {
+    const auto hardware = adapter();
+    const QJsonObject options{{"animate", true}, {"speed", 1}, {"fps", 30}, {"diagnostics", true}};
+    QJsonArray styles;
+    for (const auto* style : {"tunnel", "halo", "vortex"}) {
+        Engine scene(480, 300, hardware.AdapterLuid.LowPart, hardware.AdapterLuid.HighPart, 192ull << 20,
+                     "builtin:audio-waves", output.filePath("cache"), options);
+        QJsonObject command{
+            {"type", "audio-waves"}, {"style", style}, {"camera_motion", true}, {"camera_flythrough", true}};
+        QJsonArray shots;
+        int insideFrames = 0;
+        double nearest = 1000, firstAxis = 1000, lastAxis = -1000;
+        double firstNormalized = 1000, lastNormalized = -1000;
+        for (int frame = 0; frame <= 900; ++frame) {
+            QJsonArray bands;
+            for (int band = 0; band < 63; ++band) {
+                bands.append(.025 + .02 * std::sin(frame * .07 + band * .4));
+            }
+            command["bands"] = bands;
+            scene.worldCommand(command);
+            scene.render(frame / 30.);
+            const auto camera = scene.frameInformation().value("audioWaves").toObject();
+            const auto eye = camera.value("cameraEye").toArray();
+            const double distance = camera.value("cameraViewDistance").toDouble();
+            require(std::isfinite(distance) && distance > .03, "Flythrough camera has a degenerate viewing direction");
+            nearest = std::min(nearest, distance);
+            if (camera.value("cameraInside").toBool()) {
+                ++insideFrames;
+                const int axis = QString::fromLatin1(style) == "tunnel" ? 0
+                                 : QString::fromLatin1(style) == "halo" ? 2
+                                                                        : 1;
+                firstAxis = std::min(firstAxis, eye[axis].toDouble());
+                lastAxis = std::max(lastAxis, eye[axis].toDouble());
+                const double extent = axis == 0 ? camera.value("tunnelLength").toDouble() : axis == 2 ? 4.4 : 4.8;
+                const double normalized = eye[axis].toDouble() / extent;
+                firstNormalized = std::min(firstNormalized, normalized);
+                lastNormalized = std::max(lastNormalized, normalized);
+            }
+            if (frame % 180 == 0) {
+                const auto image = capture(scene);
+                int visible = 0;
+                for (int y = 0; y < image.height(); ++y) {
+                    for (int x = 0; x < image.width(); ++x) {
+                        const auto pixel = image.pixel(x, y);
+                        require(std::max({qRed(pixel), qGreen(pixel), qBlue(pixel)}) <= qAlpha(pixel),
+                                "Near-plane crossing broke premultiplied transparency");
+                        visible += qAlpha(pixel) > 8;
+                    }
+                }
+                const auto file = QString("flight-%1-%2.png").arg(style).arg(frame / 30);
+                require(image.save(output.filePath(file)), "Cannot save internal camera preview");
+                if (visible <= 50) {
+                    std::fprintf(stderr, "%s t=%d visible=%d effect=%s\n", style, frame / 30, visible,
+                                 QJsonDocument(camera).toJson(QJsonDocument::Compact).constData());
+                }
+                require(visible > 50, "Flythrough camera lost the entire scene");
+                shots.append(QJsonObject{{"seconds", frame / 30}, {"effect", camera}, {"file", file}});
+            }
+        }
+        require(insideFrames > 120 && firstNormalized < 0 && lastNormalized > 0 &&
+                    lastNormalized - firstNormalized > .5 && nearest < 1,
+                "Camera did not enter and traverse the ring field");
+        styles.append(QJsonObject{{"style", style},
+                                  {"inside_frames", insideFrames},
+                                  {"axis_travel", lastAxis - firstAxis},
+                                  {"normalized_axis_travel", lastNormalized - firstNormalized},
+                                  {"nearest_view_distance", nearest},
+                                  {"shots", shots}});
+    }
+    return {{"styles", styles}};
 }
 
 QJsonObject audioWaveBenchmark(QSize size = {480, 300}) {
@@ -1654,7 +1808,8 @@ int main(int argc, char** argv) {
                     mode == "world-endurance" || mode == "world-faults" || mode == "fountain" ||
                     mode == "fountain-benchmark" || mode == "fountain-rhythm" || mode == "audio-waves" ||
                     mode == "audio-waves-benchmark" || mode == "audio-waves-reference" ||
-                    mode == "audio-waves-camera" || mode == "fountain-motion" || mode == "recovery",
+                    mode == "audio-waves-camera" || mode == "audio-waves-framing" || mode == "fountain-motion" ||
+                    mode == "audio-waves-flight" || mode == "recovery",
                 "Unknown Scene3D test mode");
         if (mode == "lifecycle" || mode == "endurance" || mode == "world-endurance") {
             const auto amount = application.arguments().value(3).toUInt();
@@ -1666,8 +1821,10 @@ int main(int argc, char** argv) {
                                 : mode == "fountain-motion" ? fountainMotion(output)
                                 : mode == "audio-waves-reference"
                                     ? audioWaveReference(output, application.arguments().value(3))
-                                : mode == "audio-waves-camera" ? audioWaveCameraTests(output)
-                                : mode == "audio-waves"        ? audioWaveTests(output)
+                                : mode == "audio-waves-flight"  ? audioWaveFlightTests(output)
+                                : mode == "audio-waves-framing" ? audioWaveFramingTests(output)
+                                : mode == "audio-waves-camera"  ? audioWaveCameraTests(output)
+                                : mode == "audio-waves"         ? audioWaveTests(output)
                                 : mode == "audio-waves-benchmark"
                                     ? audioWaveBenchmark(application.arguments().value(3) == "large" ? QSize{960, 600}
                                                                                                      : QSize{480, 300})

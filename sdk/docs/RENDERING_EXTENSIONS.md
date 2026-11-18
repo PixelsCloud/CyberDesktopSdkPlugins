@@ -78,7 +78,8 @@ the plugin C ABI remains 1. Use `active()` to stop idle scheduling; a stationary
 while a new velocity, awake dynamic body or queued command can resume simulation.
 
 The optional `RevoluteOptions` overload adds relative angle limits (radians), a motor speed (radians/second),
-and a maximum torque (N*m). Limits are relative to the pose when the joint is created. The original four-argument
+and a maximum torque (N*m). Limits are relative to the pose when the joint is created and must fit Box2D 3.2's
+supported range of ±0.99π; out-of-range values throw before creating a native joint. The original four-argument
 overload remains available. `revoluteMotor(joint, speed, maximumTorque)` changes the drive atomically; zero speed
 holds a load within the torque budget. A continuously driven hard stop has Box2D angular solver slop; servo motion
 should slow near the target rather than continuously pushing against its stop. These options require matching
@@ -377,3 +378,22 @@ Core contract tests are selected by `scripts/verify-rendering-engine.ps1` in the
 after 500 lifecycle cycles. Output records private bytes/handles separately from logical resource budgets. A short run
 does not satisfy the 30-minute/two-hour gate. The repository execution record lists passed, unrun and external-environment
 checks; generating archives is not public publication or evidence of every hardware/OS combination.
+
+
+## Optional native GPU passes
+
+`render.gpu.pass` v1 is an optional final operation after a balanced main-output
+Canvas frame. Its synchronous callback receives a borrowed D3D11 **deferred**
+context and the retained output RTV. It records commands only; it must not keep
+these borrowed pointers, finish the command list, or submit to the immediate
+context. No callback survives the call. The host owns command-list completion,
+bounded queuing, Direct2D/native ordering and full pipeline-state restoration.
+Recorded work finishes before the host consumes the output. Repainting/resetting
+the same retained output drains its earlier work before replacement. No new
+worker thread is created. CPU/export sessions return `CD_ERROR_UNSUPPORTED`.
+
+Device-local private caches must use the rendering account and release obsolete
+sizes/devices. Queued resources must retain their COM allocation lease. A failed
+callback records no draw and may use the existing Canvas path; older hosts need
+no changes. `nativeGpuPasses` distinguishes successfully recorded native passes
+from ordinary Direct2D GPU frames. It is not a GPU execution-time measurement.

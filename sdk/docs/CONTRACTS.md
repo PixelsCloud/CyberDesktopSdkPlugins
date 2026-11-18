@@ -29,6 +29,17 @@ anchors time again; hidden time must not be replayed.
 An initially paused task or an explicit paused reset may publish one static frame
 with zero elapsed time. Ordinary input and periodic simulation remain disabled.
 
+`CdBackgroundTaskDesc.flags` aliases the former reserved word without changing
+the C layout. Zero retains the original scheduling. `CD_BACKGROUND_DISPLAY_PACED`
+opts a visual model into the host's animation frame-rate policy: its period is
+the greater of its request and the display-policy interval. A live policy change
+does not reset model state, generations or time anchors. Immediate commands still
+execute in order and their elapsed time advances physics; for opted-in tasks the
+next periodic callback counts from the last advance, allowing input to replace a
+periodic wake. Simulation retains its own fixed step and catchup limits. This flag
+requires the updated host; older hosts reject it. The independent reference host
+accepts the flag but has no display policy, so it uses the requested period.
+
 Each snapshot supports up to 1 MiB; the host retains its 64 MiB aggregate pool
 budget and allocates four slots at the size requested by the task. Existing tasks
 keep their requested sizes; the larger limit does not enlarge their allocations.

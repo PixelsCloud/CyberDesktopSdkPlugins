@@ -113,6 +113,7 @@ struct World::Impl {
     struct JointRecord {
         b2JointId native;
         Body first, second;
+        bool mouse = false;
     };
 
     WorldOptions options;
@@ -143,6 +144,9 @@ struct World::Impl {
         tracePhases = phaseTrace && std::string_view(phaseTrace) == "1";
         auto definition = b2DefaultWorldDef();
         definition.gravity = vector(value.gravity);
+        // Independent worlds use the host's bounded executor, not one task
+        // pool per small world in Box2D 3.2.
+        definition.workerCount = 1;
         number(value.fixedStep, 1. / 240, 1. / 30);
         if (!value.substeps || value.substeps > 16 || !value.maximumSteps || value.maximumSteps > 16 ||
             !value.maximumBodies || value.maximumBodies > 8192 || value.maximumDynamicBodies > value.maximumBodies ||
@@ -226,7 +230,7 @@ struct World::Impl {
         phaseTotals.collide += sample.collide;
         phaseTotals.solve += sample.solve;
         phaseTotals.prepareConstraints += sample.prepareConstraints;
-        phaseTotals.solveConstraints += sample.solveConstraints;
+        phaseTotals.constraints += sample.constraints;
         phaseTotals.transforms += sample.transforms;
         phaseTotals.refit += sample.refit;
         phaseTotals.bullets += sample.bullets;
@@ -235,9 +239,8 @@ struct World::Impl {
                          "physics-phases bodies=%zu samples=300 mean_cpu_ms: step=%.4f pairs=%.4f collide=%.4f "
                          "solve=%.4f prepare=%.4f constraints=%.4f transforms=%.4f refit=%.4f bullets=%.4f\n",
                          bodies.size(), phaseTotals.step / 300, phaseTotals.pairs / 300, phaseTotals.collide / 300,
-                         phaseTotals.solve / 300, phaseTotals.prepareConstraints / 300,
-                         phaseTotals.solveConstraints / 300, phaseTotals.transforms / 300, phaseTotals.refit / 300,
-                         phaseTotals.bullets / 300);
+                         phaseTotals.solve / 300, phaseTotals.prepareConstraints / 300, phaseTotals.constraints / 300,
+                         phaseTotals.transforms / 300, phaseTotals.refit / 300, phaseTotals.bullets / 300);
         }
     }
 
@@ -250,6 +253,9 @@ struct World::Impl {
 
     Shape registerShape(b2ShapeId native, Body body, std::vector<Point> vertices, double radius, Material material,
                         bool destroyOnFailure = true) {
+        if (!b2Shape_IsValid(native)) {
+            throw std::invalid_argument("Box2D rejected shape geometry");
+        }
         Shape value;
         try {
             value.id = handle();
@@ -284,10 +290,13 @@ struct World::Impl {
         }
     }
 
-    Joint registerJoint(b2JointId native, Body first, Body second) {
+    Joint registerJoint(b2JointId native, Body first, Body second, bool mouse = false) {
+        if (!b2Joint_IsValid(native)) {
+            throw std::invalid_argument("Box2D rejected joint definition");
+        }
         try {
             const Joint value{handle()};
-            joints.emplace(value.id, JointRecord{native, first, second});
+            joints.emplace(value.id, JointRecord{native, first, second, mouse});
             return value;
         } catch (...) {
             b2DestroyJoint(native);
@@ -371,6 +380,14 @@ void BodyBatch::forces(std::span<const IndexedForce> values) {
     }
 }
 
+void BodyBatch::impulse(uint32_t index, Point value) {
+    if (!impl_) {
+        throw std::logic_error("Physics body batch is not bound");
+    }
+    const auto owner = impl_->check();
+    b2Body_ApplyLinearImpulseToCenter(impl_->bodies.at(index), vector(value), true);
+}
+
 void BodyBatch::linearStates(std::span<const uint32_t> indices, std::span<LinearState> output) const {
     if (!impl_ || indices.size() != output.size()) {
         throw std::invalid_argument("Physics body batch output must match its indices");
@@ -421,7 +438,7 @@ Body World::createBody(BodyOptions options) {
     definition.linearDamping = number(options.linearDamping, 0, 1000);
     definition.angularDamping = number(options.angularDamping, 0, 1000);
     definition.gravityScale = number(options.gravityScale, -100, 100);
-    definition.fixedRotation = options.fixedRotation;
+    definition.motionLocks.angularZ = options.fixedRotation;
     definition.isBullet = options.bullet;
     definition.enableSleep = options.sleepingAllowed;
     const Body value{handle()};
@@ -551,14 +568,21 @@ std::vector<Shape> World::chain(Body body, std::span<const Point> vertices, bool
         }
     }
     auto definition = b2DefaultChainDef();
-    definition.points = points.data();
-    definition.count = int(points.size());
+    definition.points = points.data() + (loop ? 0 : 1);
+    definition.pointCount = int(points.size()) - (loop ? 0 : 2);
+    if (!loop) {
+        definition.ghost1 = points.front();
+        definition.ghost2 = points.back();
+    }
     definition.isLoop = loop;
     definition.filter = shape.filter;
     definition.materials = &shape.material;
     definition.materialCount = 1;
     definition.enableSensorEvents = impl_->options.collectEvents;
     const auto native = b2CreateChain(record.native, &definition);
+    if (!b2Chain_IsValid(native)) {
+        throw std::invalid_argument("Box2D rejected chain geometry");
+    }
     std::vector<Shape> result;
     try {
         std::vector<b2ShapeId> segments(size_t(b2Chain_GetSegmentCount(native)));
@@ -584,10 +608,10 @@ Joint World::distance(Body first, Body second, Point anchorFirst, Point anchorSe
                       double damping) {
     impl_->jointCapacity(first, second);
     auto definition = b2DefaultDistanceJointDef();
-    definition.bodyIdA = impl_->body(first).native;
-    definition.bodyIdB = impl_->body(second).native;
-    definition.localAnchorA = vector(anchorFirst);
-    definition.localAnchorB = vector(anchorSecond);
+    definition.base.bodyIdA = impl_->body(first).native;
+    definition.base.bodyIdB = impl_->body(second).native;
+    definition.base.localFrameA.p = vector(anchorFirst);
+    definition.base.localFrameB.p = vector(anchorSecond);
     definition.length = number(length, .005, 10000);
     definition.hertz = number(hertz, 0, 120);
     definition.enableSpring = hertz > 0;
@@ -602,14 +626,15 @@ Joint World::revolute(Body first, Body second, Point anchorFirst, Point anchorSe
 Joint World::revolute(Body first, Body second, Point anchorFirst, Point anchorSecond, RevoluteOptions options) {
     impl_->jointCapacity(first, second);
     auto definition = b2DefaultRevoluteJointDef();
-    definition.bodyIdA = impl_->body(first).native;
-    definition.bodyIdB = impl_->body(second).native;
-    definition.localAnchorA = vector(anchorFirst);
-    definition.localAnchorB = vector(anchorSecond);
-    definition.referenceAngle = number(state(second).angle - state(first).angle);
+    definition.base.bodyIdA = impl_->body(first).native;
+    definition.base.bodyIdB = impl_->body(second).native;
+    definition.base.localFrameA.p = vector(anchorFirst);
+    definition.base.localFrameB.p = vector(anchorSecond);
+    definition.base.localFrameB.q = b2MakeRot(number(state(first).angle - state(second).angle));
     definition.enableLimit = options.limit;
-    definition.lowerAngle = number(options.lowerAngle, -std::numbers::pi, std::numbers::pi);
-    definition.upperAngle = number(options.upperAngle, options.lowerAngle, std::numbers::pi);
+    constexpr double limit = .99 * std::numbers::pi;
+    definition.lowerAngle = number(options.lowerAngle, -limit, limit);
+    definition.upperAngle = number(options.upperAngle, options.lowerAngle, limit);
     definition.enableMotor = options.motor;
     definition.motorSpeed = number(options.motorSpeed, -1000, 1000);
     definition.maxMotorTorque = number(options.maximumTorque, 0, 1e6);
@@ -626,7 +651,7 @@ void World::revoluteMotor(Joint joint, double speed, double maximumTorque) {
         throw std::invalid_argument("Expected a revolute joint");
     }
     const auto nativeSpeed = number(speed, -1000, 1000), torque = number(maximumTorque, 0, 1e6);
-    b2RevoluteJoint_SetMotorSpeed(record.native, nativeSpeed);
+    b2RevoluteJoint_SetTargetMotorSpeed(record.native, nativeSpeed);
     b2RevoluteJoint_SetMaxMotorTorque(record.native, torque);
     b2RevoluteJoint_EnableMotor(record.native, true);
     wake(record.second);
@@ -641,12 +666,13 @@ Joint World::prismatic(Body first, Body second, Point anchorFirst, Point anchorS
         throw std::invalid_argument("Prismatic axis must be nonzero");
     }
     auto definition = b2DefaultPrismaticJointDef();
-    definition.bodyIdA = impl_->body(first).native;
-    definition.bodyIdB = impl_->body(second).native;
-    definition.localAnchorA = vector(anchorFirst);
-    definition.localAnchorB = vector(anchorSecond);
-    definition.localAxisA = {float(direction.x / length), float(direction.y / length)};
-    definition.referenceAngle = number(state(second).angle - state(first).angle);
+    definition.base.bodyIdA = impl_->body(first).native;
+    definition.base.bodyIdB = impl_->body(second).native;
+    definition.base.localFrameA.p = vector(anchorFirst);
+    definition.base.localFrameB.p = vector(anchorSecond);
+    const float axisAngle = float(std::atan2(direction.y, direction.x));
+    definition.base.localFrameA.q = b2MakeRot(axisAngle);
+    definition.base.localFrameB.q = b2MakeRot(number(axisAngle + state(first).angle - state(second).angle));
     definition.enableLimit = options.limit;
     definition.lowerTranslation = number(options.lowerTranslation, -10000, 10000);
     definition.upperTranslation = number(options.upperTranslation, options.lowerTranslation, 10000);
@@ -666,7 +692,7 @@ void World::prismaticMotor(Joint joint, double speed, double maximumForce) {
         throw std::invalid_argument("Expected a prismatic joint");
     }
     const auto nativeSpeed = number(speed, -1000, 1000), force = number(maximumForce, 0, 1e6);
-    b2PrismaticJoint_SetMotorSpeed(record.native, nativeSpeed);
+    b2PrismaticJoint_SetTargetMotorSpeed(record.native, nativeSpeed);
     b2PrismaticJoint_SetMaxMotorForce(record.native, force);
     b2PrismaticJoint_EnableMotor(record.native, true);
     wake(record.second);
@@ -677,23 +703,27 @@ Joint World::mouse(Body ground, Body body, Point target, double maximumForce, do
     if (impl_->body(ground).type != BodyType::Static || impl_->body(body).type != BodyType::Dynamic) {
         throw std::invalid_argument("Mouse joint requires static ground and dynamic body");
     }
-    auto definition = b2DefaultMouseJointDef();
-    definition.bodyIdA = impl_->body(ground).native;
-    definition.bodyIdB = impl_->body(body).native;
-    definition.target = vector(target);
-    definition.maxForce = number(maximumForce, .001);
-    definition.hertz = number(hertz, .01, 120);
-    definition.dampingRatio = number(damping, 0, 10);
+    auto definition = b2DefaultMotorJointDef();
+    definition.base.bodyIdA = impl_->body(ground).native;
+    definition.base.bodyIdB = impl_->body(body).native;
+    const auto worldTarget = vector(target);
+    definition.base.localFrameA.p = b2Body_GetLocalPoint(definition.base.bodyIdA, worldTarget);
+    definition.base.localFrameB.p = b2Body_GetLocalPoint(definition.base.bodyIdB, worldTarget);
+    definition.maxSpringForce = number(maximumForce, .001);
+    definition.linearHertz = number(hertz, .01, 120);
+    definition.linearDampingRatio = number(damping, 0, 10);
     wake(body);
-    return impl_->registerJoint(b2CreateMouseJoint(impl_->world, &definition), ground, body);
+    return impl_->registerJoint(b2CreateMotorJoint(impl_->world, &definition), ground, body, true);
 }
 
 void World::mouseTarget(Joint joint, Point target) {
     const auto& record = impl_->joint(joint);
-    if (b2Joint_GetType(record.native) != b2_mouseJoint) {
+    if (!record.mouse) {
         throw std::invalid_argument("Expected a mouse joint");
     }
-    b2MouseJoint_SetTarget(record.native, vector(target));
+    auto frame = b2Joint_GetLocalFrameA(record.native);
+    frame.p = b2Body_GetLocalPoint(impl_->body(record.first).native, vector(target));
+    b2Joint_SetLocalFrameA(record.native, frame);
     wake(record.second);
 }
 
@@ -788,6 +818,14 @@ void World::wake(Body body) {
     b2Body_SetAwake(impl_->body(body).native, true);
 }
 
+void World::sleep(Body body) {
+    const auto native = impl_->body(body).native;
+    b2Body_SetAwake(native, false);
+    if (impl_->options.captureInterpolation) {
+        impl_->previousStates.at(size_t(native.index1)) = state(body);
+    }
+}
+
 void World::enabled(Body body, bool value) {
     const auto native = impl_->body(body).native;
     if (value) {
@@ -817,7 +855,7 @@ void World::linearStates(std::span<const Body> bodies, std::span<LinearState> ou
 }
 
 Point World::centerOfMass(Body body) const {
-    return physics::point(b2Body_GetWorldCenterOfMass(impl_->body(body).native));
+    return physics::point(b2Body_GetWorldCenter(impl_->body(body).native));
 }
 
 BodyState World::interpolated(Body body) const {
@@ -984,7 +1022,7 @@ std::vector<Shape> World::query(Rect area, uint64_t mask) const {
     auto filter = b2DefaultQueryFilter();
     filter.maskBits = mask;
     b2World_OverlapAABB(
-        impl_->world, {lower, upper}, filter,
+        impl_->world, b2Pos_zero, {lower, upper}, filter,
         [](b2ShapeId id, void* ptr) {
             auto& context = *static_cast<Context*>(ptr);
             const auto shape = context.impl->shape(id);
@@ -1039,6 +1077,10 @@ std::vector<DebugShape> World::debugShapes() const {
     return result;
 }
 
+uint64_t allocatedBytes() {
+    return b2GetByteCount();
+}
+
 PhysicsStats World::stats() const {
     impl_->check();
     return {impl_->bodies.size(),
@@ -1056,7 +1098,7 @@ std::vector<DebugBody> World::debugBodies() const {
     impl_->check();
     std::vector<DebugBody> result;
     for (const auto& [id, record] : impl_->bodies) {
-        result.push_back({impl_->state({id}), physics::point(b2Body_GetWorldCenterOfMass(record.native))});
+        result.push_back({impl_->state({id}), physics::point(b2Body_GetWorldCenter(record.native))});
     }
     std::sort(result.begin(), result.end(), [](const auto& first, const auto& second) {
         return first.state.body.id < second.state.body.id;
@@ -1068,12 +1110,11 @@ std::vector<DebugJoint> World::debugJoints() const {
     impl_->check();
     std::vector<DebugJoint> result;
     for (const auto& [id, record] : impl_->joints) {
-        const bool mouse = b2Joint_GetType(record.native) == b2_mouseJoint;
+        const bool mouse = record.mouse;
         const auto first =
-            mouse ? b2MouseJoint_GetTarget(record.native)
-                  : b2Body_GetWorldPoint(impl_->body(record.first).native, b2Joint_GetLocalAnchorA(record.native));
+            b2Body_GetWorldPoint(impl_->body(record.first).native, b2Joint_GetLocalFrameA(record.native).p);
         const auto second =
-            b2Body_GetWorldPoint(impl_->body(record.second).native, b2Joint_GetLocalAnchorB(record.native));
+            b2Body_GetWorldPoint(impl_->body(record.second).native, b2Joint_GetLocalFrameB(record.native).p);
         result.push_back({{id}, record.first, record.second, physics::point(first), physics::point(second), mouse});
     }
     return result;

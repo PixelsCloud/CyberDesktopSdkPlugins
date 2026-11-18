@@ -8,7 +8,7 @@
     "crt": "MT",
     "license": "MIT",
     "cyberCanvas": "1.2.0",
-    "box2d": "3.1.1",
+    "box2d": "3.2.0",
     "thorvg": "1.0.6#1 (SDK overlay; CPU SVG/Lottie)",
     "nlohmannJson": "3.12.0",
     "fastNoiseLite": "1.1.1 (SDK overlay; MIT)",

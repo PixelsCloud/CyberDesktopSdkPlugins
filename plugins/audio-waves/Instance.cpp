@@ -19,11 +19,34 @@
 
 namespace cd::audiowaves {
 namespace {
-constexpr auto kKeys = std::to_array<const char*>(
-    {"playing",     "music_reactive", "gain",     "density", "point_size", "glow",          "amplitude",
-     "propagation", "speed",          "fps",      "theme",   "color",      "accent",        "interactive",
-     "yaw",         "pitch",          "distance", "style",   "beat_sync",  "camera_motion", "camera_speed",
-     "scene_drag",  "line_width",     "exposure", "fill",    "camera_path"});
+constexpr auto kKeys = std::to_array<const char*>({"playing",
+                                                   "music_reactive",
+                                                   "gain",
+                                                   "density",
+                                                   "point_size",
+                                                   "glow",
+                                                   "amplitude",
+                                                   "propagation",
+                                                   "speed",
+                                                   "fps",
+                                                   "theme",
+                                                   "color",
+                                                   "accent",
+                                                   "interactive",
+                                                   "yaw",
+                                                   "pitch",
+                                                   "distance",
+                                                   "style",
+                                                   "beat_sync",
+                                                   "camera_motion",
+                                                   "camera_speed",
+                                                   "scene_drag",
+                                                   "line_width",
+                                                   "exposure",
+                                                   "fill",
+                                                   "camera_path",
+                                                   "retention_seconds",
+                                                   "camera_flythrough"});
 }
 
 struct Instance::Impl {
@@ -77,6 +100,7 @@ Instance::Instance(const CdCreateContext& context)
                {"glow", CD_SETTING_NUMBER, 0, 1, {}, 0, 2},
                {"amplitude", CD_SETTING_NUMBER, 0, 1, {}, .25, 2},
                {"propagation", CD_SETTING_NUMBER, 0, 1, {}, .5, 2},
+               {"retention_seconds", CD_SETTING_NUMBER, 0, 5, {}, 2, 12},
                {"speed", CD_SETTING_NUMBER, 0, 1, {}, .25, 1.5},
                {"fps", CD_SETTING_CHOICE, 0, 0, "30", 0, 0, {"30", "60"}},
                {"theme", CD_SETTING_CHOICE, 0, 0, "color", 0, 0, {"color", "light", "dark"}},
@@ -89,6 +113,7 @@ Instance::Instance(const CdCreateContext& context)
                {"style", CD_SETTING_CHOICE, 0, 0, "tunnel", 0, 0, {"tunnel", "halo", "vortex"}},
                {"beat_sync", CD_SETTING_TOGGLE, 1},
                {"camera_motion", CD_SETTING_TOGGLE, 1},
+               {"camera_flythrough", CD_SETTING_TOGGLE, 1},
                {"camera_speed", CD_SETTING_NUMBER, 0, 1, {}, .25, 2},
                {"scene_drag", CD_SETTING_CHOICE, 0, 0, "shift", 0, 0, {"shift", "always"}}},
       impl_(std::make_unique<Impl>(context)) {
@@ -115,7 +140,7 @@ CdResult Instance::configure(const cdsdk::Settings& values) {
     if (!values.at("playing").integer || impl_->paused) {
         options.flags |= CD_SCENE3D_PAUSED;
     }
-    options.bounds = {6, 6, std::max(1., impl_->width - 12), std::max(1., impl_->height - 12)};
+    options.bounds = {0, 0, impl_->width, impl_->height};
     options.fps = values.at("fps").text == "60" ? 60 : 30;
     options.animation_speed = values.at("speed").number;
     options.yaw = values.at("yaw").number;
@@ -151,11 +176,11 @@ void Instance::submit() {
                           {"camera_path", settings.at("camera_path").text},
                           {"light", settings.at("theme").text == "light"}};
     for (const auto* key : {"gain", "density", "point_size", "glow", "amplitude", "propagation", "camera_speed",
-                            "line_width", "exposure"}) {
+                            "line_width", "exposure", "retention_seconds"}) {
         packet[key] = settings.at(key).number;
     }
     packet["fill"] = settings.at("fill").number / 100;
-    for (const auto* key : {"beat_sync", "camera_motion"}) {
+    for (const auto* key : {"beat_sync", "camera_motion", "camera_flythrough"}) {
         packet[key] = settings.at(key).integer != 0;
     }
     for (const auto* key : {"color", "accent"}) {

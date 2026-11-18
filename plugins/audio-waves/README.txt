@@ -1,6 +1,7 @@
-Audio Waves 0.3.0 — real-time procedural 3D music visualization
+Audio Waves 0.4.0 — real-time procedural 3D music visualization
 
-4x2, 4x4 or 8x4 cells; all four outer edges retain 6 logical px.
+4x2, 4x4 or 8x4 cells. The luminous body uses the full tile; outer rings and
+bloom may extend across the framing edge, as requested for this visualizer.
 Tunnel (default), spectral halo and particle vortex share a bounded 64-row
 spectrum history and the existing 2D bass/onset detector. Live 63-band FFT,
 real sample rate, transient expansion, frequency corrugations, history travel,
@@ -39,3 +40,17 @@ camera fit, with screen-space room for points/bloom. The default fill control is
 selectable. Portrait layouts recompose the tunnel using camera roll, and temporal
 layer spacing follows the footprint aspect instead of stretching particle shapes.
 The bounded CPU hull cache rebuilds only affected history rows; no new timers.
+
+0.3.1 framing and retention:
+Portrait tunnels follow the tall axis; side-view ring spacing adapts smoothly
+to the projected footprint instead of reserving large blank bands. Close framing
+permits a little edge overscan without stretching ring shapes. The same 64 rows
+now retain five seconds by default, configurable from two to twelve seconds at
+normal propagation speed, with fading reserved for the final 18 percent.
+
+0.4 camera visits:
+Automatic filming approaches the ring field, travels through its interior and
+returns to exterior framing with smooth transitions. Visits alternate direction;
+tunnel, halo and vortex have separate internal routes. The near-camera option
+can be disabled independently. Near-plane clipping keeps line segments finite
+as they pass through the camera, without extra particle buffers or readback.

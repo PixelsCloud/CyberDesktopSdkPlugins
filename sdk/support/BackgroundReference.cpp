@@ -448,7 +448,8 @@ public:
         try {
             auto& self = *static_cast<Impl*>(pointer);
             if (!desc || !token || desc->struct_size < sizeof(*desc) || desc->version != CD_BACKGROUND_VERSION ||
-                !desc->execute || !desc->destroy || !desc->model_context || desc->reserved || !desc->snapshot_bytes ||
+                !desc->execute || !desc->destroy || !desc->model_context ||
+                (desc->flags & ~CD_BACKGROUND_DISPLAY_PACED) || !desc->snapshot_bytes ||
                 desc->snapshot_bytes > CD_BACKGROUND_SNAPSHOT_BYTES || desc->period_ns < 1000000 ||
                 desc->period_ns > 1000000000) {
                 return CD_ERROR_ARGUMENT;

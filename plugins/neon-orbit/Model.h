@@ -12,6 +12,7 @@ struct Triangle {
 
 struct State {
     std::array<float, 63> bands{};
+    std::array<float, 63> barBands{};
     std::array<Triangle, 64> triangles{};
     double seconds = 0, bass = 0, high = 0, pulse = 0;
     uint64_t beats = 0;

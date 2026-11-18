@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <numbers>
 #include <stdexcept>
 #include <vector>
 
@@ -70,13 +71,19 @@ GpuHost::GpuHost() {
 
 void modelChecks() {
     Model model;
+    Model reportedRate;
     std::array<float, 63> fft{};
     fft[1] = .8f;
     for (int i = 0; i < 60; ++i) {
-        model.feed(fft, 48000);
+        model.feed(fft, 0);
         model.advance(1. / 60, false, 1.8, 1);
+        reportedRate.feed(fft, 48000);
+        reportedRate.advance(1. / 60, false, 1.8, 1);
     }
     const auto& bands = model.state().bands;
+    check(bands == reportedRate.state().bands && model.state().barBands == reportedRate.state().barBands &&
+              model.state().bass == reportedRate.state().bass && model.state().pulse == reportedRate.state().pulse,
+          "real host FFT metadata (rate=0) must retain the same frequency response as explicit-rate preview data");
     check(*std::max_element(bands.begin(), bands.end()) > .7 && *std::min_element(bands.begin(), bands.end()) < .01,
           "individual frequency regions must respond differently");
     check(std::distance(bands.begin(), std::max_element(bands.begin(), bands.end())) == 1 && bands[2] < .001,
@@ -84,7 +91,8 @@ void modelChecks() {
     for (int i = 0; i < 180; ++i) {
         model.advance(1. / 60, true, 1.8, 1);
     }
-    check(*std::max_element(bands.begin(), bands.end()) < .001, "lost source fades to ambient movement");
+    check(*std::max_element(bands.begin(), bands.end()) < .001 && model.state().barBands[1] == 0,
+          "lost source returns bars to ambient movement");
     check(model.state().seconds > 3.9, "silent animation continues");
     fft.fill(NAN);
     model.feed(fft, 48000);
@@ -94,6 +102,19 @@ void modelChecks() {
                           return std::isfinite(f);
                       }),
           "reject invalid samples");
+
+    fft.fill(.5f);
+    fft[4] = .25f;
+    fft[8] = .9f;
+    model.feed(fft, 0);
+    model.advance(1. / 60, false, 1.8, 1);
+    const auto& barBands = model.state().barBands;
+    check(barBands[0] < .6f && barBands[8] > barBands[0] + .15f && barBands[0] > barBands[4] + .15f,
+          "dense moderate spectrum must leave visible headroom for distinct peaks");
+    fft[8] = 1;
+    model.feed(fft, 0);
+    model.advance(1. / 60, false, 5, 1);
+    check(barBands[0] < .85f && barBands[8] == 1, "highest gain leaves room for full-scale peaks");
 }
 
 void triangleFlights() {
@@ -162,7 +183,7 @@ void previews(const std::filesystem::path& output) {
         fft[i] = float(.05 + .13 * (.5 + .5 * std::sin(i * .7)));
     }
     for (int i = 0; i < 90; ++i) {
-        model.feed(fft, 48000);
+        model.feed(fft, 0);
         model.advance(1. / 60, false, 1.8, 1);
     }
     for (double dpi : {1., 1.25, 1.5, 2.}) {
@@ -188,6 +209,52 @@ void previews(const std::filesystem::path& output) {
         noWater.water = false;
         check(renderer.render(model.state(), noWater, frame, {}) && pixels != before,
               "reflection comes from current scene");
+    }
+}
+
+void circularSeam(const std::filesystem::path& output) {
+    Renderer renderer;
+    Appearance appearance;
+    appearance.background = appearance.stars = appearance.water = false;
+    appearance.glow = 0;
+    constexpr uint32_t width = 640, height = 400;
+    std::vector<uint8_t> pixels(size_t(width) * height * 4);
+    const CdFrame frame{sizeof(frame), width, height, width * 4, uint64_t(pixels.size()), pixels.data(), 2};
+    for (bool reversed : {false, true}) {
+        State state;
+        for (size_t i = 0; i < state.barBands.size(); ++i) {
+            const float ramp = float(i) / float(state.barBands.size() - 1);
+            state.barBands[i] = reversed ? ramp : 1 - ramp;
+        }
+        check(renderer.render(state, appearance, frame, {}), "render contrasting spectrum endpoints");
+        // This 2x DPI fixture centers the ring at (320, 162.4), scale 1.88.
+        const auto extentForBar = [&](int bar) {
+            const double angle = bar * 2 * std::numbers::pi / 96;
+            double extent = 0;
+            for (double radius = 38; radius <= 72; radius += .25) {
+                const auto x = uint32_t(std::lround(320 + std::cos(angle) * radius * 1.88));
+                const auto y = uint32_t(std::lround(162.4 + std::sin(angle) * radius * 1.88));
+                if (pixels[(size_t(y) * width + x) * 4 + 3] > 128) {
+                    extent = radius;
+                }
+            }
+            check(extent > 38, "seam bars remain visible");
+            return extent;
+        };
+        double previous = 0, maximumJump = 0;
+        // Include the complete local transition as well as both join sides.
+        for (int bar = 34; bar <= 50; ++bar) {
+            const double extent = extentForBar(bar);
+            if (previous > 0) {
+                maximumJump = std::max(maximumJump, std::abs(extent - previous));
+            }
+            previous = extent;
+        }
+        check(maximumJump < 4.5, "contrasting high/low bands must not form a circular seam cliff");
+        check(std::abs(extentForBar(24) - extentForBar(72)) > 5,
+              "a directional spectrum must not be mirrored onto the other semicircle");
+        check(renderer.save((output / (reversed ? "seam-quiet.png" : "seam-loud.png")).wstring(), frame),
+              "save seam regression fixture");
     }
 }
 
@@ -236,7 +303,7 @@ void gpuChecks(const std::filesystem::path& output) {
                 const double pulse = .1 + .9 * std::pow(.5 + .5 * std::sin(i * .18), 4);
                 fft[j] = float(.002 + .4 * bass * pulse + .09 * middle);
             }
-            model.feed(fft, 48000);
+            model.feed(fft, 0);
             model.advance(1. / 60, false, 1.8, 1);
             check(surface.render(device.Get(), context.Get(), w, h, dpi, draw) != nullptr,
                   "retained surfaces draw consecutive frames");
@@ -297,6 +364,7 @@ int wmain(int argc, wchar_t** argv) {
         triangleFlights();
         lifecycle();
         previews(output);
+        circularSeam(output);
         gpuChecks(output);
         std::cout << "PASS: spectrum differentiation, source loss, lifecycle, DPI margins, reflection, GPU glow and "
                      "zero CPU copies.\n";

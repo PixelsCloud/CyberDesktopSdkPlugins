@@ -20,12 +20,11 @@ void Spectrum::feed(const float* data, uint32_t size) {
 bool Spectrum::advance(float seconds, bool stale, double gain, double releaseMs, PeakMotion motion) {
     seconds = std::clamp(seconds, 0.f, .25f);
     const float peakHold = motion == PeakMotion::FastBall ? .04f : .18f;
-    const float peakFall = motion == PeakMotion::FastBall ? 1.08f : .9f;
+    const float peakFall =
+        (motion == PeakMotion::FastBall ? 1.08f : .9f) * float(160. / std::clamp(releaseMs, 40., 600.));
     bool changed = false;
     for (size_t i = 0; i < count; ++i) {
-        const float target = stale ? 0 : std::pow(std::clamp(float(input[i] * gain), 0.f, 1.f), .72f);
-        const float response = target > level[i] ? .012f : float(releaseMs * .001);
-        level[i] += (target - level[i]) * (1 - std::exp(-seconds / response));
+        level[i] = stale ? 0 : std::pow(std::clamp(float(input[i] * gain), 0.f, 1.f), .72f);
         if (level[i] < .0005f)
             level[i] = 0;
         if (level[i] >= peak[i]) {

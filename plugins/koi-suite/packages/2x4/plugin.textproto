@@ -1,6 +1,6 @@
 id: "com.cyberdesktop.koi.2x4"
 name: "锦鲤池 4×2"
-version: "1.1.7"
+version: "1.1.8"
 author: "CyberDesktop / argonaut (procedural fish)"
 abi_version: 1
 entry: "plugin.dll"
@@ -19,48 +19,10 @@ layouts {
     is_default: true
 }
 footprint_rules { min_cells: 8 max_cells: 8 max_columns: 4 max_rows: 2 }
-description: "程序化锦鲤、水面波光、荷叶和荷花；昼夜随主题变化，独立设置与局部刷新。"
+description: "程序化锦鲤、水面波光、荷叶和荷花；固定白天模式，独立设置与局部刷新。"
 settings_page {
     title: "锦鲤池 4×2设置"
     description: "每个池塘独立保存。可调整鱼数量、点击吓跑或游向鼠标，并可关闭背景。"
-    fields {
-        id: "lighting"
-        label: "昼夜模式"
-        type: CHOICE
-        description: "跟随模式依据主题文字明暗选择昼夜；也可手动固定。"
-        section: "池塘"
-        choices {
-            value: "theme"
-            label: "跟随桌面主题"
-            localized_labels { key: "en" value: "Follow desktop theme" }
-            localized_labels { key: "zh-TW" value: "跟隨桌面主題" }
-        }
-        choices {
-            value: "day"
-            label: "白天"
-            localized_labels { key: "en" value: "Day" }
-            localized_labels { key: "zh-TW" value: "白天" }
-        }
-        choices {
-            value: "night"
-            label: "黑夜"
-            localized_labels { key: "en" value: "Night" }
-            localized_labels { key: "zh-TW" value: "黑夜" }
-        }
-        text_default: "theme"
-        localized {
-            key: "en"
-            value {
-                label: "Lighting"
-                description: "Theme mode follows the desktop text contrast; manual day and night are available."
-                section: "Pond"
-            }
-        }
-        localized {
-            key: "zh-TW"
-            value { label: "晝夜模式" description: "跟隨模式依據主題文字明暗選擇晝夜；也可手動固定。" section: "池塘" }
-        }
-    }
     fields {
         id: "fish_count"
         label: "锦鲤数量"
@@ -112,30 +74,6 @@ settings_page {
             value {
                 label: "滑鼠互動"
                 description: "預設點選水面時魚群加速逃離；遊向滑鼠模式跟隨池塘內的滑鼠，移出後恢復遊動。拖動不觸發驚嚇。"
-                section: "池塘"
-            }
-        }
-    }
-    fields {
-        id: "blessings"
-        label: "显示祝福"
-        type: TOGGLE
-        description: "50 个简体中文祝福词随机轮换；调试期间每约 6 秒出现一次，淡入、轻浮、淡出。"
-        section: "池塘"
-        bool_default: true
-        localized {
-            key: "en"
-            value {
-                label: "Display blessings"
-                description: "50 Simplified Chinese blessing words rotate randomly; during debugging, appear about every 6 seconds, fading in, floating lightly, and fading out."
-                section: "Pond"
-            }
-        }
-        localized {
-            key: "zh-TW"
-            value {
-                label: "顯示祝福"
-                description: "50 個簡體中文祝福詞隨機輪換；除錯期間每約 6 秒出現一次，淡入、輕浮、淡出。"
                 section: "池塘"
             }
         }
@@ -276,7 +214,7 @@ settings_page {
         id: "frame_rate"
         label: "池塘基础帧率"
         type: CHOICE
-        description: "池塘默认 20 帧；祝福文字进出时独立以 60 帧合成，只刷新池塘区域。"
+        description: "池塘默认 20 帧，只刷新池塘区域。"
         section: "池塘"
         choices {
             value: "15"
@@ -301,17 +239,13 @@ settings_page {
             key: "en"
             value {
                 label: "Animation frame rate"
-                description: "The pond defaults to 20 fps; blessing transitions are composed separately at 60 fps within the card."
+                description: "The pond defaults to 20 fps and redraws only the pond content."
                 section: "Pond"
             }
         }
         localized {
             key: "zh-TW"
-            value {
-                label: "池塘基礎幀率"
-                description: "池塘預設 20 幀；祝福文字進出時獨立以 60 幀合成，只重新整理池塘區域。"
-                section: "池塘"
-            }
+            value { label: "池塘基礎幀率" description: "池塘預設 20 幀，只重新整理池塘區域。" section: "池塘" }
         }
     }
     fields {
@@ -481,22 +415,6 @@ settings_page {
         }
     }
     fields {
-        id: "foreground"
-        label: "祝福文字颜色"
-        type: COLOR
-        description: "开启祝福时显示的文字；锦鲤花纹使用单独的花纹设置。"
-        section: "外观"
-        color_default: 539109119
-        localized {
-            key: "en"
-            value {
-                label: "Blessing text color"
-                description: "Optional blessing text; fish patterns use their separate pattern setting."
-                section: "Appearance"
-            }
-        }
-    }
-    fields {
         id: "background_corner_radius"
         label: "背景圆角"
         type: INTEGER
@@ -512,18 +430,6 @@ settings_page {
                 description: "Corner radius of the plugin background, not its content or desktop tile."
                 section: "Appearance"
             }
-        }
-    }
-    fields {
-        id: "font_family"
-        label: "祝福文字字体"
-        type: FONT
-        description: "仅影响开启祝福时的文字。"
-        section: "外观"
-        text_default: "Segoe UI"
-        localized {
-            key: "en"
-            value { label: "Blessing font" description: "Font of the optional blessing text." section: "Appearance" }
         }
     }
     localized {

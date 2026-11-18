@@ -71,11 +71,23 @@ struct Host {
 struct Plugin {
     Host host;
     CdInstanceApi api{};
+    CdTimerCallback animationCallback = nullptr;
 
     explicit Plugin(koiplugin::Spec spec) {
         const CdCreateContext context{
             sizeof(context), CD_PLUGIN_ABI_VERSION, spec.id, "test-instance", ".", &host.api, &host};
         check(koiplugin::create(spec, &context, &api, sizeof(api)) == CD_OK, "Creation failed");
+        animationCallback = host.timers.begin()->second.callback;
+    }
+
+    std::vector<uint32_t> animationIntervals() const {
+        std::vector<uint32_t> result;
+        for (const auto& [token, timer] : host.timers) {
+            if (timer.callback == animationCallback) {
+                result.push_back(timer.interval);
+            }
+        }
+        return result;
     }
 
     ~Plugin() {
@@ -410,8 +422,8 @@ void lifecycle() {
     for (const auto& spec : catalog) {
         Plugin plugin(spec), second(spec);
         plugin.layout(spec.columns * 72, spec.rows * 72, false);
-        check(plugin.host.timers.size() == 1 && plugin.host.timers.begin()->second.interval == 17,
-              "Smooth blessing transitions must share one 60 fps timer");
+        check(plugin.animationIntervals() == std::vector<uint32_t>{50},
+              "Pond must use the selected 20 fps timer without a text animation timer");
         CdSettingValue behavior{};
         check(plugin.api.get_setting(plugin.api.instance, "mouse_behavior", &behavior, sizeof(behavior)) == CD_OK &&
                   std::string(behavior.text) == "flee",
@@ -426,7 +438,7 @@ void lifecycle() {
 
         plugin.api.set_paused(plugin.api.instance, 1);
         plugin.api.set_paused(plugin.api.instance, 1);
-        check(plugin.host.timers.empty(), "Paused timer retained");
+        check(plugin.animationIntervals().empty(), "Paused animation timer retained");
         before = pixels;
         const int redraws = plugin.host.redraws;
         plugin.host.advance(3600000);
@@ -434,18 +446,18 @@ void lifecycle() {
         check(plugin.host.redraws == redraws, "Paused pond requested frames");
         plugin.api.set_paused(plugin.api.instance, 0);
         plugin.api.set_paused(plugin.api.instance, 0);
-        check(plugin.host.timers.size() == 1, "Resume duplicated timers");
+        check(plugin.animationIntervals() == std::vector<uint32_t>{50}, "Resume duplicated animation timers");
 
         plugin.setting("animation", CD_SETTING_TOGGLE, 0);
-        check(plugin.host.timers.empty(), "Still pond kept a timer");
+        check(plugin.animationIntervals().empty(), "Still pond kept an animation timer");
         plugin.layout(width, height, true);
-        check(plugin.api.render(plugin.api.instance, &frame) == CD_OK && pixels != before,
-              "Dark theme did not switch to night");
-        const auto night = pixels;
-        plugin.setting("lighting", CD_SETTING_CHOICE, 0, 0, "day");
-        check(plugin.api.render(plugin.api.instance, &frame) == CD_OK && pixels != night, "Manual day override failed");
-        plugin.layout(width, height, true);
-        check(plugin.api.render(plugin.api.instance, &frame) == CD_OK && pixels != night, "Theme overwrote manual day");
+        check(plugin.api.render(plugin.api.instance, &frame) == CD_OK && pixels == before,
+              "Desktop theme changed the fixed daytime pond");
+        CdSettingValue retired{};
+        for (const auto* id : {"lighting", "blessings"}) {
+            check(plugin.api.get_setting(plugin.api.instance, id, &retired, sizeof(retired)) == CD_ERROR_ARGUMENT,
+                  "Retired pond feature is still configurable");
+        }
 
         const CdSettingValue invalid[]{{sizeof(CdSettingValue), CD_SETTING_INTEGER, "fish_count", 2},
                                        {sizeof(CdSettingValue), CD_SETTING_INTEGER, "seed", 0}};
@@ -465,18 +477,11 @@ void lifecycle() {
         check(plugin.api.apply_settings(plugin.api.instance, &enable, 1) == CD_ERROR_INTERNAL,
               "Timer failure was hidden");
         plugin.api.get_setting(plugin.api.instance, "animation", &stored, sizeof(stored));
-        check(stored.integer == 0 && plugin.host.timers.empty(), "Failed timer changed settings");
+        check(stored.integer == 0 && plugin.animationIntervals().empty(), "Failed timer changed settings");
         plugin.host.fail = false;
         plugin.setting("animation", CD_SETTING_TOGGLE, 1);
         plugin.setting("frame_rate", CD_SETTING_CHOICE, 0, 0, "30");
-        check(plugin.host.timers.size() == 1 && plugin.host.timers.begin()->second.interval == 17,
-              "Frame rate change leaked subscription");
-        plugin.setting("blessings", CD_SETTING_TOGGLE, 0);
-        check(plugin.host.timers.size() == 1 && plugin.host.timers.begin()->second.interval == 34,
-              "Disabling blessings did not restore the selected pond frame rate");
-        plugin.setting("blessings", CD_SETTING_TOGGLE, 1);
-        check(plugin.host.timers.size() == 1 && plugin.host.timers.begin()->second.interval == 17,
-              "Enabling blessings did not restore smooth composition");
+        check(plugin.animationIntervals() == std::vector<uint32_t>{34}, "Frame rate change leaked subscription");
         check(plugin.api.get_setting(plugin.api.instance, "seed", &stored, sizeof(stored) - 1) == CD_ERROR_BUFFER,
               "Short settings buffer accepted");
         uint64_t size = 100;
@@ -620,11 +625,9 @@ void blessingWords() {
     check(renderer.render(scene, appearance, frame, {}) && pixels == quiet, "Blessing toggle left stale text");
     Plugin plugin({"blessings", 2, 4, 5});
     plugin.layout(280, 136, false);
-    plugin.setting("blessings", CD_SETTING_TOGGLE, 0);
     CdSettingValue stored{};
-    check(plugin.api.get_setting(plugin.api.instance, "blessings", &stored, sizeof(stored)) == CD_OK &&
-              stored.integer == 0 && plugin.host.timers.size() == 1,
-          "Blessing setting failed or added a timer");
+    check(plugin.api.get_setting(plugin.api.instance, "blessings", &stored, sizeof(stored)) == CD_ERROR_ARGUMENT,
+          "Standalone pond still exposes blessings");
 }
 
 void markingClipping() {
@@ -712,7 +715,6 @@ double smoothRendering() {
     check(plugin.api.get_setting(plugin.api.instance, "motion_speed", &speed, sizeof(speed)) == CD_OK &&
               speed.number == .75,
           "Motion speed must default to 0.75x");
-    plugin.setting("blessings", CD_SETTING_TOGGLE, 0);
     std::vector<uint8_t> pluginPixels(280 * 136 * 4);
     CdFrame pluginFrame{sizeof(pluginFrame), 280, 136, 280 * 4, pluginPixels.size(), pluginPixels.data(), 1};
     plugin.host.advance(100);
@@ -882,6 +884,18 @@ double rendering() {
 
 int wmain(int argc, wchar_t** argv) {
     try {
+        if (argc == 2 && std::wstring_view(argv[1]) == L"--lifecycle") {
+            lifecycle();
+            koiplugin::Scene scene;
+            scene.setBlessingsEnabled(false);
+            scene.configure(280, 136, 5, 7);
+            for (int step = 0; step < 160; ++step) {
+                scene.advance(.1, 1);
+                check(scene.blessing().word == -1, "Disabled blessing generator produced text");
+            }
+            std::cout << "PASS: daytime-only pond, retired text settings, animation rate and lifecycle\n";
+            return 0;
+        }
         if (argc == 2 && std::wstring_view(argv[1]) == L"--closed") {
             closedHabitat();
             return 0;

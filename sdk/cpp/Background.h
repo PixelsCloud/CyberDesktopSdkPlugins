@@ -58,7 +58,8 @@ public:
     BackgroundTask& operator=(BackgroundTask&& other) noexcept;
     bool available() const noexcept;
     CdResult create(const CdBackgroundTaskDesc& description);
-    CdResult create(std::shared_ptr<BackgroundModel> model, uint32_t snapshotBytes, uint64_t periodNs);
+    CdResult create(std::shared_ptr<BackgroundModel> model, uint32_t snapshotBytes, uint64_t periodNs,
+                    uint32_t flags = 0);
     CdResult submit(uint32_t kind, std::span<const std::byte> bytes, bool latest = false, uint64_t key = 0);
     CdResult pause(bool paused);
     CdResult restart(std::span<const std::byte> bytes);
@@ -82,14 +83,16 @@ class BackgroundChannel {
 public:
     explicit BackgroundChannel(const CdCreateContext& context);
     BackgroundChannel(const CdCreateContext& context, std::shared_ptr<BackgroundModel> model, uint32_t frameBytes,
-                      uint64_t periodNs = 33000000);
+                      uint64_t periodNs = 33000000, uint32_t flags = 0);
     ~BackgroundChannel();
     BackgroundChannel(const BackgroundChannel&) = delete;
     BackgroundChannel& operator=(const BackgroundChannel&) = delete;
-    void create(std::shared_ptr<BackgroundModel> model, uint32_t frameBytes, uint64_t periodNs = 33000000);
+    void create(std::shared_ptr<BackgroundModel> model, uint32_t frameBytes, uint64_t periodNs = 33000000,
+                uint32_t flags = 0);
     // Nonblocking replacement. The initial model already contains its desired
     // configuration; submit returns zero while the previous task retires.
-    void replace(std::shared_ptr<BackgroundModel> model, uint32_t frameBytes, uint64_t periodNs = 33000000);
+    void replace(std::shared_ptr<BackgroundModel> model, uint32_t frameBytes, uint64_t periodNs = 33000000,
+                 uint32_t flags = 0);
     bool replacing() const;
     bool consume(void* frame, uint32_t bytes);
     BackgroundSnapshot acquire();

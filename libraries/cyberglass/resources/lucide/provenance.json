@@ -590,6 +590,26 @@
     {
       "name": "wifi-off",
       "sha256": "59a1fbc5b432e19c4a626670cbf048020d5ceb3ee9d581d91789ab4241cc81e8"
+    },
+    {
+      "name": "atom",
+      "sha256": "21f8d6da4bdd70064b882bea77480ae64ec141f8e2340ca57859326f76268fef"
+    },
+    {
+      "name": "flask-conical",
+      "sha256": "8b1313563bba3263cee3b4b29658761dcb4b9ae45ed71313c9dfae8019969758"
+    },
+    {
+      "name": "radio-tower",
+      "sha256": "8c18b5d36382b90fd39760a7540b848a5b8f2dc0ce08f49a7d16d85e7e57156d"
+    },
+    {
+      "name": "map-pin",
+      "sha256": "366300ea360f0e92aa37b2f287317fd1c09af334a843b1307049b7e638dfff14"
+    },
+    {
+      "name": "droplets",
+      "sha256": "85230f49bcd989cce4b88b5fdcc911d374c62a902450e5bb0c85c30f206b0d5f"
     }
   ]
 }

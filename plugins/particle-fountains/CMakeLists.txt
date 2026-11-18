@@ -3,7 +3,25 @@ cd_plugin_sdk_tool(cd_fountains_sdk_tool CD_FOUNTAINS_LICENSE)
 cd_plugin_canvas_license(box2d CD_FOUNTAINS_BOX_LICENSE)
 
 include("${CMAKE_CURRENT_LIST_DIR}/../../runtime/scene3d/FountainChoreography.cmake")
-add_library(cd_fountains_core STATIC Model.cpp Worker.cpp Renderer.cpp Instance.cpp)
+find_program(CD_FOUNTAINS_FXC NAMES fxc
+    HINTS "$ENV{WindowsSdkDir}/bin/$ENV{WindowsSDKVersion}/x64" REQUIRED)
+foreach(stage IN ITEMS vs ps)
+    if(stage STREQUAL "vs")
+        set(entry VertexMain)
+        set(symbol kGpuParticlesVS)
+    else()
+        set(entry PixelMain)
+        set(symbol kGpuParticlesPS)
+    endif()
+    add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/GpuParticles.${stage}.h"
+        COMMAND "${CD_FOUNTAINS_FXC}" /nologo /O3 /Ges /T ${stage}_5_0 /E ${entry}
+            /Fh "${CMAKE_CURRENT_BINARY_DIR}/GpuParticles.${stage}.h" /Vn ${symbol}
+            "${CMAKE_CURRENT_SOURCE_DIR}/Particles.hlsl"
+        DEPENDS Particles.hlsl VERBATIM)
+endforeach()
+add_library(cd_fountains_core STATIC Model.cpp Worker.cpp Renderer.cpp Instance.cpp GpuParticles.cpp
+    "${CMAKE_CURRENT_BINARY_DIR}/GpuParticles.vs.h" "${CMAKE_CURRENT_BINARY_DIR}/GpuParticles.ps.h")
+target_include_directories(cd_fountains_core PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_link_libraries(cd_fountains_core PUBLIC CyberDesktopSDK::SDK PRIVATE CyberCanvas::Physics2D cd_beat_audio cd_fountain_choreography)
 target_include_directories(cd_fountains_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/../..")
 target_compile_options(cd_fountains_core PRIVATE /utf-8 /W4)
@@ -60,4 +78,10 @@ add_executable(cd_fountains_tests EXCLUDE_FROM_ALL tools/Tests.cpp)
 target_link_libraries(cd_fountains_tests PRIVATE cd_fountains_core CyberDesktopSDK::BackgroundReference d3d11)
 target_compile_options(cd_fountains_tests PRIVATE /utf-8 /W4)
 set_target_properties(cd_fountains_tests PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
+    MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" DISABLE_PRECOMPILE_HEADERS ON UNITY_BUILD OFF)
+
+add_executable(cd_fountain_spectrum_tests EXCLUDE_FROM_ALL tools/SpectrumTests.cpp)
+target_link_libraries(cd_fountain_spectrum_tests PRIVATE cd_fountains_core d3d11)
+target_compile_options(cd_fountain_spectrum_tests PRIVATE /utf-8 /W4)
+set_target_properties(cd_fountain_spectrum_tests PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
     MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" DISABLE_PRECOMPILE_HEADERS ON UNITY_BUILD OFF)

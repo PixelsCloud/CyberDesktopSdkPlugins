@@ -739,6 +739,18 @@ bool Canvas::trySprites(ID2D1Bitmap* atlas, std::span<const D2D1_RECT_F> destina
     return true;
 }
 
+void Canvas::releaseParticleResources() {
+    if (impl_->drawing_) {
+        throw std::logic_error("Finish the Canvas frame before releasing particle resources");
+    }
+    impl_->particles_.reset();
+    impl_->spriteBatch_.Reset();
+    std::vector<D2D1_COLOR_F>().swap(impl_->spriteColors_);
+    std::vector<D2D1_MATRIX_3X2_F>().swap(impl_->spriteTransforms_);
+    impl_->stats_.particleAtlasBytes = impl_->stats_.particleScratchBytes = 0;
+    trackMemory();
+}
+
 void Canvas::particles(std::span<const ParticleView> particles, const ImageData* atlas, uint32_t cells) {
     active();
     if (!cells || cells > 256 || particles.size() > 65536) {

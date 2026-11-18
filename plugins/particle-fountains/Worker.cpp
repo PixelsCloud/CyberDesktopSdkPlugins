@@ -1,6 +1,7 @@
 #include <sdk/cpp/Background.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <cstring>
 #include <memory>
 #include <type_traits>
@@ -12,14 +13,37 @@ uint32_t frameSnapshotBytes(uint32_t count) {
     return count <= kMaximumParticles ? uint32_t(sizeof(FrameHeader) + count * sizeof(Particle)) : 0;
 }
 
-bool readFrameSnapshot(std::span<const std::byte> bytes, uint32_t maximumCount, Frame& frame) {
-    if (bytes.size() < sizeof(FrameHeader)) {
+namespace {
+bool readHeader(std::span<const std::byte> bytes, uint32_t maximumCount, FrameHeader& header) {
+    if (!bytes.data() || bytes.size() < sizeof(FrameHeader)) {
         return false;
     }
-    FrameHeader header;
     std::memcpy(&header, bytes.data(), sizeof(header));
     if (header.count < 400 || header.count > maximumCount || header.count > kMaximumParticles ||
         header.visible > header.count || bytes.size() < frameSnapshotBytes(header.count)) {
+        return false;
+    }
+    return true;
+}
+}  // namespace
+
+bool readFrameView(std::span<const std::byte> bytes, uint32_t maximumCount, FrameView& frame) {
+    FrameHeader header;
+    if (!readHeader(bytes, maximumCount, header)) {
+        return false;
+    }
+    const auto* particles = bytes.data() + sizeof(header);
+    if (reinterpret_cast<uintptr_t>(particles) % alignof(Particle)) {
+        return false;
+    }
+    static_cast<FrameHeader&>(frame) = header;
+    frame.particles = {reinterpret_cast<const Particle*>(particles), header.count};
+    return true;
+}
+
+bool readFrameSnapshot(std::span<const std::byte> bytes, uint32_t maximumCount, Frame& frame) {
+    FrameHeader header;
+    if (!readHeader(bytes, maximumCount, header)) {
         return false;
     }
     if (frame.particles.size() != header.count) {
@@ -102,7 +126,7 @@ void Worker::dispose() noexcept {
 }  // namespace
 
 std::shared_ptr<cdsdk::BackgroundModel> makeWorker(Kind kind) {
-    return makeWorker(kind, Configuration{.count = defaultParticleCount(kind)});
+    return makeWorker(kind, Configuration{.count = defaultParticleCount(kind), .radius = defaultParticleRadius(kind)});
 }
 
 std::shared_ptr<cdsdk::BackgroundModel> makeWorker(Kind kind, Configuration configuration) {

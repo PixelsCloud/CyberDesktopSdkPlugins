@@ -109,6 +109,7 @@ public:
     void setBoundary(std::function<bool(Vec, double)> boundary);
     void configure(double width, double height, int count, uint32_t seed, double fishLength = 0);
     void advance(double seconds, double speed);
+    void setBlessingsEnabled(bool enabled);
     void ripple(Vec center);
     void setMouseBehavior(MouseBehavior behavior);
     void pointer(Vec center);
@@ -161,6 +162,7 @@ private:
     size_t blessingCursor_ = kBlessingWords.size();
     int lastBlessing_ = -1;
     Blessing blessing_;
+    bool blessingsEnabled_ = true;
     double nextBlessingAt_ = 0;
     std::vector<Fish> fish_;
     std::vector<Ripple> ripples_;

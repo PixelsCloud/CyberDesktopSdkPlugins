@@ -67,6 +67,9 @@ Kind compositionKind(Kind kind) {
 }
 
 double sceneWidth(Kind kind) {
+    if (kind == Kind::Spectrum) {
+        return 640;
+    }
     if (kind == Kind::ChaseUltraWide) {
         return 960;
     }
@@ -82,6 +85,8 @@ size_t nozzleCount(Kind kind) {
         return 2 * nozzleCount(compositionKind(kind)) + mainNozzleCount(kind);
     }
     switch (kind) {
+        case Kind::Spectrum:
+            return 63;
         case Kind::ChaseUltraWide:
             return 25;
         case Kind::ChaseWide:
@@ -109,6 +114,9 @@ size_t nozzleCount(Kind kind) {
 }
 
 double nozzleSource(Kind kind, size_t nozzle) {
+    if (kind == Kind::Spectrum) {
+        return 20 + 600. * double(nozzle) / 62;
+    }
     const auto family = compositionKind(kind);
     if (family != kind) {
         const auto count = nozzleCount(family);
@@ -144,6 +152,10 @@ double nozzleSource(Kind kind, size_t nozzle) {
 }
 
 NozzlePose nozzlePose(Kind kind, size_t nozzle, double beats, bool animated) {
+    if (kind == Kind::Spectrum) {
+        const double source = nozzleSource(kind, nozzle);
+        return {.source = source, .target = source, .height = 6, .spread = 2.4};
+    }
     const auto family = compositionKind(kind);
     if (family != kind) {
         const auto count = nozzleCount(family);

@@ -37,6 +37,13 @@ namespace widgetplugin {
 using Microsoft::WRL::ComPtr;
 
 namespace {
+int spectrumBarCount(double plotWidth) {
+    if (!std::isfinite(plotWidth) || plotWidth <= 0) {
+        return 0;
+    }
+    return int(std::clamp(std::floor(plotWidth / 4), 32., 512.));
+}
+
 void require(HRESULT value) {
     if (FAILED(value))
         throw std::runtime_error("Widget drawing failed");
@@ -136,12 +143,16 @@ struct Canvas::Impl {
             controls.icons.paint(canvas, {cx - 12, cy - 12, 24, 24}, "music", appearance.secondary);
             return;
         }
-        constexpr int count = int(Spectrum::count);
+        const int count = spectrumBarCount(w - 18);
+        if (count == 0) {
+            return;
+        }
         const double bottom = h - 10, unit = (w - 18) / count, plotHeight = h - 20;
         for (int i = 0; i < count; ++i) {
             const double position = double(i) * (Spectrum::count - 1) / (count - 1);
             const double level = spectrum.sample(position), peak = spectrum.sample(position, true);
-            const double x = 9 + i * unit, bw = std::max(.7, unit * .64), bar = std::max(1., plotHeight * level);
+            const double x = 9 + i * unit, bw = std::max(1 / dpr, unit - std::max(1.2 / dpr, unit * .26)),
+                         bar = std::max(1., plotHeight * level);
             canvas.box(x, bottom - bar, bw, bar, .7, appearance.foreground);
             if (settings.at("peaks").integer && peak > .02) {
                 canvas.box(x, std::max(7., bottom - plotHeight * peak - 4), bw, 1.4, .5, appearance.accent);
@@ -219,7 +230,10 @@ struct Canvas::Impl {
         }
         text(english ? L"SPECTRUM" : L"频谱", std::min(11.f, h * .16f),
              D2D1::RectF(10, 4, w - 10, std::max(17.f, h * .23f)), 0xBFD0D8FF, false);
-        const int count = spec.columns * 8;
+        const int count = spectrumBarCount(w - 22);
+        if (count == 0) {
+            return;
+        }
         const float left = 10, right = w - 12, bottom = h - 13, upper = std::max(22.f, h * .28f),
                     plotHeight = std::max(2.f, bottom - upper), unit = (right - left) / count;
         ink(0xB6D5E710);
@@ -238,7 +252,8 @@ struct Canvas::Impl {
                 level = std::max({level, spectrum.sample(position - half), spectrum.sample(position + half)});
                 peak = std::max({peak, spectrum.sample(position - half, true), spectrum.sample(position + half, true)});
             }
-            const float x = left + i * unit, barWidth = std::max(.6f, unit * .63f),
+            const float x = left + i * unit,
+                        barWidth = float(std::max(1 / dpr, unit - std::max(1.2 / dpr, unit * .26))),
                         barHeight = std::max(1.f, plotHeight * level);
             target->FillRoundedRectangle(
                 D2D1::RoundedRect(D2D1::RectF(x, bottom - barHeight, x + barWidth, bottom),

@@ -40,7 +40,7 @@ impulses. Airborne particles are never group-rotated to fake nozzle movements.
 Floor restitution is 0.38; drops remain for one real second after first landing,
 opaque for 0.75s and fading during the last 0.25s, independent of motion speed.
 
-CPU Box2D runs at 60Hz/two substeps on the existing background lane. Particle
+CPU Box2D runs at 50Hz/one substep on the existing background lane. Particle
 bodies do not collide with each other. Pools reuse bodies and shapes. Inactive
 slots are disabled in Box2D until reused rather than remaining invisible floor
 contacts. No per-frame bodies or textures are created.
@@ -51,9 +51,18 @@ linear positions/velocities of live bodies into retained buffers. No angular
 state is copied per particle. A scoped parity benchmark compares paths, landing
 ages and opacity with the non-optimized mode; no visual effects are removed.
 
-Canvas::particles submits one DPI-aware GPU sprite batch per fountain, with no
-CPU full-frame readback in production. Radius, density, musical response and the
-physical step frequency are retained. Body/sprite storage uses actual counts;
+Hosts with render.gpu.pass receive a compact 36-byte-per-particle snapshot.
+GPU vertex processing performs display interpolation, size and tint evaluation.
+Shaders are compiled at build time. The host batches recorded native draws after
+Direct2D backgrounds and restores the whole D3D state. The circle atlas retains
+the existing antialiased shape; no physics is replaced by shader motion.
+Unchanged leased snapshots reuse their vertex upload. GPU buffers use actual
+particle counts and are released on hide/reduced motion or device/size changes.
+The successful native path retires CPU ParticleView/sprite packing caches.
+Older/unsupported hosts and CPU previews retain Canvas::particles with the same
+appearance. CYBERDESKTOP_GPU_PARTICLES=0 selects that reference path for bounded
+A/B measurement. There is no CPU full-frame readback in production. Radius, density and musical response are
+retained with the 50Hz solver. Body/sprite storage uses actual counts;
 pointer-free snapshots stay below the SDK's 1 MiB cap. UI and model particle arrays
 allocate for the actual count. Four host snapshot slots retain the per-kind maximum
 capacity within the unchanged process-wide 64 MiB budget. No particle is truncated.
@@ -77,8 +86,10 @@ Dynamic colored lights are enabled by default. Nozzles span a cached rainbow
 palette that cycles smoothly over sixteen beats and flashes on individual FFT
 onsets. Disable Changing colored lights to retain the chosen monochrome color.
 The color/intensity table is rebuilt only when appearance changes, never once
-per particle. Physics stays at 60Hz; background snapshots are now published at
-60Hz as well, with the host's configurable 30/60fps presentation policy.
+per particle. Physics runs at 50Hz independently of the host's configurable
+30/60fps presentation policy. Background updates request a 20ms period and are
+paced to presentation; input can trigger an immediate update. Presentation
+interpolation uses the same 50Hz rate as the solver.
 
 Radiant / 放射喷泉 4×2 adds nine narrow streams from one shared central outlet.
 Its ordered radial fan breathes and sways without becoming a distributed array.
@@ -145,3 +156,33 @@ Between physics steps, unchanged particle poses are reused while immediate
 music accents are updated. The --publication mode compares every frame field
 and every particle field against full publication, including zero/small time
 increments, audio onsets, source-rate changes, suspension and configuration.
+
+Particle spectrum / 粒子柱状频谱 4×1:
+63 stationary vertical lanes map directly to the host's 63 stable FFT bands,
+including FFT-only sampleRate=0 packets. The shared fountain Model/Worker and
+Box2D bodies drive emission, gravity and landing; the existing GPU particles
+renderer draws the columns. No second capture, FFT, physics or GPU pipeline.
+A dedicated 640×200 scene fits the 4×1 footprint without stretching particles.
+Each lane's envelope controls height and density. A short hold and gradual
+release drive its separate blue peak dash. Higher gravity tightens the response
+for this short spectrum layout. Existing fountain gravity and choreography stay
+unchanged. Column particles have zero horizontal launch velocity to preserve
+the visible gaps. Default budget: 3,200 base times 1.5 density = 4,800 droplets.
+Default transparent output and fixed blue particles follow the reference; theme,
+particle and peak colors remain editable. All outer margins are at least 6px.
+
+Particle spectrum layouts: 4×1, 6×1, 8×1, 10×1, 12×1, 4×2, 6×2, 8×2, 10×2 and 12×2.
+All share the same 63-band model and 4,800-particle default budget: base count
+3,200, density 1.5x, radius 2px, speed 1x. No new audio capture or physics logic.
+Nozzle positions fill the actual safe width and vertical range. Circle sizes
+remain uniformly scaled; only column positions adapt to layout proportions.
+Native GPU and reference render paths share the same position factors. Each
+layout has its own footprint, identity and genuine light/dark/color previews.
+
+Wide particle spectra use 63, 95, 127, 159 or 191 columns for widths of 4, 6,
+8, 10 or 12 cells. Both row counts use the same horizontal density. Additional
+columns interpolate the existing 63 FFT bands; no second audio pipeline is
+introduced. The physics lane count and scene width adapt while retaining the
+same default 4,800-particle pool. Each background snapshot publishes its column
+count, levels and peaks, shared by native GPU and reference rendering. All ten
+layouts default to show_background=false and export transparent previews.

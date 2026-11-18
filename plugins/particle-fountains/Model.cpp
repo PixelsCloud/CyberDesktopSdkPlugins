@@ -19,16 +19,16 @@
 namespace fountains {
 namespace {
 namespace physics = cybercanvas::physics;
-constexpr double kStep = 1. / 60;
+constexpr double kStep = 1. / kPhysicsHz;
 constexpr double kGravity = 180;
 constexpr double kPixelsPerMeter = 40;
 constexpr double kFloor = 188;
 constexpr double kLaunch = 184;
-constexpr std::array<const char*, 17> kFolders{"column-4x2",  "fan-4x2",   "arches-4x2",  "wave-4x2",  "sweep-4x2",
-                                               "duet-4x2",    "chase-4x2", "blossom-4x2", "chase-8x2", "cluster-4x2",
-                                               "orbit-4x2",   "weave-4x2", "cluster-8x2", "orbit-8x2", "weave-8x2",
-                                               "radiant-4x2", "chase-12x2"};
-constexpr std::array<const char*, 17> kIds{
+constexpr std::array<const char*, 18> kFolders{"column-4x2",  "fan-4x2",    "arches-4x2",  "wave-4x2",  "sweep-4x2",
+                                               "duet-4x2",    "chase-4x2",  "blossom-4x2", "chase-8x2", "cluster-4x2",
+                                               "orbit-4x2",   "weave-4x2",  "cluster-8x2", "orbit-8x2", "weave-8x2",
+                                               "radiant-4x2", "chase-12x2", "spectrum-4x1"};
+constexpr std::array<const char*, 18> kIds{
     "com.cyberdesktop.particles.fountain-column.4x2",  "com.cyberdesktop.particles.fountain-fan.4x2",
     "com.cyberdesktop.particles.fountain-arches.4x2",  "com.cyberdesktop.particles.fountain-wave.4x2",
     "com.cyberdesktop.particles.fountain-sweep.4x2",   "com.cyberdesktop.particles.fountain-duet.4x2",
@@ -37,10 +37,10 @@ constexpr std::array<const char*, 17> kIds{
     "com.cyberdesktop.particles.fountain-orbit.4x2",   "com.cyberdesktop.particles.fountain-weave.4x2",
     "com.cyberdesktop.particles.fountain-cluster.8x2", "com.cyberdesktop.particles.fountain-orbit.8x2",
     "com.cyberdesktop.particles.fountain-weave.8x2",   "com.cyberdesktop.particles.fountain-radiant.4x2",
-    "com.cyberdesktop.particles.fountain-chase.12x2"};
-constexpr std::array<const char*, 17> kNames{"细束喷泉", "扇形喷泉", "双弧喷泉", "波浪阵列", "摇摆水束", "双束对舞",
-                                             "逐浪喷泉", "旋转花冠", "逐浪喷泉", "花簇喷泉", "回旋喷泉", "交织喷泉",
-                                             "花簇喷泉", "回旋喷泉", "交织喷泉", "放射喷泉", "逐浪喷泉"};
+    "com.cyberdesktop.particles.fountain-chase.12x2",  "com.cyberdesktop.particles.fountain-spectrum.4x1"};
+constexpr std::array<const char*, 18> kNames{
+    "细束喷泉", "扇形喷泉", "双弧喷泉", "波浪阵列", "摇摆水束", "双束对舞", "逐浪喷泉", "旋转花冠", "逐浪喷泉",
+    "花簇喷泉", "回旋喷泉", "交织喷泉", "花簇喷泉", "回旋喷泉", "交织喷泉", "放射喷泉", "逐浪喷泉", "粒子柱状频谱"};
 
 struct Launch {
     cybercanvas::Point position, velocity;
@@ -48,7 +48,35 @@ struct Launch {
 };
 }  // namespace
 
+uint32_t spectrumColumnsForId(std::string_view id) {
+    constexpr std::string_view prefix = "com.cyberdesktop.particles.fountain-spectrum.";
+    if (!id.starts_with(prefix)) {
+        return 63;
+    }
+    const auto suffix = id.substr(prefix.size());
+    if (suffix == "4x1" || suffix == "4x2") {
+        return 63;
+    }
+    if (suffix == "6x1" || suffix == "6x2") {
+        return 95;
+    }
+    if (suffix == "8x1" || suffix == "8x2") {
+        return 127;
+    }
+    if (suffix == "10x1" || suffix == "10x2") {
+        return 159;
+    }
+    if (suffix == "12x1" || suffix == "12x2") {
+        return 191;
+    }
+    throw std::invalid_argument("Unknown particle spectrum layout");
+}
+
 Kind kindForId(std::string_view id) {
+    if (id.starts_with("com.cyberdesktop.particles.fountain-spectrum.")) {
+        spectrumColumnsForId(id);
+        return Kind::Spectrum;
+    }
     for (size_t i = 0; i < kIds.size(); ++i) {
         if (id == kIds[i]) {
             return Kind(i);
@@ -69,8 +97,8 @@ const char* name(Kind kind) {
     return kNames.at(size_t(kind));
 }
 
-uint32_t baseParticleCount(Kind) {
-    return 4800;
+uint32_t baseParticleCount(Kind kind) {
+    return kind == Kind::Spectrum ? 3200 : 4800;
 }
 
 uint32_t maximumBaseParticles(Kind kind) {
@@ -87,6 +115,10 @@ uint32_t defaultParticleCount(Kind kind) {
     return baseParticleCount(kind) * 3 / 2;
 }
 
+float defaultParticleRadius(Kind kind) {
+    return kind == Kind::Spectrum ? 2.f : 1.f;
+}
+
 uint32_t maximumParticles(Kind kind) {
     return maximumBaseParticles(kind) * 3;
 }
@@ -100,6 +132,7 @@ bool validConfiguration(const Configuration& configuration) {
            configuration.disableParked <= 1 && configuration.partitionPhysics <= 1 &&
            configuration.partitionBodies >= 96 && configuration.partitionBodies <= 1800 &&
            configuration.cachedBodies <= 1 && configuration.cachedPublication <= 1 &&
+           configuration.spectrumColumns >= 63 && configuration.spectrumColumns <= kMaximumNozzles &&
            std::isfinite(configuration.choreographySpeed) && configuration.choreographySpeed >= .5f &&
            configuration.choreographySpeed <= 2;
 }
@@ -130,7 +163,7 @@ struct Model::Impl {
         std::vector<physics::Body> activeBodies;
         std::vector<uint32_t> activeSlots;
         std::vector<physics::IndexedForce> forces;
-        std::vector<size_t> activeIndices;
+        std::vector<uint32_t> activeIndices;
         std::vector<physics::LinearState> linearStates;
     };
 
@@ -140,6 +173,8 @@ struct Model::Impl {
     Frame snapshot;
     uint32_t random = 0x71A39F5u;
     double accumulator = 0, time = 0, wallTime = 0;
+    double gravity = kGravity, width = 320;
+    std::array<double, kMaximumNozzles> columnLevels{}, columnPeaks{}, columnHolds{};
     PhraseClock clock;
     Choreographer director;
     std::array<NozzlePose, kMaximumNozzles> poses{};
@@ -165,17 +200,28 @@ struct Model::Impl {
     double maximumFlight() const;
     void arrange();
     void excite(Drop& drop, double strength);
+    void impulse(Drop& drop, double velocityChange);
     void lift(Drop& drop, double requested);
 };
 
+void Model::Impl::impulse(Drop& drop, double velocityChange) {
+    auto& shard = shards[drop.shard];
+    const cybercanvas::Point value{0, drop.mass * velocityChange / kPixelsPerMeter};
+    if (configuration.cachedBodies) {
+        shard.batch.impulse(drop.slot, value);
+    } else {
+        shard.world->impulse(drop.body, value);
+    }
+}
+
 void Model::Impl::lift(Drop& drop, double requested) {
     const double top =
-        std::max(14 + double(drop.radius), kLaunch - drop.maximumUp * drop.maximumUp / (2 * kGravity * .94));
-    const double maximumUp = std::sqrt(2 * kGravity * .94 * std::max(0., drop.position.y - top));
+        std::max(14 + double(drop.radius), kLaunch - drop.maximumUp * drop.maximumUp / (2 * gravity * .94));
+    const double maximumUp = std::sqrt(2 * gravity * .94 * std::max(0., drop.position.y - top));
     const double available = std::max(0., maximumUp + drop.verticalVelocity);
     const double amount = std::min({requested, drop.impulseBudget, available});
     if (amount > 0) {
-        shards[drop.shard].world->impulse(drop.body, {0, -drop.mass * amount / kPixelsPerMeter});
+        impulse(drop, -amount);
         drop.impulseBudget -= amount;
         drop.impulseUsed += amount;
         drop.verticalVelocity -= amount;
@@ -200,10 +246,17 @@ void Model::Impl::excite(Drop& drop, double strength) {
 
 double Model::Impl::maximumFlight() const {
     // Reserve enough pool slots for the tallest phrase, including its one-second landing tail.
-    return 2 * std::sqrt(2 * kGravity * (mainNozzleCount(kind) ? 168 : 154)) / kGravity * 1.08;
+    return 2 * std::sqrt(2 * gravity * (mainNozzleCount(kind) ? 168 : 154)) / gravity * 1.08;
 }
 
 void Model::Impl::arrange() {
+    if (kind == Kind::Spectrum) {
+        for (size_t i = 0; i < nozzles; ++i) {
+            poses[i] = nozzlePose(kind, i, 0, false);
+            poses[i].height = 6 + 156 * (configuration.musicReactive ? columnLevels[i] : .72);
+        }
+        return;
+    }
     director.advance(clock.phase(), configuration.randomChoreography != 0);
     for (size_t i = 0; i < nozzles; ++i) {
         poses[i] = configuration.choreography ? director.pose(i) : nozzlePose(kind, i, 0, false);
@@ -214,6 +267,10 @@ void Model::Impl::mapFrequencies(uint32_t sampleRate) {
     const double ceiling = std::min(16000., (sampleRate >= 1000 ? sampleRate : 48000) * .48);
     for (size_t i = 0; i < configuration.count; ++i) {
         auto& drop = drops[i];
+        if (kind == Kind::Spectrum) {
+            drop.spectrumPosition = double(i % nozzles) * 62 / double(nozzles - 1);
+            continue;
+        }
         drop.spectrumPosition =
             drop.frequencyHz > ceiling
                 ? -1
@@ -234,11 +291,15 @@ Launch Model::Impl::launch(size_t index) {
     Launch result{{pose.source, kLaunch}, {}, 0};
     const bool mainJet = nozzle >= nozzles - mainNozzleCount(kind);
     const double height = pose.height * (mainJet ? .985 + .015 * unit() : .94 + .06 * unit());
-    const double up = std::sqrt(2 * kGravity * height);
-    const double destination = std::clamp(pose.target + (unit() - .5) * pose.spread, 20., sceneWidth(kind) - 20);
-    const double flight = 2 * up / kGravity;
+    const double up = std::sqrt(2 * gravity * height);
+    const double destination = std::clamp(pose.target + (unit() - .5) * pose.spread, 20., width - 20);
+    const double flight = 2 * up / gravity;
     result.position.x += (unit() - .5) * 1.2;
     result.velocity = {(destination - result.position.x) / flight, -up};
+    if (kind == Kind::Spectrum) {
+        result.position.x = pose.source + (unit() - .5) * 2.2;
+        result.velocity.x = 0;
+    }
     if (pose.fanHalfAngle > 0) {
         const double tilt = std::atan((pose.target - pose.source) / (4 * height));
         const double angle = std::clamp(tilt + (2 * unit() - 1) * pose.fanHalfAngle, -1.2, 1.2);
@@ -247,12 +308,12 @@ Launch Model::Impl::launch(size_t index) {
         result.velocity = {speed * std::sin(angle), -speed * std::cos(angle)};
     }
     result.maximumUp = -result.velocity.y;
-    if (configuration.musicReactive) {
+    if (configuration.musicReactive && kind != Kind::Spectrum) {
         const double scale = mainJet ? .97 + .03 * drops[index].spectrum : .70 + .27 * drops[index].spectrum;
         result.velocity.x *= scale;
         result.velocity.y *= scale;
     }
-    result.flight = -2 * result.velocity.y / kGravity;
+    result.flight = -2 * result.velocity.y / gravity;
     return result;
 }
 
@@ -273,8 +334,8 @@ void Model::Impl::spawn(size_t index, bool warm) {
     drop.landingAge = -1;
     const double t = drop.age;
     const cybercanvas::Point position{initial.position.x + initial.velocity.x * t,
-                                      initial.position.y + initial.velocity.y * t + .5 * kGravity * t * t};
-    const cybercanvas::Point velocity{initial.velocity.x, initial.velocity.y + kGravity * t};
+                                      initial.position.y + initial.velocity.y * t + .5 * gravity * t * t};
+    const cybercanvas::Point velocity{initial.velocity.x, initial.velocity.y + gravity * t};
     drop.position = drop.previous = position;
     drop.verticalVelocity = velocity.y;
     shards[drop.shard].world->teleport(drop.body, {position.x / kPixelsPerMeter, position.y / kPixelsPerMeter});
@@ -287,7 +348,7 @@ void Model::Impl::spawn(size_t index, bool warm) {
 void Model::Impl::park(size_t index) {
     auto& drop = drops[index];
     drop.live = false;
-    drop.position = {sceneWidth(kind) / 2, kFloor - drop.radius - .2};
+    drop.position = {width / 2, kFloor - drop.radius - .2};
     if (configuration.disableParked) {
         shards[drop.shard].world->enabled(drop.body, false);
         return;
@@ -295,6 +356,7 @@ void Model::Impl::park(size_t index) {
     shards[drop.shard].world->teleport(drop.body,
                                        {drop.position.x / kPixelsPerMeter, drop.position.y / kPixelsPerMeter});
     shards[drop.shard].world->velocity(drop.body, {});
+    shards[drop.shard].world->sleep(drop.body);
 }
 
 void Model::Impl::step() {
@@ -317,13 +379,29 @@ void Model::Impl::step() {
     if (pulse < .001) {
         pulse = 0;
     }
-    const double attack = 1 - std::exp(-kStep / .045), release = 1 - std::exp(-kStep / .14);
     const float accentDecay = float(std::exp(-kStep / (configuration.speed * .085)));
     std::array<double, kMaximumNozzles> levels{};
     std::array<size_t, kMaximumNozzles> live{};
-    for (size_t i = 0; i < bands.size(); ++i) {
-        const double level = sinceInput <= .3 ? input.bands[i] : 0;
-        bands[i] += (level - bands[i]) * (level > bands[i] ? attack : release);
+    if (sinceInput <= .3) {
+        std::copy(input.bands.begin(), input.bands.end(), bands.begin());
+    } else {
+        bands.fill(0);
+    }
+    if (kind == Kind::Spectrum) {
+        for (size_t i = 0; i < nozzles; ++i) {
+            const double position = double(i) * 62 / double(nozzles - 1);
+            const auto first = size_t(position), last = std::min(first + 1, bands.size() - 1);
+            columnLevels[i] = std::lerp(bands[first], bands[last], position - first);
+            if (columnLevels[i] >= columnPeaks[i]) {
+                columnPeaks[i] = columnLevels[i];
+                columnHolds[i] = .12;
+            } else if (columnHolds[i] > 0) {
+                columnHolds[i] = std::max(0., columnHolds[i] - kStep);
+            } else {
+                columnPeaks[i] = std::max(columnLevels[i], columnPeaks[i] - kStep * .85);
+            }
+        }
+        arrange();
     }
     for (size_t i = 0; i < configuration.count; ++i) {
         auto& drop = drops[i];
@@ -335,7 +413,7 @@ void Model::Impl::step() {
         if (drop.spectrumPosition < 0) {
             drop.spectrum = 0;
         } else {
-            const auto first = size_t(drop.spectrumPosition);
+            const auto first = std::min(size_t(drop.spectrumPosition), bands.size() - 1);
             const auto last = std::min(first + 1, bands.size() - 1);
             const double fraction = drop.spectrumPosition - first;
             drop.spectrum = float(bands[first] * (1 - fraction) + bands[last] * fraction);
@@ -347,7 +425,7 @@ void Model::Impl::step() {
             if (drop.landingAge >= 0) {
                 const double targetVelocity = -(24 + 44 * strength);
                 const double change = std::min(0., targetVelocity - drop.verticalVelocity);
-                shards[drop.shard].world->impulse(drop.body, {0, drop.mass * change / kPixelsPerMeter});
+                impulse(drop, change);
                 drop.verticalVelocity += change;
             } else if (drop.verticalVelocity < 0) {
                 const double remaining = std::max(0., drop.maximumUp * .35 - drop.impulseUsed);
@@ -355,7 +433,7 @@ void Model::Impl::step() {
                 lift(drop, drop.maximumUp * .3 * strength);
             } else {
                 const double change = std::min(25., drop.maximumUp * .12) * strength;
-                shards[drop.shard].world->impulse(drop.body, {0, drop.mass * change / kPixelsPerMeter});
+                impulse(drop, change);
                 drop.verticalVelocity += change;
             }
         }
@@ -365,7 +443,7 @@ void Model::Impl::step() {
                 lift(drop, drop.maximumUp * .45 * rise);
             }
             // Individual frequency-dependent lift; the maximum still preserves the original 6px envelope.
-            const cybercanvas::Point force{0, -drop.mass * kGravity / kPixelsPerMeter * .06 * drop.spectrum};
+            const cybercanvas::Point force{0, -drop.mass * gravity / kPixelsPerMeter * .06 * drop.spectrum};
             if (configuration.cachedBodies) {
                 shards[drop.shard].forces.push_back({drop.slot, force});
             } else {
@@ -376,8 +454,11 @@ void Model::Impl::step() {
     for (size_t nozzle = 0; nozzle < nozzles; ++nozzle) {
         const size_t capacity = (configuration.count - 1 - nozzle) / nozzles + 1;
         const double strength =
-            configuration.musicReactive ? std::clamp(levels[nozzle] / capacity + pulse * .2, 0., 1.) : 1;
-        const double targetCount = capacity * (.74 + .22 * strength) * (.90 + .10 * poses[nozzle].flow);
+            configuration.musicReactive
+                ? std::clamp(levels[nozzle] / capacity + (kind == Kind::Spectrum ? 0 : pulse * .2), 0., 1.)
+                : 1;
+        const double population = kind == Kind::Spectrum ? .06 + .90 * strength : .74 + .22 * strength;
+        const double targetCount = capacity * population * (.90 + .10 * poses[nozzle].flow);
         // Shorter/lower phrases recycle sooner. Fill their pool gradually instead of thinning them out
         // using the tallest phrase's lifetime, while reserving headroom for longer upcoming arcs.
         const double rate = targetCount / (durations[nozzle] + configuration.speed) +
@@ -418,7 +499,7 @@ void Model::Impl::step() {
             } else {
                 shard.activeBodies.push_back(drops[i].body);
             }
-            shard.activeIndices.push_back(i);
+            shard.activeIndices.push_back(uint32_t(i));
         }
     }
     for (auto& shard : shards) {
@@ -443,8 +524,9 @@ void Model::Impl::step() {
             }
             drop.verticalVelocity = velocity;
             drop.position = {state.position.x * kPixelsPerMeter, state.position.y * kPixelsPerMeter};
+            const double margin = std::max(7., 6. + double(drop.radius) + .001);
             if (drop.landingAge >= 1 || (drop.landingAge < 0 && drop.age > 10 * configuration.speed) ||
-                drop.position.x < 7 || drop.position.x > sceneWidth(kind) - 7 || drop.position.y < 7 ||
+                drop.position.x < margin || drop.position.x > width - margin || drop.position.y < margin ||
                 drop.position.y > 191) {
                 park(i);
             }
@@ -453,7 +535,11 @@ void Model::Impl::step() {
 }
 
 Model::Impl::Impl(Kind value, Configuration options, bool measureTimings)
-    : kind(value), configuration(options), director(value, options.choreographySeed), measure(measureTimings) {
+    : kind(value),
+      configuration(options),
+      gravity(value == Kind::Spectrum ? 1200 : kGravity),
+      director(value, options.choreographySeed),
+      measure(measureTimings) {
     if (!validConfiguration(options) || options.count > maximumParticles(kind)) {
         throw std::invalid_argument("Invalid fountain configuration");
     }
@@ -463,7 +549,9 @@ Model::Impl::Impl(Kind value, Configuration options, bool measureTimings)
     size_t shardCount = configuration.partitionPhysics
                             ? std::min(32u, (options.count + options.partitionBodies - 1) / options.partitionBodies)
                             : 1;
-    nozzles = nozzleCount(kind);
+    nozzles = kind == Kind::Spectrum ? options.spectrumColumns : nozzleCount(kind);
+    width = kind == Kind::Spectrum ? 40 + 600. * double(nozzles - 1) / 62 : sceneWidth(kind);
+    snapshot.columnCount = uint32_t(nozzles);
     arrange();
     for (size_t i = 0; i < nozzles; ++i) {
         cursors[i] = i;
@@ -482,15 +570,19 @@ Model::Impl::Impl(Kind value, Configuration options, bool measureTimings)
             for (size_t i = 0; i < shards.size(); ++i) {
                 auto& shard = shards[i];
                 const size_t capacity = capacities[i];
-                shard.activeBodies.reserve(capacity);
-                shard.activeSlots.reserve(capacity);
-                shard.forces.reserve(capacity);
+                if (!configuration.cachedBodies) {
+                    shard.activeBodies.reserve(capacity);
+                }
+                if (configuration.cachedBodies) {
+                    shard.activeSlots.reserve(capacity);
+                    shard.forces.reserve(capacity);
+                }
                 shard.activeIndices.reserve(capacity);
                 shard.linearStates.resize(capacity);
                 shard.world = std::make_unique<physics::World>(
-                    physics::WorldOptions{.gravity = {0, kGravity / kPixelsPerMeter},
+                    physics::WorldOptions{.gravity = {0, gravity / kPixelsPerMeter},
                                           .fixedStep = kStep,
-                                          .substeps = 2,
+                                          .substeps = 1,
                                           .maximumSteps = 1,
                                           .maximumBodies = capacity + 1,
                                           .maximumDynamicBodies = capacity,
@@ -500,13 +592,12 @@ Model::Impl::Impl(Kind value, Configuration options, bool measureTimings)
                                           .captureInterpolation = configuration.captureInterpolation != 0});
                 const auto ground = shard.world->createBody({.type = physics::BodyType::Static});
                 const physics::Material boundary{.friction = .25, .restitution = .38, .category = 2, .mask = 1};
-                shard.world->box(ground, {(sceneWidth(kind) / 2 - 7) / kPixelsPerMeter, 2.5 / kPixelsPerMeter},
-                                 {sceneWidth(kind) / 2 / kPixelsPerMeter, (kFloor + 2.5) / kPixelsPerMeter}, 0,
-                                 boundary);
+                shard.world->box(ground, {(width / 2 - 7) / kPixelsPerMeter, 2.5 / kPixelsPerMeter},
+                                 {width / 2 / kPixelsPerMeter, (kFloor + 2.5) / kPixelsPerMeter}, 0, boundary);
                 shard.world->box(ground, {1.5 / kPixelsPerMeter, 90 / kPixelsPerMeter},
                                  {7.5 / kPixelsPerMeter, 100 / kPixelsPerMeter}, 0, boundary);
                 shard.world->box(ground, {1.5 / kPixelsPerMeter, 90 / kPixelsPerMeter},
-                                 {(sceneWidth(kind) - 7.5) / kPixelsPerMeter, 100 / kPixelsPerMeter}, 0, boundary);
+                                 {(width - 7.5) / kPixelsPerMeter, 100 / kPixelsPerMeter}, 0, boundary);
             }
         } catch (const std::length_error&) {
             // World construction can reach Box2D's shared 128-world limit when
@@ -527,7 +618,7 @@ Model::Impl::Impl(Kind value, Configuration options, bool measureTimings)
     }
     snapshot.count = configuration.count;
     snapshot.particles.resize(configuration.count);
-    snapshot.width = uint32_t(sceneWidth(kind));
+    snapshot.width = uint32_t(std::lround(width));
     const physics::Material material{.density = 1, .friction = .1, .restitution = .38, .category = 1, .mask = 2};
     std::vector<std::vector<physics::Body>> handles(shards.size());
     if (configuration.cachedBodies) {
@@ -538,13 +629,15 @@ Model::Impl::Impl(Kind value, Configuration options, bool measureTimings)
     for (size_t i = 0; i < configuration.count; ++i) {
         auto& drop = drops[i];
         const double frequencyFraction = std::fmod((double(i) + .5) * .6180339887498948, 1.);
-        drop.frequencyHz = 20 * std::pow(800., frequencyFraction);
+        drop.frequencyHz =
+            20 * std::pow(800., kind == Kind::Spectrum ? (double(i % nozzles) * 62 / double(nozzles - 1) + .5) / 63
+                                                       : frequencyFraction);
         drop.radius = configuration.radius * float(.76 + .44 * unit());
         drop.mass = std::numbers::pi * std::pow(drop.radius / kPixelsPerMeter, 2);
-        drop.body = shards[drop.shard].world->createBody(
-            {.position = {sceneWidth(kind) / 2 / kPixelsPerMeter, kLaunch / kPixelsPerMeter},
-             .fixedRotation = true,
-             .sleepingAllowed = true});
+        drop.body =
+            shards[drop.shard].world->createBody({.position = {width / 2 / kPixelsPerMeter, kLaunch / kPixelsPerMeter},
+                                                  .fixedRotation = true,
+                                                  .sleepingAllowed = true});
         shards[drop.shard].world->circle(drop.body, {}, drop.radius / kPixelsPerMeter, material);
         if (configuration.cachedBodies) {
             drop.slot = uint32_t(handles[drop.shard].size());
@@ -566,6 +659,12 @@ Model::Impl::Impl(Kind value, Configuration options, bool measureTimings)
 }
 
 void Model::Impl::publish() {
+    if (kind == Kind::Spectrum) {
+        for (size_t i = 0; i < nozzles; ++i) {
+            snapshot.columnLevels[i] = float(columnLevels[i]);
+            snapshot.columnPeaks[i] = float(columnPeaks[i]);
+        }
+    }
     snapshot.interpolation = float(std::clamp(accumulator / kStep, 0., 1.));
     snapshot.motionSpeed = configuration.speed;
     snapshot.lightPhase = float(std::fmod(clock.phase() / 16, 1.));
@@ -583,7 +682,11 @@ void Model::Impl::publish() {
     for (size_t i = 0; accentsChanged && i < configuration.count; ++i) {
         const auto& drop = drops[i];
         if (particlesChanged) {
-            const double fade = drop.landingAge <= .75 ? 1 : std::clamp((1 - drop.landingAge) / .25, 0., 1.);
+            double fade = drop.landingAge <= .75 ? 1 : std::clamp((1 - drop.landingAge) / .25, 0., 1.);
+            if (kind == Kind::Spectrum) {
+                const double height = 6 + 156 * (configuration.musicReactive ? columnLevels[i % nozzles] : .72);
+                fade *= std::clamp((height + 4 - (kLaunch - drop.position.y)) / 4, 0., 1.);
+            }
             snapshot.particles[i] = {
                 float(drop.position.x),
                 float(drop.position.y),
@@ -623,7 +726,8 @@ void Model::Impl::publish() {
     particleStateDirty = accentStateDirty = false;
 }
 
-Model::Model(Kind kind) : Model(kind, Configuration{.count = defaultParticleCount(kind)}) {}
+Model::Model(Kind kind)
+    : Model(kind, Configuration{.count = defaultParticleCount(kind), .radius = defaultParticleRadius(kind)}) {}
 
 Model::Model(Kind kind, Configuration configuration, bool measure)
     : impl_(std::make_unique<Impl>(kind, configuration, measure)) {}
@@ -635,7 +739,8 @@ void Model::configure(Configuration configuration) {
         throw std::invalid_argument("Invalid fountain configuration");
     }
     auto& p = *impl_;
-    if (configuration.count != p.configuration.count || configuration.radius != p.configuration.radius ||
+    if (configuration.spectrumColumns != p.configuration.spectrumColumns ||
+        configuration.count != p.configuration.count || configuration.radius != p.configuration.radius ||
         configuration.captureInterpolation != p.configuration.captureInterpolation ||
         configuration.disableParked != p.configuration.disableParked ||
         configuration.partitionPhysics != p.configuration.partitionPhysics ||
@@ -694,7 +799,7 @@ void Model::drive(const Drive& drive) {
         auto& drop = p.drops[i];
         double current = 0;
         if (drop.spectrumPosition >= 0) {
-            const auto first = size_t(drop.spectrumPosition);
+            const auto first = std::min(size_t(drop.spectrumPosition), raw.size() - 1);
             const auto last = std::min(first + 1, raw.size() - 1);
             const double fraction = drop.spectrumPosition - first;
             current = raw[first] * (1 - fraction) + raw[last] * fraction;
@@ -751,6 +856,9 @@ void Model::suspend() {
     impl_->input = {};
     impl_->mapFrequencies(48000);
     impl_->bands.fill(0);
+    impl_->columnLevels.fill(0);
+    impl_->columnPeaks.fill(0);
+    impl_->columnHolds.fill(0);
     impl_->energy = impl_->pulse = 0;
     impl_->emission.fill(0);
     impl_->sinceInput = 1;
@@ -767,4 +875,5 @@ void Model::suspend() {
 const Frame& Model::frame() const {
     return impl_->snapshot;
 }
+
 }  // namespace fountains

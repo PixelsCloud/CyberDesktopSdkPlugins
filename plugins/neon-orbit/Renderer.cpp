@@ -15,6 +15,7 @@
 namespace neonorbit {
 namespace {
 constexpr double kTau = 2 * std::numbers::pi;
+constexpr size_t kBarCount = 96;
 
 double randomValue(uint32_t seed) {
     seed = (seed ^ 61) ^ (seed >> 16);
@@ -29,10 +30,24 @@ uint32_t alpha(uint32_t color, double value) {
     return (color & 0xFFFFFF00u) | uint32_t(std::clamp(value, 0., 1.) * 255);
 }
 
-float spectrum(const State& state, double angle) {
-    const double position = std::fmod((angle + 3.2) / kTau + 1, 1.) * 63;
-    const auto first = size_t(position) % 63, last = (first + 1) % 63;
-    return float(state.bands[first] + (state.bands[last] - state.bands[first]) * (position - std::floor(position)));
+float spectrum(const std::array<float, 63>& bands, double angle) {
+    // Traverse each frequency once; use a short, eased return arc at the join
+    // instead of mirroring the spectrum or abruptly wrapping high to low.
+    const double phase = std::fmod((angle + 3.2) / kTau + 1, 1.);
+    const double lastBand = double(bands.size() - 1);
+    constexpr double joinBands = 8;
+    const double position = phase * (lastBand + joinBands);
+    if (position > lastBand) {
+        const double fraction = (position - lastBand) / joinBands;
+        const double blend = fraction * fraction * (3 - 2 * fraction);
+        return float(bands.back() + (bands.front() - bands.back()) * blend);
+    }
+    const auto first = size_t(position), last = std::min(first + 1, bands.size() - 1);
+    return float(bands[first] + (bands[last] - bands[first]) * (position - std::floor(position)));
+}
+
+double barLength(double level) {
+    return 1.8 + 25 * level;
 }
 
 struct Segment {
@@ -67,22 +82,16 @@ void Renderer::Impl::geometry(const State& state, unsigned triangles) {
         return {160 + std::cos(angle) * radius, 80 + std::sin(angle) * radius};
     };
     constexpr size_t samples = 160;
-    std::array<cybercanvas::Point, samples> inner{}, outer{};
     const double base = 39 + .4 * state.bass + .3 * state.pulse;
     for (size_t i = 0; i < samples; ++i) {
         const double angle = double(i) * kTau / samples;
-        const double level =
-            (.25 * spectrum(state, angle - .055) + .5 * spectrum(state, angle) + .25 * spectrum(state, angle + .055));
-        const double amplitude = .3 + 18 * std::pow(level, 1.7);
-        inner[i] = point(angle, base - amplitude * .32);
-        outer[i] = point(angle, base + amplitude * .68);
+        add(point(angle, base), point(double(i + 1) * kTau / samples, base), .9, .7);
     }
-    for (size_t i = 0; i < samples; ++i) {
-        add(inner[i], inner[(i + 1) % samples], 1, .75);
-        add(outer[i], outer[(i + 1) % samples], .85, .6);
-        if (i % 2 == 0) {
-            add(inner[i], outer[i], .65, .45);
-        }
+    for (size_t i = 0; i < kBarCount; ++i) {
+        const double angle = double(i) * kTau / kBarCount;
+        const double level = spectrum(state.barBands, angle);
+        const double start = base + 1.8;
+        add(point(angle, start), point(angle, start + barLength(level)), .72 + .28 * level, 1.35 + .35 * level);
     }
     for (size_t i = 0; i < std::min(size_t(triangles), state.triangles.size()); ++i) {
         const auto& particle = state.triangles[i];
@@ -140,13 +149,15 @@ void Renderer::Impl::paint(cybercanvas::Canvas& target, const State& state, cons
         }
     }
     for (uint32_t i = 0; i < 192; ++i) {
-        const double angle = (i % 96) * kTau / 96 + state.seconds * .025;
-        const double level = spectrum(state, angle);
-        const double radius = 42 + (i / 96) * 3 + level * 5;
+        const bool tip = i < kBarCount;
+        const double angle = (i % kBarCount) * kTau / kBarCount + (tip ? 0 : state.seconds * .025);
+        const double level = spectrum(tip ? state.barBands : state.bands, angle);
+        const double base = 39 + .4 * state.bass + .3 * state.pulse;
+        const double radius = tip ? base + 1.8 + barLength(level) : base - 1.6;
         stars.push_back({.position = {160 + std::cos(angle) * radius, 80 + std::sin(angle) * radius},
                          .lifetime = 1,
-                         .size = .55 + .25 * spectrum(state, angle),
-                         .color = alpha(appearance.color, .8),
+                         .size = .35 + .2 * level,
+                         .color = alpha(appearance.color, tip ? .55 + .35 * level : .3),
                          .id = i + 1000});
     }
     target.particles(stars);

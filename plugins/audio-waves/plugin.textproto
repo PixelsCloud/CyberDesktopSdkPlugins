@@ -1,6 +1,6 @@
 id: "com.cyberdesktop.audio.waves"
 name: "音浪 · 3D 粒子频谱"
-version: "0.3.0"
+version: "0.4.0"
 author: "CyberDesktop"
 abi_version: 1
 entry: "plugin.dll"
@@ -33,6 +33,16 @@ settings_page {
     fields { id: "gain" label: "音乐增益" type: NUMBER number_default: 1.8 minimum: 0.25 maximum: 5 step: 0.05 }
     fields { id: "amplitude" label: "频谱形变幅度" type: NUMBER number_default: 1 minimum: 0.25 maximum: 2 step: 0.05 }
     fields { id: "propagation" label: "波环传播速度" type: NUMBER number_default: 1 minimum: 0.5 maximum: 2 step: 0.05 }
+    fields {
+        id: "retention_seconds"
+        label: "波环保留时间（秒）"
+        type: NUMBER
+        number_default: 5
+        minimum: 2
+        maximum: 12
+        step: 0.5
+        description: "默认传播速度下的保留时间；最后一段再平滑淡出。"
+    }
     fields { id: "density" label: "粒子密度" type: NUMBER number_default: 1 minimum: 0.5 maximum: 1.5 step: 0.1 }
     fields { id: "point_size" label: "粒子大小" type: NUMBER number_default: 1 minimum: 0.5 maximum: 2.5 step: 0.1 }
     fields { id: "glow" label: "柔光强度" type: NUMBER number_default: 1 minimum: 0 maximum: 2 step: 0.1 }
@@ -50,7 +60,14 @@ settings_page {
         choices { value: "light" label: "亮色背景适配" }
         choices { value: "dark" label: "暗色" }
     }
-    fields { id: "camera_motion" label: "自动运镜：摇摄、升降与推拉" type: TOGGLE bool_default: true }
+    fields { id: "camera_motion" label: "自动运镜：环绕、近景与穿行" type: TOGGLE bool_default: true }
+    fields {
+        id: "camera_flythrough"
+        label: "近景与内部穿行镜头"
+        type: TOGGLE
+        bool_default: true
+        description: "镜头会靠近光圈、穿过内部，再平滑回到外部取景。"
+    }
     fields {
         id: "camera_path"
         label: "运镜方式"

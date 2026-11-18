@@ -320,8 +320,15 @@ void Scene::configure(double width, double height, int count, uint32_t seed, dou
     blessing_.age = .8;
 }
 
+void Scene::setBlessingsEnabled(bool enabled) {
+    blessingsEnabled_ = enabled;
+    if (!enabled) {
+        blessing_ = {};
+    }
+}
+
 void Scene::nextBlessing() {
-    if (std::min(width_, height_) < 70) {
+    if (!blessingsEnabled_ || std::min(width_, height_) < 70) {
         return;
     }
     if (blessingCursor_ == blessingOrder_.size()) {
@@ -466,7 +473,7 @@ void Scene::step(double seconds, double speed) {
             blessing_.word = -1;
             nextBlessingAt_ = time_ + std::uniform_real_distribution<double>(1.0, 2.0)(blessingRandom_);
         }
-    } else if (time_ >= nextBlessingAt_) {
+    } else if (blessingsEnabled_ && time_ >= nextBlessingAt_) {
         nextBlessing();
     }
     for (auto& ripple : ripples_) {

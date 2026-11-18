@@ -30,10 +30,12 @@ enum class Kind {
     OrbitWide,
     WeaveWide,
     Radiant,
-    ChaseUltraWide
+    ChaseUltraWide,
+    Spectrum
 };
 constexpr uint32_t kMaximumParticles = 28800;
-constexpr uint32_t kMaximumNozzles = 25;
+constexpr uint32_t kMaximumNozzles = 191;
+constexpr uint32_t kPhysicsHz = 50;
 
 struct Configuration {
     uint32_t count = 7200;
@@ -48,9 +50,10 @@ struct Configuration {
     uint32_t captureInterpolation = 0;
     uint32_t disableParked = 1;
     uint32_t partitionPhysics = 1;
-    uint32_t partitionBodies = 256;
+    uint32_t partitionBodies = 450;
     uint32_t cachedBodies = 1;
     uint32_t cachedPublication = 1;
+    uint32_t spectrumColumns = 63;
 };
 
 struct Drive {
@@ -71,6 +74,8 @@ struct Particle {
 };
 
 struct FrameHeader {
+    std::array<float, kMaximumNozzles> columnLevels{}, columnPeaks{};
+    uint32_t columnCount = 63;
     uint32_t count = 0, visible = 0;
     uint32_t width = 320;
     uint64_t steps = 0, physicsNs = 0, maximumPhysicsNs = 0, recycled = 0;
@@ -91,16 +96,24 @@ struct Frame : FrameHeader {
     std::vector<Particle> particles;
 };
 
+// Borrowed bytes: the caller must retain the matching background read lease.
+struct FrameView : FrameHeader {
+    std::span<const Particle> particles;
+};
+
 uint32_t frameSnapshotBytes(uint32_t count);
+bool readFrameView(std::span<const std::byte> bytes, uint32_t maximumCount, FrameView& frame);
 bool readFrameSnapshot(std::span<const std::byte> bytes, uint32_t maximumCount, Frame& frame);
 
 Kind kindForId(std::string_view id);
+uint32_t spectrumColumnsForId(std::string_view id);
 const char* pluginId(Kind kind);
 const char* folder(Kind kind);
 const char* name(Kind kind);
 uint32_t baseParticleCount(Kind kind);
 uint32_t maximumBaseParticles(Kind kind);
 uint32_t defaultParticleCount(Kind kind);
+float defaultParticleRadius(Kind kind);
 uint32_t maximumParticles(Kind kind);
 bool validConfiguration(const Configuration& configuration);
 

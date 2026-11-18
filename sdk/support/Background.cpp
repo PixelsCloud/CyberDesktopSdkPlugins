@@ -56,6 +56,7 @@ public:
     bool paused = false, failed = false;
     std::shared_ptr<BackgroundModel> pendingModel;
     uint64_t pendingPeriod = 0;
+    uint32_t pendingFlags = 0;
     std::chrono::steady_clock::time_point replacementStarted;
 
     void tryReplacement();
@@ -86,16 +87,17 @@ public:
 };
 
 BackgroundChannel::BackgroundChannel(const CdCreateContext& context, std::shared_ptr<BackgroundModel> model,
-                                     uint32_t frameBytes, uint64_t periodNs)
+                                     uint32_t frameBytes, uint64_t periodNs, uint32_t flags)
     : BackgroundChannel(context) {
-    create(std::move(model), frameBytes, periodNs);
+    create(std::move(model), frameBytes, periodNs, flags);
 }
 
 BackgroundChannel::BackgroundChannel(const CdCreateContext& context) : impl_(std::make_unique<Impl>(context)) {}
 
-void BackgroundChannel::create(std::shared_ptr<BackgroundModel> model, uint32_t frameBytes, uint64_t periodNs) {
+void BackgroundChannel::create(std::shared_ptr<BackgroundModel> model, uint32_t frameBytes, uint64_t periodNs,
+                               uint32_t flags) {
     impl_->frameBytes = frameBytes;
-    impl_->check(impl_->task.create(std::move(model), frameBytes, periodNs));
+    impl_->check(impl_->task.create(std::move(model), frameBytes, periodNs, flags));
     if (impl_->failed) {
         throw std::runtime_error("Model requires a supported host.background/v1 execution mode and budget");
     }
@@ -107,7 +109,7 @@ void BackgroundChannel::Impl::tryReplacement() {
     if (!pendingModel || failed) {
         return;
     }
-    const auto result = task.create(pendingModel, frameBytes, pendingPeriod);
+    const auto result = task.create(pendingModel, frameBytes, pendingPeriod, pendingFlags);
     if (result == CD_ERROR_BUSY) {
         // create admits only after disposal and the last old snapshot lease.
         // Retry from ordinary owner callbacks, never a new polling timer.
@@ -124,9 +126,10 @@ void BackgroundChannel::Impl::tryReplacement() {
     pendingModel.reset();
 }
 
-void BackgroundChannel::replace(std::shared_ptr<BackgroundModel> model, uint32_t frameBytes, uint64_t periodNs) {
+void BackgroundChannel::replace(std::shared_ptr<BackgroundModel> model, uint32_t frameBytes, uint64_t periodNs,
+                                uint32_t flags) {
     if (!model || !frameBytes || frameBytes > CD_BACKGROUND_SNAPSHOT_BYTES || periodNs < 1000000 ||
-        periodNs > 1000000000) {
+        periodNs > 1000000000 || (flags & ~CD_BACKGROUND_DISPLAY_PACED)) {
         throw std::invalid_argument("Invalid replacement background model or budget");
     }
     auto& self = *impl_;
@@ -139,6 +142,7 @@ void BackgroundChannel::replace(std::shared_ptr<BackgroundModel> model, uint32_t
     self.task.cancel();
     self.pendingModel = std::move(model);
     self.pendingPeriod = periodNs;
+    self.pendingFlags = flags;
     self.frameBytes = frameBytes;
     self.sequence = 0;
 }
@@ -345,12 +349,13 @@ CdResult BackgroundTask::submit(uint32_t kind, std::span<const std::byte> bytes,
     return api_.submit(api_.context, token_, &command);
 }
 
-CdResult BackgroundTask::create(std::shared_ptr<BackgroundModel> model, uint32_t snapshotBytes, uint64_t periodNs) {
+CdResult BackgroundTask::create(std::shared_ptr<BackgroundModel> model, uint32_t snapshotBytes, uint64_t periodNs,
+                                uint32_t flags) {
     if (!model) {
         return CD_ERROR_ARGUMENT;
     }
     auto holder = std::make_unique<ModelHolder>(std::move(model));
-    const CdBackgroundTaskDesc description{sizeof(description), CD_BACKGROUND_VERSION, snapshotBytes, 0, periodNs,
+    const CdBackgroundTaskDesc description{sizeof(description), CD_BACKGROUND_VERSION, snapshotBytes, flags, periodNs,
                                            holder.get(),        executeModel,          disposeModel};
     const auto result = create(description);
     if (result == CD_OK) {

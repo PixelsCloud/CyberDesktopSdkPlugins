@@ -6,6 +6,7 @@
 struct ID3D11Device;
 struct ID3D11DeviceContext;
 struct ID3D11ShaderResourceView;
+struct ID3D11RenderTargetView;
 
 namespace cybercanvas {
 // Finish pending Canvas commands before entering an external D3D pass.
@@ -29,6 +30,7 @@ private:
 // their borrowed target must not escape the callback/batch lifetime.
 class GpuSurface {
 public:
+    using NativePaint = bool (*)(void*, ID3D11Device*, ID3D11DeviceContext*, ID3D11RenderTargetView*);
     GpuSurface();
 
     ~GpuSurface();
@@ -38,6 +40,11 @@ public:
     bool matches(ID3D11Device* device, uint32_t width, uint32_t height) const;
 
     ID3D11ShaderResourceView* view() const;
+
+    // Final operation inside a render callback, after balanced Canvas drawing.
+    // Records on a deferred context. The host executes after D2D at the batch
+    // boundary, restoring the entire D3D state before consuming the outputs.
+    bool nativePass(void* context, NativePaint paint);
 
     template <typename Paint>
     ID3D11ShaderResourceView* render(ID3D11Device* device, ID3D11DeviceContext* context, uint32_t width,

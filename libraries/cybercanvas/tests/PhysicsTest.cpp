@@ -32,6 +32,9 @@ void checkBodyBatch() {
     check("unbound batch rejects access", rejects([&] {
               batch.forces({});
           }));
+    check("unbound batch rejects impulse", rejects([&] {
+              batch.impulse(0, {});
+          }));
     auto world = std::make_unique<World>();
     World reference;
     const auto configure = [](World& value) {
@@ -47,6 +50,17 @@ void checkBodyBatch() {
     const std::array<uint32_t, 1> indices{0};
     bool equivalent = true;
     for (int frame = 0; frame < 1200; ++frame) {
+        if (frame % 71 == 0) {
+            batch.impulse(0, {.0001, -.001});
+            reference.impulse(original, {.0001, -.001});
+        }
+        if (frame == 650) {
+            world->sleep(body);
+            reference.sleep(original);
+            batch.impulse(0, {0, -.001});
+            reference.impulse(original, {0, -.001});
+            check("cached impulse wakes a sleeping body", world->active());
+        }
         if (frame < 30) {
             batch.forces(std::array{IndexedForce{0, {.01, -.02}}});
             reference.force(original, {.01, -.02});
@@ -79,17 +93,26 @@ void checkBodyBatch() {
     check("batch rejects non-finite force", rejects([&] {
               batch.forces(std::array{IndexedForce{0, {std::numeric_limits<double>::quiet_NaN(), 0}}});
           }));
+    check("batch rejects invalid impulse slot", rejects([&] {
+              batch.impulse(1, {});
+          }));
+    check("batch rejects non-finite impulse", rejects([&] {
+              batch.impulse(0, {0, std::numeric_limits<double>::infinity()});
+          }));
     bool wrongThread = false;
     std::thread foreign([&] {
         wrongThread = rejects([&] {
-            batch.linearStates(indices, states);
-        });
+                          batch.linearStates(indices, states);
+                      }) &&
+                      rejects([&] {
+                          batch.impulse(0, {});
+                      });
     });
     foreign.join();
     check("batch enforces owner thread", wrongThread);
     const auto added = world->createBody();
     check("creating bodies invalidates existing batches", rejects([&] {
-              batch.forces({});
+              batch.impulse(0, {});
           }));
     batch = world->bodyBatch(std::array{body});
     world->destroy(added);
@@ -99,7 +122,7 @@ void checkBodyBatch() {
     batch = world->bodyBatch(std::array{body});
     world.reset();
     check("batch does not retain or access a destroyed world", rejects([&] {
-              batch.forces({});
+              batch.impulse(0, {});
           }));
 }
 
@@ -304,6 +327,10 @@ int main() {
         check("resting world stops requesting ticks", !world.active());
         check("sleeping interpolation reaches final physical pose",
               world.interpolated(ball).position.y == world.state(ball).position.y);
+        world.wake(ball);
+        world.sleep(ball);
+        check("explicit sleep preserves the final pose and idle scheduling",
+              !world.active() && world.interpolated(ball).position.y == world.state(ball).position.y);
         int commandValue = 0;
         world.enqueue([](World&) {
             throw std::runtime_error("command failure");
@@ -385,6 +412,12 @@ int main() {
             check("invalid hinge limits rejected before solver", rejects([&] {
                       hinges.revolute(base, flap, {}, {}, {.limit = true, .lowerAngle = .2, .upperAngle = -.2});
                   }));
+            const auto count = hinges.stats().joints;
+            check("wrapped hinge limits rejected without leaking a native joint",
+                  rejects([&] {
+                      hinges.revolute(base, flap, {}, {}, {.limit = true, .lowerAngle = -3.14, .upperAngle = 3.14});
+                  }) &&
+                      hinges.stats().joints == count);
         }
         {
             World sliders({.gravity = {}});
@@ -432,6 +465,38 @@ int main() {
                   }));
             sliders.destroy(slider);
             check("slider destruction releases all attached joints", !sliders.valid(joint) && !sliders.valid(hinge));
+        }
+        {
+            World frames({.gravity = {}});
+            const auto base = frames.createBody({.type = BodyType::Static, .angle = .4});
+            const auto hingeBody = frames.createBody({.angle = .9});
+            frames.box(hingeBody, {.2, .1});
+            frames.revolute(base, hingeBody, {}, {}, {.limit = true, .lowerAngle = 0, .upperAngle = 0});
+            const auto slider = frames.createBody({.position = {2, 0}, .angle = -.3});
+            frames.box(slider, {.1, .1});
+            frames.prismatic(base, slider, {2 * std::cos(.4), -2 * std::sin(.4)}, {}, {1, 1});
+            for (int i = 0; i < 60; ++i) {
+                frames.advance(1. / 60);
+            }
+            check(
+                "joint local frames preserve initial relative body angles",
+                std::abs(frames.state(hingeBody).angle - .9) < .01 && std::abs(frames.state(slider).angle + .3) < .01);
+
+            const auto grabbed = frames.createBody({.position = {4, 0}, .fixedRotation = true});
+            frames.box(grabbed, {.5, .2});
+            const auto mouse = frames.mouse(base, grabbed, {4.3, .1});
+            frames.mouseTarget(mouse, {5.3, .1});
+            for (int i = 0; i < 120; ++i) {
+                frames.advance(1. / 60);
+            }
+            check("mouse spring preserves an off-center grab with rotated ground",
+                  std::abs(frames.state(grabbed).position.x - 5) < .01 &&
+                      std::abs(frames.state(grabbed).position.y) < .01);
+
+            const auto track = frames.createBody({.type = BodyType::Static, .position = {0, 4}});
+            const std::array<Point, 4> points{{{-2, 0}, {-1, 0}, {1, 0}, {2, 0}}};
+            const auto edges = frames.chain(track, points, false);
+            check("open chain retains ghost endpoints outside collidable segments", edges.size() == 1);
         }
         World limited({.maximumBodies = 2, .maximumDynamicBodies = 1, .maximumShapes = 1, .maximumJoints = 1});
         const auto single = limited.createBody();
@@ -532,17 +597,20 @@ int main() {
             kinematics.velocity(moving, {1, 0});
             check("new kinematic velocity wakes scheduling", kinematics.active());
         }
-        {
-            World ccd({.gravity = {}});
-            const auto wall = ccd.createBody({.type = BodyType::Static, .position = {1, 0}});
-            ccd.box(wall, {.01, 2});
-            const auto fast = ccd.createBody({.velocity = {100, 0}, .bullet = true});
-            ccd.circle(fast, {}, .03);
-            for (int i = 0; i < 10; ++i) {
-                ccd.advance(1. / 60);
+        for (const unsigned substeps : {1u, 4u}) {
+            for (const bool bullet : {false, true}) {
+                const double step = substeps == 1 ? .02 : 1. / 60;
+                World ccd({.gravity = {}, .fixedStep = step, .substeps = substeps});
+                const auto wall = ccd.createBody({.type = BodyType::Static, .position = {1, 0}});
+                ccd.box(wall, {.01, 2});
+                const auto fast = ccd.createBody({.velocity = {100, 0}, .bullet = bullet});
+                ccd.circle(fast, {}, .03);
+                for (int i = 0; i < 10; ++i) {
+                    ccd.advance(step);
+                }
+                check("continuous collision at 50Hz/one substep and 60Hz/four substeps retains a thin static wall",
+                      ccd.state(fast).position.x < 1 && ccd.state(fast).position.x > .8);
             }
-            check("bullet does not cross a thin static wall",
-                  ccd.state(fast).position.x < 1 && ccd.state(fast).position.x > .8);
         }
         for (double hertz : {0., 3.}) {
             World constraints({.gravity = {}});

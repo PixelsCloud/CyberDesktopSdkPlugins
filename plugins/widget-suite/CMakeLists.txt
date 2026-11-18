@@ -72,7 +72,11 @@ foreach(index RANGE ${last})
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CD_WIDGET_YOGA_LICENSE}" "${package_input}/licenses/Yoga-MIT.txt"
         COMMAND ${CMAKE_COMMAND} -E copy_directory "${package_input}/licenses" "$<TARGET_FILE_DIR:${target}>/licenses"
         COMMAND $<TARGET_FILE:cd_widget_sdk_tool> pack "${package_input}" "${CMAKE_BINARY_DIR}/widget-packages/${id}.cdpkg"
-        DEPENDS ${target} cd_widget_sdk_tool "${CMAKE_CURRENT_SOURCE_DIR}/packages/${folder}/plugin.textproto" VERBATIM)
+        DEPENDS ${target} cd_widget_sdk_tool "${CMAKE_CURRENT_SOURCE_DIR}/packages/${folder}/plugin.textproto"
+            "${CMAKE_CURRENT_SOURCE_DIR}/packages/${folder}/preview.png"
+            "${CMAKE_CURRENT_SOURCE_DIR}/packages/${folder}/preview-light.png"
+            "${CMAKE_CURRENT_SOURCE_DIR}/packages/${folder}/preview-dark.png"
+            "${CMAKE_CURRENT_SOURCE_DIR}/packages/${folder}/preview-color.png" VERBATIM)
 endforeach()
 string(APPEND widget_catalog "}};\n}\n")
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/WidgetCatalog.h" CONTENT "${widget_catalog}")
@@ -112,6 +116,12 @@ set_target_properties(cd_matrix_render_tests PROPERTIES AUTOMOC OFF AUTOUIC OFF 
     MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" DISABLE_PRECOMPILE_HEADERS ON UNITY_BUILD OFF)
 add_test(NAME themed_widget_controller COMMAND cd_themed_widget_tests)
 set_tests_properties(themed_widget_controller PROPERTIES TIMEOUT 30)
+
+add_executable(cd_bar_render_tests EXCLUDE_FROM_ALL tools/BarTests.cpp)
+target_link_libraries(cd_bar_render_tests PRIVATE cd_widget_core)
+target_compile_options(cd_bar_render_tests PRIVATE /utf-8 /W4)
+set_target_properties(cd_bar_render_tests PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
+    MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" DISABLE_PRECOMPILE_HEADERS ON UNITY_BUILD OFF)
 
 add_executable(cd_media_controller_tests EXCLUDE_FROM_ALL tools/MediaControllerTests.cpp)
 target_link_libraries(cd_media_controller_tests PRIVATE cd_widget_core)

@@ -89,6 +89,8 @@ public:
     }
 
     void resourceAccount(ResourceAccount account);
+    // After a frame ends, retire only the optional CPU particle packing cache.
+    void releaseParticleResources();
 
     ResourceAccount resourceAccount() const;
 

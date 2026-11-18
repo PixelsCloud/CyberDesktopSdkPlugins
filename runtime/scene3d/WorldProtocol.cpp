@@ -246,8 +246,9 @@ QJsonObject parseWorldCommand(const char* json, uint32_t bytes) {
         scalar(result, "fill", .65, 1);
         scalar(result, "amplitude", .25, 2);
         scalar(result, "propagation", .5, 2);
+        scalar(result, "retention_seconds", 2, 12);
         scalar(result, "camera_speed", .25, 2);
-        for (const auto* key : {"light", "beat_sync", "camera_motion"}) {
+        for (const auto* key : {"light", "beat_sync", "camera_motion", "camera_flythrough"}) {
             require(!result.contains(key) || result.value(key).isBool(), "Invalid audio wave flag");
         }
         if (result.contains("camera_path")) {

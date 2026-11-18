@@ -6,11 +6,14 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <vector>
 
 #include "plugins/particle-fountains/Choreography.h"
+#include "plugins/particle-fountains/GpuParticles.h"
 #include "plugins/particle-fountains/Model.h"
 
 namespace fountains {
@@ -29,9 +32,13 @@ cdsdk::WidgetAppearance fountainPalette(Kind kind, const cdsdk::WidgetAppearance
                source.gradientAngle == preset.gradientAngle;
     };
     if (matches(cdsdk::widgetThemePalette(false))) {
-        result.accent = 0x6FA7E9FF;
+        result.accent = kind == Kind::Spectrum ? 0x285C90FF : 0x6FA7E9FF;
         result.foreground = 0x8EB9EFFF;
         result.secondary = 0x7E9EBDFF;
+        if (kind == Kind::Spectrum) {
+            result.foreground = 0x417FBAFF;
+            result.secondary = 0x2864F0FF;
+        }
     } else if (matches(cdsdk::widgetThemePalette(true))) {
         result.accent = 0x9DC9FFFF;
         result.foreground = 0xBDDDFFFF;
@@ -40,12 +47,22 @@ cdsdk::WidgetAppearance fountainPalette(Kind kind, const cdsdk::WidgetAppearance
         result.accent = 0x70C2CBFF;
         result.foreground = 0xA6DADFFF;
         result.secondary = 0x77A8B8FF;
+        if (kind == Kind::Spectrum) {
+            result.accent = 0x218C9BFF;
+            result.foreground = 0x54B4C1FF;
+            result.secondary = 0x337DCEFF;
+        }
     }
     return result;
 }
 
 struct Renderer::Impl {
     cdsdk::Canvas canvas;
+    GpuParticles gpu;
+    bool gpuEnabled = true, gpuPacking = false;
+    uint64_t paletteRevision = 0;
+    bool measure = false;
+    uint64_t legacyPackingNs = 0, legacyDrawingNs = 0, legacyDraws = 0;
     cdsdk::WidgetAppearance appearance;
     std::array<uint32_t, 4> colors{};
     std::array<std::array<uint32_t, 256>, 32> lightColors{};
@@ -60,6 +77,12 @@ struct Renderer::Impl {
 };
 
 Renderer::Renderer() : impl_(std::make_unique<Impl>()) {
+    std::array<char, 8> option{};
+    size_t size = 0;
+    if (getenv_s(&size, option.data(), option.size(), "CYBERDESKTOP_GPU_PARTICLES") == 0 && size == 2 &&
+        option[0] == '0') {
+        impl_->gpuEnabled = false;
+    }
     configure(cdsdk::widgetThemePalette(false), true);
 }
 
@@ -67,10 +90,12 @@ Renderer::~Renderer() = default;
 
 void Renderer::bind(const CdCreateContext& context) {
     impl_->canvas.bindGpu(context, true);
+    impl_->gpu.bind(context, impl_->canvas.resourceAccount());
 }
 
 void Renderer::configure(const cdsdk::WidgetAppearance& appearance, bool tonal, bool coloredLights, bool wholeLights) {
     auto& p = *impl_;
+    ++p.paletteRevision;
     p.appearance = appearance;
     p.tonal = tonal;
     p.coloredLights = coloredLights;
@@ -99,6 +124,17 @@ void Renderer::configure(const cdsdk::WidgetAppearance& appearance, bool tonal, 
 
 bool Renderer::render(Kind kind, const Frame& particles, const CdFrame& frame, const CdRect& safe,
                       uint64_t monotonicNs) {
+    const FrameView view{static_cast<const FrameHeader&>(particles), particles.particles};
+    return render(kind, view, frame, safe, monotonicNs);
+}
+
+bool Renderer::render(Kind kind, const FrameView& particles, const CdFrame& frame, const CdRect& safe,
+                      uint64_t monotonicNs) {
+    return renderFrame(kind, particles, frame, safe, monotonicNs, impl_->gpuEnabled);
+}
+
+bool Renderer::renderFrame(Kind kind, const FrameView& particles, const CdFrame& frame, const CdRect& safe,
+                           uint64_t monotonicNs, bool allowGpu) {
     auto& p = *impl_;
     if (!p.canvas.valid(frame) || particles.count > kMaximumParticles || particles.count > particles.particles.size()) {
         return false;
@@ -113,16 +149,26 @@ bool Renderer::render(Kind kind, const Frame& particles, const CdFrame& frame, c
             safe.height > 0 && std::isfinite(safe.height) ? std::min(height - 6, safe.y + safe.height) : height - 6;
         const CdRect area{left, top, std::max(0., right - left), std::max(0., bottom - top)};
         auto scope = p.canvas.frame(frame, area);
+        cybercanvas::ComPtr<ID2D1DeviceContext> target;
+        const bool gpu = allowGpu && particles.count && p.gpu.available() && SUCCEEDED(p.canvas.target.As(&target));
+        GpuParticleParameters parameters;
         if (area.width >= 20 && area.height >= 20) {
-            const double contentWidth = sceneWidth(kind) - 12;
+            const bool spectrum = kind == Kind::Spectrum;
+            const auto nozzleTotal =
+                spectrum ? std::clamp(particles.columnCount, 63u, kMaximumNozzles) : uint32_t(nozzleCount(kind));
+            const double contentWidth = (spectrum && particles.count ? particles.width : sceneWidth(kind)) - 12;
             const double unit = std::min(area.width / contentWidth, area.height / 188);
-            const double ox = (area.width - contentWidth * unit) / 2 - 6 * unit;
-            const double oy = (area.height - 188 * unit) / 2 - 6 * unit;
+            const double inset = 1 + 5.5 * unit;
+            const double columnSpan = 600. * double(nozzleTotal - 1) / 62 + 2.2;
+            const double xUnit = spectrum ? std::max(1., area.width - 2 * inset) / columnSpan : unit;
+            const double yUnit = spectrum ? area.height / 188 : unit;
+            const double ox = spectrum ? inset - 18.9 * xUnit : (area.width - contentWidth * unit) / 2 - 6 * unit;
+            const double oy = spectrum ? -6 * yUnit : (area.height - 188 * unit) / 2 - 6 * unit;
             cdsdk::widgetBackground(p.canvas, p.appearance, {0, 0, area.width, area.height});
             p.canvas.clipped(CdRect{0, 0, area.width, area.height}, [&] {
                 // Keep the nozzle gaps and individual rail segments crisp at every DPI.
-                if (!p.nozzleCacheReady || p.nozzleKind != kind) {
-                    size_t count = nozzleCount(kind);
+                if (!p.nozzleCacheReady || p.nozzleKind != kind || (spectrum && p.physicalNozzles != nozzleTotal)) {
+                    size_t count = nozzleTotal;
                     for (size_t i = 0; i < count; ++i) {
                         p.nozzles[i] = nozzleSource(kind, i);
                     }
@@ -135,7 +181,7 @@ bool Renderer::render(Kind kind, const Frame& particles, const CdFrame& frame, c
                 const auto count = p.physicalNozzles;
                 const auto& nozzles = p.nozzles;
                 double first = 9;
-                for (size_t i = 0; i <= count; ++i) {
+                for (size_t i = 0; kind != Kind::Spectrum && i <= count; ++i) {
                     const double last = i == count ? sceneWidth(kind) - 9 : nozzles[i] - 2;
                     p.canvas.box(ox + first * unit, oy + 188 * unit, (last - first) * unit, 2 * unit, unit,
                                  opacity(p.appearance.secondary, .8));
@@ -143,20 +189,60 @@ bool Renderer::render(Kind kind, const Frame& particles, const CdFrame& frame, c
                         first = nozzles[i] + 2;
                     }
                 }
+                if (kind == Kind::Spectrum) {
+                    for (size_t i = 0; i < count; ++i) {
+                        const double peak = std::clamp(particles.columnPeaks[i], 0.f, 1.f);
+                        p.canvas.box(ox + nozzles[i] * xUnit - 3 * unit, oy + (173 - 156 * peak) * yUnit, 6 * unit,
+                                     std::max(1., 1.5 * unit), .5 * unit, p.appearance.secondary);
+                    }
+                }
+                if (gpu) {
+                    const double elapsed = monotonicNs >= particles.sampleMonotonicNs
+                                               ? double(monotonicNs - particles.sampleMonotonicNs) / 1e9
+                                               : 0;
+                    parameters.output[0] = float(frame.width);
+                    parameters.output[1] = float(frame.height);
+                    parameters.origin[0] = float(left + ox);
+                    parameters.origin[1] = float(top + oy);
+                    parameters.clipMinimum[0] = float(left * frame.device_pixel_ratio);
+                    parameters.clipMinimum[1] = float(top * frame.device_pixel_ratio);
+                    parameters.clipMaximum[0] = float(right * frame.device_pixel_ratio);
+                    parameters.clipMaximum[1] = float(bottom * frame.device_pixel_ratio);
+                    parameters.unit = float(unit);
+                    parameters.positionStretch[0] = float(xUnit / unit);
+                    parameters.positionStretch[1] = float(yUnit / unit);
+                    parameters.dpi = float(frame.device_pixel_ratio);
+                    parameters.interpolation =
+                        monotonicNs && particles.sampleMonotonicNs
+                            ? float(std::clamp(particles.interpolation + elapsed * particles.motionSpeed * kPhysicsHz,
+                                               0., 1.))
+                            : 1;
+                    parameters.count = particles.count;
+                    parameters.phase = uint32_t(std::clamp(particles.lightPhase, 0.f, 1.f) * 256);
+                    parameters.nozzles = nozzleTotal;
+                    parameters.inverseNozzles = 1.f / float(parameters.nozzles);
+                    parameters.mainStart = parameters.nozzles - uint32_t(mainNozzleCount(kind));
+                    parameters.flags = (p.coloredLights ? 1u : 0u) | (p.tonal ? 2u : 0u) | (p.wholeLights ? 4u : 0u);
+                    parameters.colors = p.colors;
+                    parameters.highlight = cdsdk::mixColor(p.appearance.foreground, 0xFFFFFFFF, .55);
+                    return;
+                }
+                p.gpuPacking = false;
+                const auto packStarted =
+                    p.measure ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
                 if (p.dots.capacity() < particles.count) {
                     p.dots.reserve(particles.count);
                 }
                 p.dots.clear();
                 const auto highlight = cdsdk::mixColor(p.appearance.foreground, 0xFFFFFFFF, .55);
                 const uint32_t phase = uint32_t(std::clamp(particles.lightPhase, 0.f, 1.f) * 256);
-                const auto nozzleTotal = nozzleCount(kind);
                 const auto mainStart = nozzleTotal - mainNozzleCount(kind);
                 const double elapsed = monotonicNs >= particles.sampleMonotonicNs
                                            ? double(monotonicNs - particles.sampleMonotonicNs) / 1e9
                                            : 0;
                 const double interpolation =
                     monotonicNs && particles.sampleMonotonicNs
-                        ? std::clamp(particles.interpolation + elapsed * particles.motionSpeed * 60, 0., 1.)
+                        ? std::clamp(particles.interpolation + elapsed * particles.motionSpeed * kPhysicsHz, 0., 1.)
                         : 1;
                 for (size_t i = 0; i < particles.count; ++i) {
                     const auto& drop = particles.particles[i];
@@ -174,7 +260,7 @@ bool Renderer::render(Kind kind, const Frame& particles, const CdFrame& frame, c
                                                                         p.tonal ? intensity : 0);
                     const double x = drop.x - (1 - interpolation) * drop.deltaX256 / 256;
                     const double y = drop.y - (1 - interpolation) * drop.deltaY256 / 256;
-                    p.dots.push_back({.position = {ox + x * unit, oy + y * unit},
+                    p.dots.push_back({.position = {ox + x * xUnit, oy + y * yUnit},
                                       .velocity = {},
                                       .age = 0,
                                       .lifetime = 1,
@@ -183,10 +269,30 @@ bool Renderer::render(Kind kind, const Frame& particles, const CdFrame& frame, c
                                                                                              .3 * drop.accent)),
                                       .id = uint64_t(i + 1)});
                 }
+                const auto packed =
+                    p.measure ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
                 p.canvas.particles(p.dots);
+                if (p.measure) {
+                    p.legacyPackingNs +=
+                        uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(packed - packStarted).count());
+                    p.legacyDrawingNs += uint64_t(
+                        std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - packed)
+                            .count());
+                    ++p.legacyDraws;
+                }
             });
         }
         scope.finish();
+        if (gpu && area.width >= 20 && area.height >= 20) {
+            if (!p.gpu.draw(particles, parameters, p.lightColors, p.paletteRevision)) {
+                return renderFrame(kind, particles, frame, safe, monotonicNs, false);
+            }
+            if (!p.gpuPacking) {
+                std::vector<cybercanvas::ParticleView>().swap(p.dots);
+                p.canvas.releaseParticleResources();
+                p.gpuPacking = true;
+            }
+        }
         return true;
     } catch (...) {
         return false;
@@ -195,5 +301,31 @@ bool Renderer::render(Kind kind, const Frame& particles, const CdFrame& frame, c
 
 bool Renderer::save(const std::wstring& path, const CdFrame& frame) {
     return impl_->canvas.save(path, frame);
+}
+
+void Renderer::gpuParticlesEnabled(bool enabled) {
+    impl_->gpuEnabled = enabled;
+    if (!enabled) {
+        impl_->gpu.reset();
+    }
+}
+
+void Renderer::releaseGpuParticles() {
+    impl_->gpu.reset();
+}
+
+void Renderer::measureGpuParticles(bool enabled) {
+    impl_->measure = enabled;
+    impl_->gpu.measure(enabled);
+}
+
+GpuParticleStats Renderer::gpuParticleStats() const {
+    auto result = impl_->gpu.stats();
+    result.legacyPackingNs = impl_->legacyPackingNs;
+    result.legacyDrawingNs = impl_->legacyDrawingNs;
+    result.legacyDraws = impl_->legacyDraws;
+    result.cpuParticleBytes =
+        impl_->dots.capacity() * sizeof(cybercanvas::ParticleView) + impl_->canvas.stats().particleScratchBytes;
+    return result;
 }
 }  // namespace fountains

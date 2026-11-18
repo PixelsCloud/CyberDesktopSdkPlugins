@@ -1,6 +1,6 @@
 id: "com.cyberdesktop.music.neon-orbit.4x2"
 name: "霓虹星环 4×2"
-version: "0.2.0"
+version: "0.3.0"
 author: "CyberDesktop"
 abi_version: 1
 entry: "plugin.dll"
@@ -26,7 +26,7 @@ tags: "简约"
 tags: "互动"
 capabilities: AUDIO_FFT
 required_services { id: "audio.spectrum" version: 1 }
-description: "粉紫霓虹频谱圆环、从中心向外飞出的三角粒子、星尘与实时波纹倒影。各段响应不同频率，鼓点驱动呼吸与闪光。GPU 绘制，支持 30/60 帧与音频、辉光、倒影配置，四边各至少 6px。"
+description: "粉紫霓虹圆环外围布满 96 根独立频谱条，随对应频段向外伸缩；搭配从中心向外飞出的三角粒子、星尘与实时波纹倒影。鼓点驱动呼吸与闪光。GPU 绘制，支持 30/60 帧与音频、辉光、倒影配置，四边各至少 6px。"
 settings_page {
     title: "霓虹星环 4×2设置"
     fields { id: "playing" label: "运行动画" section: "动画" type: TOGGLE bool_default: true }

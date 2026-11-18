@@ -39,7 +39,7 @@ ID3D11ShaderResourceView* paint(cybercanvas::GpuSurface& surface, Device& device
                           });
 }
 
-void checkPixels(cybercanvas::GpuSurface& surface, Device& device) {
+void checkPixels(cybercanvas::GpuSurface& surface, Device& device, bool blue = false) {
     check(surface.view() != nullptr, "missing retained output");
     ComPtr<ID3D11Resource> resource;
     surface.view()->GetResource(&resource);
@@ -57,7 +57,8 @@ void checkPixels(cybercanvas::GpuSurface& surface, Device& device) {
     cybercanvas::require(device.context->Map(staging.Get(), 0, D3D11_MAP_READ, 0, &mapped));
     const auto* pixel = static_cast<const uint8_t*>(mapped.pData) + size_t(description.Height / 2) * mapped.RowPitch +
                         (description.Width / 2) * 4;
-    const bool correct = pixel[0] == 0 && pixel[1] == 0 && pixel[2] == 255 && pixel[3] == 255;
+    const bool correct =
+        pixel[0] == (blue ? 255 : 0) && pixel[1] == 0 && pixel[2] == (blue ? 0 : 255) && pixel[3] == 255;
     device.context->Unmap(staging.Get(), 0);
     check(correct, "output pixels changed after shared-context recovery");
 }
@@ -66,6 +67,74 @@ void checkPixels(cybercanvas::GpuSurface& surface, Device& device) {
 int main() try {
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
     Device device;
+    {
+        cybercanvas::GpuSurface surface;
+        check(!surface.nativePass(nullptr,
+                                  [](void*, ID3D11Device*, ID3D11DeviceContext*, ID3D11RenderTargetView*) {
+                                      return true;
+                                  }),
+              "native pass outside render callback must be rejected");
+        device.context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_LINESTRIP);
+        uintptr_t recorderIdentity = 0;
+        const auto draw = [&](bool fail) {
+            struct Request {
+                bool fail;
+                uintptr_t& recorder;
+            } request{fail, recorderIdentity};
+            return surface.render(
+                device.device.Get(), device.context.Get(), 132, 165, 1.5, [&](ID2D1RenderTarget* target, bool) {
+                    target->Clear(D2D1::ColorF(1, 0, 0, 1));
+                    return surface.nativePass(&request, [](void* context, ID3D11Device*, ID3D11DeviceContext* immediate,
+                                                           ID3D11RenderTargetView* target) {
+                        auto& request = *static_cast<Request*>(context);
+                        request.recorder = reinterpret_cast<uintptr_t>(immediate);
+                        check(immediate->GetType() == D3D11_DEVICE_CONTEXT_DEFERRED,
+                              "native pass must not expose the immediate context");
+                        immediate->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+                        if (request.fail) {
+                            throw std::runtime_error("test native callback failure");
+                        }
+                        const float blue[4]{0, 0, 1, 1};
+                        immediate->ClearRenderTargetView(target, blue);
+                        return true;
+                    });
+                });
+        };
+        check(draw(false) != nullptr, "native pass failed");
+        checkPixels(surface, device, true);
+        D3D11_PRIMITIVE_TOPOLOGY restored;
+        device.context->IAGetPrimitiveTopology(&restored);
+        check(restored == D3D11_PRIMITIVE_TOPOLOGY_LINESTRIP, "native pass damaged caller pipeline state");
+        check(draw(true) == nullptr, "native callback exception was not contained");
+        device.context->IAGetPrimitiveTopology(&restored);
+        check(restored == D3D11_PRIMITIVE_TOPOLOGY_LINESTRIP, "native failure damaged caller pipeline state");
+        check(paint(surface, device) != nullptr, "Direct2D did not recover after native failure");
+        checkPixels(surface, device);
+        {
+            cybercanvas::GpuBatch batch(device.device.Get(), device.context.Get());
+            cybercanvas::GpuSurface sibling;
+            check(draw(false) != nullptr, "batched native pass failed");
+            check(paint(sibling, device) != nullptr, "D2D sibling after queued native pass failed");
+            check(sibling.render(device.device.Get(), device.context.Get(), 132, 165, 1.5,
+                                 [&](ID2D1RenderTarget*, bool) {
+                                     return sibling.nativePass(&recorderIdentity, [](void* context, ID3D11Device*,
+                                                                                     ID3D11DeviceContext* commands,
+                                                                                     ID3D11RenderTargetView* target) {
+                                         check(
+                                             *static_cast<uintptr_t*>(context) == reinterpret_cast<uintptr_t>(commands),
+                                             "widget surfaces must share one deferred recorder per device/thread");
+                                         const float red[4]{1, 0, 0, 1};
+                                         commands->ClearRenderTargetView(target, red);
+                                         return true;
+                                     });
+                                 }) != nullptr,
+                  "shared native recorder failed on sibling output");
+            check(draw(false) != nullptr, "repeated output inside one batch failed");
+            check(batch.finish(), "native batch finish failed");
+            checkPixels(surface, device, true);
+            checkPixels(sibling, device);
+        }
+    }
     cybercanvas::MemoryBudget budget(8 * 1024 * 1024);
     const cybercanvas::ResourceAccount account{
         &budget, [](void* context, uint64_t bytes) -> void* {

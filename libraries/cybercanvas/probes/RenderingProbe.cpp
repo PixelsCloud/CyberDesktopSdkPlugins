@@ -14,6 +14,7 @@
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <source_location>
+#include <string>
 #include <vector>
 
 namespace {
@@ -206,7 +207,11 @@ int main(int argc, char** argv) {
         }
         require(CoInitializeEx(nullptr, COINIT_MULTITHREADED));
         tvgCheck(tvg::Initializer::init(0));
-        Json report{{"box2d", "3.1.1"}, {"thorvg", "1.0.6"}, {"effects", Json::array()}};
+        const auto physicsVersion = b2GetVersion();
+        Json report{{"box2d", std::to_string(physicsVersion.major) + "." + std::to_string(physicsVersion.minor) + "." +
+                                  std::to_string(physicsVersion.revision)},
+                    {"thorvg", "1.0.6"},
+                    {"effects", Json::array()}};
         report["sample_seconds"] = seconds;
         report["warmup_seconds"] = warmup;
         report["repetitions"] = repetitions;

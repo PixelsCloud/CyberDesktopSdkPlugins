@@ -34,6 +34,7 @@ namespace {
 using namespace Diligent;
 using namespace DirectX;
 constexpr unsigned kHistory = 64;
+constexpr float kFramingOverscan = 1.35f;
 
 struct alignas(16) WaveFrame {
     XMFLOAT4X4 viewProjection;
@@ -72,15 +73,16 @@ struct AudioWaveRenderer::Impl {
     std::array<float, 63> target{}, envelope{};
     std::array<float, kHistory> historyActivity{};
     std::array<std::array<float3, 256>, kHistory> fitHulls{};
-    float3 framingAim{};
+    float3 framingAim{}, cameraEye{}, cameraTarget{};
     unsigned width, height, head = 0, sectors = 256;
     float pixelScale = 1, lineWidth = .8f, exposure = 1.2f, fill = .96f, fittedDistance = 0;
-    float tunnelLength = 4.1f;
+    float tunnelLength = 4.1f, projectedAspect = 0, retentionSeconds = 5;
     double lastTime = -1, inputTime = -10, historyClock = 0, phase = 0, manualUntil = -1;
     float gain = 1.8f, density = 1, radius = 1, glow = 1, amplitude = 1, propagation = 1, pulse = 0, retainedPulse = 0;
     float cameraSpeed = 1, actualYaw = .65f, actualPitch = .18f, actualDistance = 3.7f;
     float maximumRadius = 0;
-    bool light = false, camera = true, beatSync = true, freshInput = false;
+    float flyBlend = 0, flyProgress = 0, viewDistance = 0;
+    bool light = false, camera = true, flythrough = true, flyReverse = false, beatSync = true, freshInput = false;
     QString style = "tunnel", cameraPath = "side";
     std::uint64_t beats = 0, uploads = 0;
 
@@ -253,11 +255,10 @@ void AudioWaveRenderer::Impl::update(double seconds) {
             retainedPulse = std::max(retainedPulse, pulse);
         }
     }
-    for (unsigned i = 0; i < 63; ++i) {
-        const float desired = stale || target[i] < .0015f ? 0 : float(-std::expm1(-double(target[i]) * gain * 5));
-        envelope[i] += (desired - envelope[i]) * float(1 - std::exp(-dt / (desired > envelope[i] ? .012 : .12)));
+    for (size_t i = 0; i < envelope.size(); ++i) {
+        envelope[i] = stale || target[i] < .0015f ? 0 : float(-std::expm1(-double(target[i]) * gain * 5));
     }
-    historyClock += dt * propagation * 25;
+    historyClock += dt * propagation * kHistory / retentionSeconds;
     while (historyClock >= 1) {
         historyClock -= 1;
         head = (head + 1) % kHistory;
@@ -308,8 +309,10 @@ void AudioWaveRenderer::command(const QJsonObject& command) {
         }
     }
     p.propagation = float(checked.value("propagation").toDouble(1));
+    p.retentionSeconds = float(checked.value("retention_seconds").toDouble(5));
     p.beatSync = checked.value("beat_sync").toBool(true);
     p.camera = checked.value("camera_motion").toBool(true);
+    p.flythrough = checked.value("camera_flythrough").toBool(true);
     p.cameraSpeed = float(checked.value("camera_speed").toDouble(1));
     p.style = checked.value("style").toString("tunnel");
     p.cameraPath = checked.value("camera_path").toString("side");
@@ -326,13 +329,18 @@ void AudioWaveRenderer::render(ITextureView* color, ITextureView* depth, double 
     auto& p = *impl_;
     const double dt = p.lastTime < 0 ? 0 : std::clamp(realSeconds - p.lastTime, 0., .1);
     p.update(realSeconds);
+    float automaticBlend = 0;
+    const float aspect = float(p.width) / p.height;
     if (p.camera && realSeconds >= p.manualUntil) {
         p.phase += dt * .22 * p.cameraSpeed;
         const float t = float(std::clamp((realSeconds - p.manualUntil) / 1.5, 0., 1.));
         const float blend = t * t * (3 - 2 * t);
+        automaticBlend = blend;
         const bool side = p.cameraPath == "side";
-        const float targetYaw =
-            side ? std::clamp(yaw, .65f, .95f) + float(std::sin(p.phase * .85)) * .35f : yaw + float(p.phase);
+        const float maximumSideYaw = .9f * std::atan(1 / (.41421356f * std::max(1.f, aspect)));
+        const float targetYaw = side ? std::clamp(yaw, maximumSideYaw * .50f, maximumSideYaw * .68f) +
+                                           float(std::sin(p.phase * .85)) * maximumSideYaw * .30f
+                                     : yaw + float(p.phase);
         yaw += (targetYaw - yaw) * blend;
         pitch += float(std::sin(p.phase * .7)) * (side ? .22f : .30f) * blend;
         distance += float(1 - std::cos(p.phase * .65)) * (side ? .22f : .20f) * blend;
@@ -342,13 +350,25 @@ void AudioWaveRenderer::render(ITextureView* color, ITextureView* depth, double 
     p.actualYaw = yaw;
     p.actualPitch = pitch;
     p.actualDistance = distance;
-    const float aspect = float(p.width) / p.height;
-    p.tunnelLength = p.cameraPath == "side" ? std::clamp(2.7f + 1.4f * std::max(aspect, 1 / aspect), 3.2f, 7.f) : 5.6f;
+    if (p.cameraPath == "side" && p.style == "tunnel") {
+        const bool portrait = aspect < 1;
+        float targetLength = std::clamp(2.7f + 1.4f * std::max(aspect, 1 / aspect), .8f, 14.f);
+        if (p.projectedAspect > .01f) {
+            const float correction = portrait ? p.projectedAspect / aspect : aspect / p.projectedAspect;
+            targetLength = std::clamp(p.tunnelLength * std::sqrt(std::clamp(correction, .5f, 2.f)), .8f, 14.f);
+        }
+        p.tunnelLength += (targetLength - p.tunnelLength) * float(1 - std::exp(-dt / .35));
+    } else {
+        p.tunnelLength = 5.6f;
+    }
     const float3 direction{std::sin(yaw) * std::cos(pitch), std::sin(pitch), std::cos(yaw) * std::cos(pitch)};
-    // Recompose the horizontal tunnel for portrait and nearly square layouts.
-    const float roll = p.style == "tunnel" ? (aspect < .65f ? -XM_PIDIV2 : aspect < 1.05f ? -.42f : 0.f) : 0.f;
     const float3 rightBase{std::cos(yaw), 0, -std::sin(yaw)};
     const auto upBase = cross(direction, rightBase);
+    // Keep the tunnel's projected long axis along the tile's long edge. Pitch
+    // otherwise turns a wide tunnel diagonally and wastes most of a wide tile.
+    const float roll = p.style == "tunnel" ? (aspect < 1 ? -XM_PIDIV2 : 0.f) +
+                                                 (p.cameraPath == "side" ? std::atan2(upBase.x, rightBase.x) : 0.f)
+                                           : 0.f;
     const auto right = rightBase * std::cos(roll) + upBase * std::sin(roll);
     const auto up = upBase * std::cos(roll) - rightBase * std::sin(roll);
     const float padding = (2.2f * p.radius + 4.5f * p.glow + 2) * p.pixelScale;
@@ -356,8 +376,16 @@ void AudioWaveRenderer::render(ITextureView* color, ITextureView* depth, double 
     const float tanY = .41421356f * std::max(.4f, 1 - 2 * padding / p.height);
     const float normalX = std::sqrt(1 + 1 / (tanX * tanX)), normalY = std::sqrt(1 + 1 / (tanY * tanY));
     float left = -100, rightEdge = -100, top = -100, bottom = -100;
+    float minX = 100, maxX = -100, minY = 100, maxY = -100;
+    const float previousAimX = dot(right, p.framingAim), previousAimY = dot(up, p.framingAim);
+    const float previousEyeDepth = p.fittedDistance * (distance / 3.7f);
     const auto include = [&](const float3& point, float guard) {
         const float x = dot(right, point), y = dot(up, point), z = dot(direction, point);
+        const float depth = p.fittedDistance > .1f ? std::max(.1f, previousEyeDepth - z) : 1.f;
+        minX = std::min(minX, (x - previousAimX - guard) / depth);
+        maxX = std::max(maxX, (x - previousAimX + guard) / depth);
+        minY = std::min(minY, (y - previousAimY - guard) / depth);
+        maxY = std::max(maxY, (y - previousAimY + guard) / depth);
         rightEdge = std::max(rightEdge, z + x / tanX + guard * normalX);
         left = std::max(left, z - x / tanX + guard * normalX);
         top = std::max(top, z + y / tanY + guard * normalY);
@@ -406,10 +434,7 @@ void AudioWaveRenderer::render(ITextureView* color, ITextureView* depth, double 
             }
         }
     }
-    if (tunnel) {
-        include({-p.tunnelLength * .5f - .75f, 0, 0}, 0);
-        include({-p.tunnelLength * .5f, 0, 0}, 0);
-    }
+    p.projectedAspect = (maxX - minX) / std::max(.01f, maxY - minY);
     const float targetX = tanX * (rightEdge - left) * .5f, targetY = tanY * (top - bottom) * .5f;
     const float ease = p.fittedDistance <= 0 ? 1.f : float(1 - std::exp(-dt / .40));
     const float aimX = dot(right, p.framingAim) + (targetX - dot(right, p.framingAim)) * ease;
@@ -418,17 +443,65 @@ void AudioWaveRenderer::render(ITextureView* color, ITextureView* depth, double 
     p.framingAim = aim;
     const float fit =
         std::max({.5f, rightEdge - aimX / tanX, left + aimX / tanX, top - aimY / tanY, bottom + aimY / tanY});
-    const float wanted = fit / p.fill;
+    // Fit the luminous body more closely; the outer rings and bloom may cross
+    // the viewport slightly instead of shrinking the whole scene for them.
+    const float wanted = fit / (p.fill * kFramingOverscan);
     if (p.fittedDistance <= 0) {
         p.fittedDistance = wanted;
     } else {
         const float eased = p.fittedDistance + (wanted - p.fittedDistance) * float(1 - std::exp(-dt / .65));
-        p.fittedDistance = std::max(fit, eased);
+        p.fittedDistance = std::max(.5f, eased);
     }
     const float cameraDistance = p.fittedDistance * (distance / 3.7f);
-    const auto eye = aim + direction * cameraDistance;
-    const auto view = XMMatrixLookAtRH(XMVectorSet(eye.x, eye.y, eye.z, 1), XMVectorSet(aim.x, aim.y, aim.z, 1),
-                                       XMVectorSet(up.x, up.y, up.z, 0));
+    auto eye = aim + direction * cameraDistance;
+    auto cameraLook = aim;
+    auto cameraUp = up;
+    const auto smooth = [](float value) {
+        value = std::clamp(value, 0.f, 1.f);
+        return value * value * (3 - 2 * value);
+    };
+    const float cycle = float(std::fmod(p.phase / XM_2PI, 1.));
+    const float visit =
+        p.flythrough ? automaticBlend * smooth((cycle - .18f) / .16f) * (1 - smooth((cycle - .78f) / .16f)) : 0;
+    if (visit > .001f) {
+        p.flyProgress = std::clamp((cycle - .28f) / .54f, 0.f, 1.f);
+        p.flyReverse = (int(p.phase / XM_2PI) & 1) != 0;
+    }
+    p.flyBlend += (visit - p.flyBlend) * float(1 - std::exp(-dt / .35));
+    if (!p.camera) {
+        p.flyBlend = 0;
+    }
+    if (p.flyBlend > .0001f) {
+        const float travel = -.12f + 1.24f * p.flyProgress;
+        const float u = p.flyReverse ? 1 - travel : travel;
+        const float heading = p.flyReverse ? -1.f : 1.f;
+        const float wobble = float(p.phase);
+        const float turn =
+            XM_PI * (halo ? smooth((p.flyProgress - .30f) / .36f) : smooth((p.flyProgress - .58f) / .27f));
+        float3 nearEye, nearTarget, nearUp{0, 1, 0};
+        if (tunnel) {
+            nearEye = {-p.tunnelLength * .5f + p.tunnelLength * u, .045f * std::sin(wobble * 1.7f),
+                       .04f * std::cos(wobble * 1.3f)};
+            nearTarget = nearEye + float3{p.tunnelLength * .20f * heading * std::cos(turn), -.02f,
+                                          p.tunnelLength * .20f * std::sin(turn)};
+        } else if (halo) {
+            nearEye = {.08f * std::sin(wobble), .06f * std::cos(wobble * 1.4f), 2.2f - 4.4f * u};
+            nearTarget = nearEye + float3{.8f * std::sin(turn), -.02f, -.8f * heading * std::cos(turn)};
+        } else {
+            nearEye = {.7f * std::sin(u * XM_2PI), -2.4f + 4.8f * u, .05f * std::cos(wobble)};
+            nearTarget = nearEye + float3{.02f, .8f * heading * std::cos(turn), .8f * std::sin(turn)};
+            nearUp = {0, -heading * std::sin(turn), std::cos(turn)};
+        }
+        eye = eye * (1 - p.flyBlend) + nearEye * p.flyBlend;
+        cameraLook = cameraLook * (1 - p.flyBlend) + nearTarget * p.flyBlend;
+        cameraUp = cameraUp * (1 - p.flyBlend) + nearUp * p.flyBlend;
+    }
+    p.cameraEye = eye;
+    p.cameraTarget = cameraLook;
+    p.viewDistance = std::sqrt(dot(eye - cameraLook, eye - cameraLook));
+    const auto view =
+        XMMatrixLookAtRH(XMVectorSet(eye.x, eye.y, eye.z, 1), XMVectorSet(cameraLook.x, cameraLook.y, cameraLook.z, 1),
+                         XMVectorSet(cameraUp.x, cameraUp.y, cameraUp.z, 0));
     XMStoreFloat4x4(&p.frame.viewProjection, view * XMMatrixPerspectiveFovRH(XM_PI / 4, aspect, .05f, 40));
     p.sectors = unsigned(256 * p.density);
     p.frame.viewport = {float(p.width), float(p.height), p.pixelScale, float(p.historyClock)};
@@ -484,8 +557,8 @@ void AudioWaveRenderer::render(ITextureView* color, ITextureView* depth, double 
         draw.Flags = DRAW_FLAG_VERIFY_ALL;
         p.context->Draw(draw);
     }
-    auto* target = color;
-    p.context->SetRenderTargets(1, &target, depth, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
+    auto* colorTarget = color;
+    p.context->SetRenderTargets(1, &colorTarget, depth, RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
     viewport = Viewport{p.width, p.height};
     p.context->SetViewports(1, &viewport, p.width, p.height);
     p.bindings[2]
@@ -516,12 +589,22 @@ QJsonObject AudioWaveRenderer::information() const {
             {"style", p.style},
             {"particles", int(kHistory * p.sectors / 2)},
             {"historyRows", int(kHistory)},
+            {"historySeconds", p.retentionSeconds / p.propagation},
+            {"retainedActivity", *std::max_element(p.historyActivity.begin(), p.historyActivity.end())},
+            {"tunnelLength", p.tunnelLength},
+            {"framingAspect", p.projectedAspect},
             {"bass", p.audio.signal().bass},
             {"beatCount", double(p.beats)},
             {"beatPulse", p.pulse},
             {"waveExpansion", p.maximumRadius},
             {"cameraMotion", p.camera},
             {"cameraPath", p.cameraPath},
+            {"cameraFlythrough", p.flythrough},
+            {"cameraInside", p.flyBlend > .9f && p.flyProgress > .1f && p.flyProgress < .9f},
+            {"cameraVisitBlend", p.flyBlend},
+            {"cameraEye", QJsonArray{p.cameraEye.x, p.cameraEye.y, p.cameraEye.z}},
+            {"cameraTarget", QJsonArray{p.cameraTarget.x, p.cameraTarget.y, p.cameraTarget.z}},
+            {"cameraViewDistance", p.viewDistance},
             {"cameraYaw", p.actualYaw},
             {"cameraPitch", p.actualPitch},
             {"cameraDistance", p.actualDistance},
