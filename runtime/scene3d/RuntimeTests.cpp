@@ -1722,7 +1722,8 @@ QJsonObject audioWaveReference(const QDir& output, const QString& path) {
     require(width > 0 && width <= 2048 && height > 0 && height <= 2048, "Invalid reference output dimensions");
     Engine engine(width, height, hardware.AdapterLuid.LowPart, hardware.AdapterLuid.HighPart, 192ull << 20,
                   "builtin:audio-waves", output.filePath("cache"), options);
-    QJsonObject command{{"type", "audio-waves"}, {"camera_motion", true}, {"pixel_scale", 1.5}};
+    const bool light = QCoreApplication::arguments().value(5) == "light";
+    QJsonObject command{{"type", "audio-waves"}, {"camera_motion", true}, {"pixel_scale", 1.5}, {"light", light}};
     QJsonArray captures;
     for (int i = 0; i < frames.size(); ++i) {
         command["bands"] = frames[i];
@@ -1730,8 +1731,11 @@ QJsonObject audioWaveReference(const QDir& output, const QString& path) {
         engine.render(i / 30.);
         if (i >= 120 && i < 240 && i % 2 == 0) {
             const auto raw = capture(engine);
+            if (i == 152) {
+                require(raw.save(output.filePath("gallery.png")), "Cannot save transparent gallery frame");
+            }
             QImage display(raw.size(), QImage::Format_RGB32);
-            display.fill(QColor(2, 4, 11));
+            display.fill(light ? Qt::white : QColor(2, 4, 11));
             {
                 QPainter painter(&display);
                 painter.drawImage(0, 0, raw);
@@ -1744,7 +1748,7 @@ QJsonObject audioWaveReference(const QDir& output, const QString& path) {
             const auto raw = capture(engine);
             waveAlpha(raw);
             QImage display(raw.size(), QImage::Format_RGB32);
-            display.fill(QColor(2, 4, 11));
+            display.fill(light ? Qt::white : QColor(2, 4, 11));
             {
                 QPainter painter(&display);
                 painter.drawImage(0, 0, raw);

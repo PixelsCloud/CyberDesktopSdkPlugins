@@ -253,7 +253,7 @@ void Model::Impl::arrange() {
     if (kind == Kind::Spectrum) {
         for (size_t i = 0; i < nozzles; ++i) {
             poses[i] = nozzlePose(kind, i, 0, false);
-            poses[i].height = 6 + 156 * (configuration.musicReactive ? columnLevels[i] : .72);
+            poses[i].height = 6 + kSpectrumMaximumRise * (configuration.musicReactive ? columnLevels[i] : .72);
         }
         return;
     }
@@ -684,7 +684,8 @@ void Model::Impl::publish() {
         if (particlesChanged) {
             double fade = drop.landingAge <= .75 ? 1 : std::clamp((1 - drop.landingAge) / .25, 0., 1.);
             if (kind == Kind::Spectrum) {
-                const double height = 6 + 156 * (configuration.musicReactive ? columnLevels[i % nozzles] : .72);
+                const double height =
+                    6 + kSpectrumMaximumRise * (configuration.musicReactive ? columnLevels[i % nozzles] : .72);
                 fade *= std::clamp((height + 4 - (kLaunch - drop.position.y)) / 4, 0., 1.);
             }
             snapshot.particles[i] = {

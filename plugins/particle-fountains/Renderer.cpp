@@ -192,7 +192,8 @@ bool Renderer::renderFrame(Kind kind, const FrameView& particles, const CdFrame&
                 if (kind == Kind::Spectrum) {
                     for (size_t i = 0; i < count; ++i) {
                         const double peak = std::clamp(particles.columnPeaks[i], 0.f, 1.f);
-                        p.canvas.box(ox + nozzles[i] * xUnit - 3 * unit, oy + (173 - 156 * peak) * yUnit, 6 * unit,
+                        p.canvas.box(ox + nozzles[i] * xUnit - 3 * unit,
+                                     oy + (173 - kSpectrumMaximumRise * peak) * yUnit, 6 * unit,
                                      std::max(1., 1.5 * unit), .5 * unit, p.appearance.secondary);
                     }
                 }

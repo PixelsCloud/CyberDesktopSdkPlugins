@@ -250,7 +250,9 @@ void Instance::Impl::submitAudio(bool stale) {
     drive.rawValid = 1;
     drive.rawBands = stale ? std::array<float, 63>{} : bands;
     for (size_t i = 0; i < bands.size(); ++i) {
-        drive.bands[i] = stale ? 0 : spectrumResponse(bands[i], gain);
+        drive.bands[i] = stale                    ? 0
+                         : kind == Kind::Spectrum ? particleSpectrumResponse(bands[i], gain)
+                                                  : spectrumResponse(bands[i], gain);
     }
     background.submit(2, std::as_bytes(std::span(&drive, 1)), sentBeat == drive.beat, 2);
     submittedPeak = *std::max_element(drive.bands.begin(), drive.bands.end());

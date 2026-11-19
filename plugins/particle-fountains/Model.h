@@ -36,6 +36,7 @@ enum class Kind {
 constexpr uint32_t kMaximumParticles = 28800;
 constexpr uint32_t kMaximumNozzles = 191;
 constexpr uint32_t kPhysicsHz = 50;
+constexpr double kSpectrumMaximumRise = 148;
 
 struct Configuration {
     uint32_t count = 7200;

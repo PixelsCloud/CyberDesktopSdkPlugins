@@ -14,11 +14,13 @@
 #include <fstream>
 #include <functional>
 #include <iostream>
+#include <limits>
 #include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
+#include "plugins/particle-fountains/AudioResponse.h"
 #include "plugins/particle-fountains/Choreography.h"
 #include "plugins/particle-fountains/GpuParticles.h"
 #include "plugins/particle-fountains/Model.h"
@@ -54,7 +56,8 @@ Drive profile() {
     Drive result;
     for (size_t i = 0; i < result.bands.size(); ++i) {
         const double low = (double(i) - 12) / 10, middle = (double(i) - 34) / 2;
-        result.bands[i] = float(.04 + .90 * std::exp(-low * low) + .65 * std::exp(-middle * middle));
+        const float raw = float(.18 * (.04 + .90 * std::exp(-low * low) + .65 * std::exp(-middle * middle)));
+        result.bands[i] = particleSpectrumResponse(raw, 1.8);
     }
     return result;
 }
@@ -70,6 +73,7 @@ void bounds(const Frame& frame) {
         }
         check(std::isfinite(p.x) && std::isfinite(p.y) && p.y >= 6 && p.y <= 191,
               "real Box2D droplets remain inside the particle envelope");
+        check(p.y >= 25.9f, "even full-scale input retains headroom above the particle scene");
         check(std::abs(p.x - nozzleSource(kKind, i % frame.columnCount)) <= 1.11,
               "each particle column preserves its own horizontal lane");
         if (p.y < 174) {
@@ -80,6 +84,18 @@ void bounds(const Frame& frame) {
 }
 
 void signalTests() {
+    check(particleSpectrumResponse(0, 1.8) == 0 && particleSpectrumResponse(.1f, 0) == 0 &&
+              particleSpectrumResponse(std::numeric_limits<float>::quiet_NaN(), 1.8) == 0,
+          "silence, disabled gain and invalid input do not emit particles");
+    float previous = 0;
+    for (float raw : {.02f, .08f, .14f, .25f, .5f, 1.f}) {
+        const float response = particleSpectrumResponse(raw, 1.8);
+        check(response > previous && response < .98f,
+              "normal and loud FFT bands retain distinct heights with headroom instead of clipping");
+        previous = response;
+    }
+    check(particleSpectrumResponse(.14f, 1.8) > .8f && particleSpectrumResponse(.25f, 1.8) > .9f,
+          "ordinary music peaks use the upper range instead of remaining below half height");
     check(nozzleCount(kKind) == 63 && baseParticleCount(kKind) == 3200 && defaultParticleCount(kKind) == 4800 &&
               defaultParticleRadius(kKind) == 2,
           "63 dense columns reuse the existing bounded fountain pool");
