@@ -11,6 +11,7 @@ void spectrumRod(cybercanvas::Canvas& canvas, const cybercanvas::ImageData* imag
 void spectrumPeak(cybercanvas::Canvas& canvas, double x, double y, double width);
 
 double mechanicalBand(const Spectrum& spectrum, unsigned index, unsigned bands, bool peaks = false);
+double mechanicalCircularBand(const Spectrum& spectrum, unsigned index, unsigned bands, bool peaks = false);
 
 void drawMechanicalSpectrum(cybercanvas::Canvas& canvas, mechanicalart::Artwork& artwork, Spec spec,
                             const Spectrum& spectrum, bool peaks, double width, double height);

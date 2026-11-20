@@ -125,8 +125,7 @@ bool MatrixRenderer::render(const cdsdk::Settings& settings, const widgetplugin:
                              radius = std::min(r.width, r.height) * .23;
                 c.oval(cx, cy, radius - 3, radius - 3, edge, 1.2);
                 for (unsigned i = 0; i < 48; ++i) {
-                    const double v = spectrum.sample(double(i) * 62 / 47),
-                                 peak = spectrum.sample(double(i) * 62 / 47, true);
+                    const double v = spectrum.circularSample(i, 48), peak = spectrum.circularSample(i, 48, true);
                     c.saved([&] {
                         c.translate(cx, cy);
                         c.rotate(i * 360. / 48);

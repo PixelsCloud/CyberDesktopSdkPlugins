@@ -1,11 +1,12 @@
 include("${CMAKE_CURRENT_LIST_DIR}/../common/SdkTool.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/../common/GradientPalette.cmake")
 cd_plugin_sdk_tool(cd_music_spectrum_sdk_tool CD_SPECTRUM_LICENSE)
 cd_plugin_canvas_license(tweeny CD_SPECTRUM_TWEENY_LICENSE)
 cd_plugin_canvas_license(yoga CD_SPECTRUM_YOGA_LICENSE)
 
-add_library(cd_music_spectrum_core STATIC View.cpp Pattern.cpp HeartPattern.cpp Rhythm.cpp RhythmPainter.cpp Renderer.cpp Instance.cpp)
+add_library(cd_music_spectrum_core STATIC View.cpp Prism.cpp AzureRing.cpp Topography.cpp Pattern.cpp HeartPattern.cpp Rhythm.cpp RhythmPainter.cpp Renderer.cpp Instance.cpp)
 target_link_libraries(cd_music_spectrum_core PUBLIC CyberDesktopSDK::SDK PRIVATE
-    cd_widget_core cd_percussion_audio)
+    cd_widget_core cd_percussion_audio cd_gradient_palette)
 target_include_directories(cd_music_spectrum_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/../..")
 target_compile_options(cd_music_spectrum_core PRIVATE /utf-8 /W4)
 set_target_properties(cd_music_spectrum_core PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF

@@ -24,6 +24,7 @@
 
 #include "plugins/music-spectrum/Instance.h"
 #include "plugins/music-spectrum/Pattern.h"
+#include "plugins/music-spectrum/Prism.h"
 #include "plugins/music-spectrum/Renderer.h"
 #include "plugins/music-spectrum/Rhythm.h"
 #include "plugins/music-spectrum/View.h"
@@ -52,7 +53,7 @@ View preview(Kind kind) {
                                           .55f, .35f, .27f, .43f, .63f, .48f, .33f, .26f, .31f, .22f};
     const std::array<float, 12> segmented{.23f, .46f, .78f, .96f, .61f, .39f, .69f, .92f, .82f, .52f, .31f, .18f};
     for (size_t i = 0; i < view.count; ++i) {
-        if (kind == Kind::Crystal) {
+        if (kind == Kind::Crystal || kind == Kind::AzureRing || kind == Kind::Topography || kind == Kind::Prism) {
             const double position = double(i) / (view.count - 1);
             const double phase = double(i / 8) * .8;
             view.levels[i] =
@@ -164,8 +165,9 @@ void rhythmSignals() {
 }
 
 void fixedBands() {
-    for (const auto kind : {Kind::Bilateral, Kind::Segmented, Kind::Crystal, Kind::Square, Kind::Spiral, Kind::Zigzag,
-                            Kind::Drum, Kind::Flaps, Kind::Pads, Kind::Trail, Kind::Heart}) {
+    for (const auto kind :
+         {Kind::Bilateral, Kind::Segmented, Kind::Crystal, Kind::Square, Kind::Spiral, Kind::Zigzag, Kind::Drum,
+          Kind::Flaps, Kind::Pads, Kind::Trail, Kind::Heart, Kind::AzureRing, Kind::Topography, Kind::Prism}) {
         if (isRhythm(kind)) {
             continue;
         }
@@ -226,7 +228,11 @@ struct Host {
     std::map<uint64_t, Audio> audio;
     std::map<uint64_t, Timer> timers;
     std::set<uint64_t> status;
+    uint64_t mediaToken = 0;
+    CdMediaCallback media = nullptr;
+    void* mediaUser = nullptr;
     uint64_t token = 0, now = 1000, redraws = 0;
+    uint32_t expectedInterval = 33;
     Host();
     static CdResult CD_CALL query(void*, const char*, uint32_t, void*, uint32_t);
     void step(float volume, int band = -1, bool deliver = true);
@@ -244,15 +250,20 @@ Host::Host() {
         nullptr,
         [](void* context, uint64_t token) {
             auto& host = *static_cast<Host*>(context);
+            if (host.mediaToken == token) {
+                host.media = nullptr;
+                host.mediaUser = nullptr;
+                host.mediaToken = 0;
+            }
             host.audio.erase(token);
             host.timers.erase(token);
             host.status.erase(token);
         },
         [](void* context, uint32_t interval, CdTimerCallback callback, void* user, uint64_t* token) -> CdResult {
-            if (interval != 33) {
+            auto& host = *static_cast<Host*>(context);
+            if (interval != host.expectedInterval) {
                 return CD_ERROR_ARGUMENT;
             }
-            auto& host = *static_cast<Host*>(context);
             *token = ++host.token;
             host.timers.emplace(*token, Timer{callback, user});
             return CD_OK;
@@ -273,6 +284,19 @@ CdResult CD_CALL Host::query(void*, const char* id, uint32_t version, void* valu
                                                       snapshot->theme = CD_ENV_THEME_LIGHT;
                                                       return CD_OK;
                                                   }};
+        return CD_OK;
+    }
+    if (!std::strcmp(id, CD_SERVICE_MEDIA) && size >= sizeof(CdMediaServiceApi)) {
+        *static_cast<CdMediaServiceApi*>(value) = {
+            sizeof(CdMediaServiceApi), 1,
+            [](void* p, const char*, CdMediaCallback cb, void* user, uint64_t* token) -> CdResult {
+                auto& host = *static_cast<Host*>(p);
+                host.media = cb;
+                host.mediaUser = user;
+                host.mediaToken = *token = ++host.token;
+                return CD_OK;
+            },
+            nullptr, nullptr};
         return CD_OK;
     }
     if (!std::strcmp(id, CD_SERVICE_FFT) && size >= sizeof(CdAudioServiceApi)) {
@@ -325,10 +349,17 @@ void Host::step(float volume, int band, bool deliver) {
     }
 }
 
-void lifecycle() {
-    for (const auto kind : {Kind::Bilateral, Kind::Segmented, Kind::Crystal, Kind::Square, Kind::Spiral, Kind::Zigzag,
-                            Kind::Drum, Kind::Flaps, Kind::Pads, Kind::Trail, Kind::Heart}) {
+void lifecycle(std::optional<Kind> selectedKind = {}) {
+    for (const auto kind :
+         {Kind::Bilateral, Kind::Segmented, Kind::Crystal, Kind::Square, Kind::Spiral, Kind::Zigzag, Kind::Drum,
+          Kind::Flaps, Kind::Pads, Kind::Trail, Kind::Heart, Kind::AzureRing, Kind::Topography, Kind::Prism}) {
+        if (selectedKind && kind != *selectedKind) {
+            continue;
+        }
         Host host;
+        if (kind == Kind::Prism) {
+            host.expectedInterval = 22;
+        }
         {
             const CdCreateContext context{
                 sizeof(context), 1, pluginId(kind), "test", "", &host.api.input.media.base, &host};
@@ -340,6 +371,20 @@ void lifecycle() {
                   "starts without an idle timer");
             check(instance.render(frame) == CD_OK, "idle frame renders");
             silent = pixels;
+            if (kind == Kind::Prism) {
+                check(host.media != nullptr, "prism watches the active media session");
+                CdMediaInfo info{sizeof(CdMediaInfo)};
+                info.source_id = "test";
+                info.title = "Night Drive";
+                info.artist = "Test artist";
+                info.duration_seconds = 200;
+                info.position_seconds = 65;
+                host.media(host.mediaUser, &info);
+                check(instance.render(frame) == CD_OK && pixels != silent, "media caption appears without FFT");
+                info.source_id = "";
+                host.media(host.mediaUser, &info);
+                check(instance.render(frame) == CD_OK && pixels == silent, "ending the session clears the caption");
+            }
             for (int i = 0; i < 12; ++i) {
                 host.step(.7f, isRhythm(kind) ? 6 : 0);
                 check(instance.render(frame) == CD_OK, "native FFT callback sampleRate=0 drives both views");
@@ -359,7 +404,8 @@ void lifecycle() {
             check(!host.timers.empty(), "last frequency wakes after silence");
             instance.render(frame);
             instance.setPaused(true);
-            check(host.audio.empty() && host.status.empty() && host.timers.empty(), "hide releases every subscription");
+            check(!host.media && host.audio.empty() && host.status.empty() && host.timers.empty(),
+                  "hide releases every subscription");
             host.now += 10000;
             instance.setPaused(false);
             host.step(.5f, 30);
@@ -397,6 +443,13 @@ void lifecycle() {
                           instance.settings.at("secondary").integer == expected.secondary,
                       "live stock theme colors agree with exported previews even when unused roles are absent");
             }
+            if (kind == Kind::AzureRing || kind == Kind::Topography) {
+                const auto randomColors = pixels;
+                const CdSettingValue manual{sizeof(manual), CD_SETTING_TOGGLE, "random_palette", 0};
+                check(instance.applySettings(&manual, 1) == CD_OK && instance.render(frame) == CD_OK &&
+                          pixels != randomColors,
+                      "switching from random to custom colors updates the live instance");
+            }
             const auto earlier = pixels;
             const CdSettingValue custom{sizeof(custom), CD_SETTING_COLOR, "accent", 0xD77CB6FF};
             check(instance.applySettings(&custom, 1) == CD_OK && instance.render(frame) == CD_OK,
@@ -412,8 +465,9 @@ void lifecycle() {
 void rendering(const std::filesystem::path& output, std::optional<Kind> selectedKind = {}) {
     std::ofstream timing(output / "cpu.csv");
     timing << "kind,width,height,dpr,cpu_offscreen_mean_ms\n";
-    for (const auto kind : {Kind::Bilateral, Kind::Segmented, Kind::Crystal, Kind::Square, Kind::Spiral, Kind::Zigzag,
-                            Kind::Drum, Kind::Flaps, Kind::Pads, Kind::Trail, Kind::Heart}) {
+    for (const auto kind :
+         {Kind::Bilateral, Kind::Segmented, Kind::Crystal, Kind::Square, Kind::Spiral, Kind::Zigzag, Kind::Drum,
+          Kind::Flaps, Kind::Pads, Kind::Trail, Kind::Heart, Kind::AzureRing, Kind::Topography, Kind::Prism}) {
         if (selectedKind && kind != *selectedKind) {
             continue;
         }
@@ -428,7 +482,9 @@ void rendering(const std::filesystem::path& output, std::optional<Kind> selected
             const CdFrame frame{sizeof(frame), width, height, width * 4, pixels.size(), pixels.data(), dpi};
             for (const char* theme : {"light", "dark", "color"}) {
                 renderer.configure(appearance(kind, theme));
-                check(renderer.render(kind, view, frame, {}, &rhythm), "actual render at supported grid/DPI/theme");
+                const PrismCaption demo{L"RONALD JENKEES", L"NECRO ZAROK", L"0:59"};
+                check(renderer.render(kind, view, frame, {}, &rhythm, 0, kind == Kind::Prism ? &demo : nullptr),
+                      "actual render at supported grid/DPI/theme");
                 check(previous.empty() || pixels != previous, "theme previews have different real colors");
                 previous = pixels;
                 const auto alpha = [&](uint32_t x, uint32_t y) {
@@ -702,15 +758,19 @@ GpuHost::GpuHost() {
     };
 }
 
-void gpuRendering(const std::filesystem::path& output) {
+void gpuRendering(const std::filesystem::path& output, std::optional<Kind> selectedKind = {}) {
     cybercanvas::ComPtr<ID3D11Device> device;
     cybercanvas::ComPtr<ID3D11DeviceContext> context;
     cybercanvas::require(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
                                            nullptr, 0, D3D11_SDK_VERSION, &device, nullptr, &context));
     std::ofstream report(output / "gpu.csv");
     report << "kind,height,dpr,cpu_submission_mean_ms,pixel_copy_bytes\n";
-    for (const auto kind : {Kind::Bilateral, Kind::Segmented, Kind::Crystal, Kind::Square, Kind::Spiral, Kind::Zigzag,
-                            Kind::Drum, Kind::Flaps, Kind::Pads, Kind::Trail, Kind::Heart}) {
+    for (const auto kind :
+         {Kind::Bilateral, Kind::Segmented, Kind::Crystal, Kind::Square, Kind::Spiral, Kind::Zigzag, Kind::Drum,
+          Kind::Flaps, Kind::Pads, Kind::Trail, Kind::Heart, Kind::AzureRing, Kind::Topography, Kind::Prism}) {
+        if (selectedKind && kind != *selectedKind) {
+            continue;
+        }
         GpuHost host;
         Renderer renderer;
         const CdCreateContext create{sizeof(create), 1, pluginId(kind), "test", "", &host.api.input.media.base, &host};
@@ -719,7 +779,10 @@ void gpuRendering(const std::filesystem::path& output) {
         auto view = preview(kind);
         auto rhythm = rhythmPreview(kind);
         for (const double dpi : {1., 1.5, 2.}) {
-            for (const uint32_t logicalHeight : {100u, 200u}) {
+            for (const uint32_t logicalHeight : {100u, 200u, 300u, 400u}) {
+                if (logicalHeight > 200 && kind != Kind::Topography) {
+                    continue;
+                }
                 if (logicalHeight == 100 && kind != Kind::Flaps && kind != Kind::Trail && kind != Kind::Bilateral) {
                     continue;
                 }
@@ -753,15 +816,205 @@ void gpuRendering(const std::filesystem::path& output) {
         }
     }
 }
+
+// Replay a short recording of the host's 63-band input through the production
+// mapping and renderer, independently of the user's active playback device.
+void spectrumReplay(Kind kind, const std::filesystem::path& output, const std::filesystem::path& input, unsigned rows,
+                    PrismCaption caption = {}, unsigned start = 0) {
+    std::ifstream stream(input);
+    check(stream.good(), "open spectrum recording");
+    Renderer renderer;
+    renderer.configure(appearance(kind, "dark"));
+    Rhythm rhythm(kind);
+    widgetplugin::Spectrum spectrum;
+    const unsigned height = 150 * rows;
+    std::vector<uint8_t> pixels(480 * height * 4);
+    const CdFrame frame{sizeof(frame), 480, height, 480 * 4, pixels.size(), pixels.data(), 1.5};
+    std::filesystem::create_directories(output / "frames");
+    for (unsigned tick = 0; tick < 150; ++tick) {
+        std::array<float, 63> bands;
+        for (auto& band : bands) {
+            check(bool(stream >> band), "recording needs 150 complete frames");
+        }
+        if (isRhythm(kind)) {
+            rhythm.feed(bands, 48000);
+            rhythm.advance(1. / 30, false, 1.8, 170);
+        } else {
+            spectrum.feed(bands.data(), uint32_t(bands.size()));
+            spectrum.advance(1.f / 30, false, 1.8, 170);
+        }
+        auto view = spectrumView(kind, isRhythm(kind) ? rhythm.spectrum() : spectrum);
+        view.motionSeconds = tick / 30.;
+        if (!caption.title.empty()) {
+            const auto second = start + tick / 30;
+            caption.elapsed =
+                std::to_wstring(second / 60) + (second % 60 < 10 ? L":0" : L":") + std::to_wstring(second % 60);
+        }
+        check(renderer.render(kind, view, frame, {}, &rhythm.frame(), rows, &caption), "render spectrum recording");
+        check(renderer.save((output / "frames" / (std::to_string(1000 + tick) + ".png")).wstring(), frame),
+              "save replay frame");
+    }
+}
+
+void topographyLayouts() {
+    Renderer renderer;
+    const auto kind = Kind::Topography;
+    auto style = appearance(kind, "dark");
+    style.background = false;
+    style.shadow = false;
+    renderer.configure(style);
+    auto view = preview(kind);
+    const auto rhythm = rhythmPreview(kind);
+    for (const unsigned rows : {2u, 3u, 4u, 2u}) {
+        const unsigned width = 320, height = rows * 100;
+        std::vector<uint8_t> pixels(width * height * 4);
+        const CdFrame frame{sizeof(frame), width, height, width * 4, pixels.size(), pixels.data(), 1};
+        check(renderer.render(kind, view, frame, {}, &rhythm, rows), "resize terrain on the same instance");
+        unsigned first = height, last = 0;
+        for (unsigned y = 0; y < height; ++y) {
+            for (unsigned x = 0; x < width; ++x) {
+                const auto alpha = pixels[(y * width + x) * 4 + 3];
+                if (alpha > 30) {
+                    first = std::min(first, y);
+                    last = std::max(last, y);
+                }
+                if (x < 6 || y < 6 || x >= width - 6 || y >= height - 6) {
+                    check(alpha == 0, "terrain respects all four grid margins");
+                }
+            }
+        }
+        check(first < last && last - first > height * .6, "taller layouts extend visible terrain in depth");
+        const auto previous = pixels;
+        view.motionSeconds += .8;
+        check(renderer.render(kind, view, frame, {}, &rhythm, rows) && pixels != previous,
+              "ridges travel between beats even under sustained input");
+    }
+}
+
+void topographyOnsets() {
+    topographyLayouts();
+    for (const size_t band : {6u, 30u, 55u}) {
+        Rhythm rhythm(Kind::Topography);
+        std::array<float, 63> samples{};
+        samples[band] = .8f;
+        for (int tick = 0; tick < 20; ++tick) {
+            rhythm.feed(samples, 48000);
+            rhythm.advance(1. / 30, false, 1.8);
+        }
+        const auto view = spectrumView(Kind::Topography, rhythm.spectrum());
+        check(view.levels[band] > .1f, "sustained tone continues to displace terrain");
+        check(rhythm.frame().count == (band == 55 ? 0u : 1u), "one expanding wave per low or mid onset");
+        if (rhythm.frame().count) {
+            check(rhythm.frame().marks[0].age > .5f, "sustained tone does not restart an outgoing wave");
+        }
+        for (int tick = 0; tick < 120; ++tick) {
+            rhythm.advance(1. / 30, true, 1.8);
+        }
+        check(!rhythm.active() && rhythm.frame().count == 0, "wave expires after audio stops");
+    }
+}
+
+void prismTransients() {
+    Rhythm rhythm(Kind::Prism);
+    std::array<float, 63> kick{}, silence{};
+    kick[9] = .7f;
+    rhythm.feed(kick, 0);
+    rhythm.feed(silence, 0);
+    check(rhythm.advance(.022, false, 1.8), "a kick survives the quiet callback before the next draw");
+    const auto attack = spectrumView(Kind::Prism, rhythm.spectrum());
+    const auto strongest = std::max_element(attack.levels.begin(), attack.levels.end());
+    check(attack.count == kPrismSpectrumBars && *strongest > .7f &&
+              std::abs(double(strongest - attack.levels.begin()) * 62 / (attack.count - 1) - 9) < 1,
+          "128 outer bars preserve the position and strength of a real bass band");
+    check(rhythm.frame().hits[0] == 1 && rhythm.frame().pulse[0] > 0 && rhythm.frame().hits[1] == 0 &&
+              rhythm.frame().hits[2] == 0,
+          "the kick accents bass without triggering the mid or treble zones");
+    const auto bar = size_t(strongest - attack.levels.begin());
+    rhythm.advance(.022, false, 1.8);
+    const auto fall = spectrumView(Kind::Prism, rhythm.spectrum());
+    check(fall.levels[bar] > 0 && fall.levels[bar] < attack.levels[bar], "bars release immediately and continuously");
+    for (int tick = 0; tick < 9; ++tick) {
+        rhythm.advance(.022, false, 1.8);
+    }
+    const auto gap = spectrumView(Kind::Prism, rhythm.spectrum());
+    check(gap.levels[bar] < .10f && rhythm.frame().hits[0] == 1, "the next beat has visible room after a short gap");
+    rhythm.feed(kick, 0);
+    rhythm.advance(.022, false, 1.8);
+    check(rhythm.frame().hits[0] == 2, "the second real kick produces a distinct onset");
+}
+
+void circularSpectrumSeam() {
+    widgetplugin::Spectrum spectrum;
+    for (size_t i = 0; i < spectrum.count; ++i) {
+        spectrum.level[i] = float(i) / (spectrum.count - 1);
+        spectrum.peak[i] = .25f + .75f * spectrum.level[i];
+    }
+    const auto view = spectrumView(Kind::Prism, spectrum);
+    for (const size_t count : {40u, 48u, 60u, 128u}) {
+        for (const bool peaks : {false, true}) {
+            const auto sample = [&](size_t i) {
+                return circularViewSample(view, i, count, peaks);
+            };
+            const auto start = spectrum.circularSample(0, count, peaks);
+            check(sample(0) == sample(count - 1) && spectrum.circularSample(count - 1, count, peaks) == start,
+                  "first and last columns and peak markers meet even with opposite FFT endpoints");
+            const auto crest = count - (count + 7) / 8 - 1;
+            check(sample(crest) >= .99 && spectrum.circularSample(crest, count, peaks) >= .99,
+                  "the primary angular arc still reaches the highest frequency");
+            for (size_t i = crest + 1; i < count; ++i) {
+                check(sample(i) <= sample(i - 1) && sample(i - 1) - sample(i) <= .30,
+                      "the return arc interpolates throughout the join");
+            }
+        }
+    }
+}
 }  // namespace
 
 int wmain(int argc, wchar_t** argv) {
     try {
+        if (argc == 7 && std::wstring(argv[2]) == L"--prism-replay") {
+            spectrumReplay(Kind::Prism, argv[1], argv[3], 2, {argv[4], argv[5], {}}, std::stoul(argv[6]));
+            return 0;
+        }
+        if ((argc == 4 && (std::wstring(argv[2]) == L"--azure-replay" || std::wstring(argv[2]) == L"--prism-replay")) ||
+            ((argc == 4 || argc == 5) && std::wstring(argv[2]) == L"--topography-replay")) {
+            unsigned rows = 2;
+            if (argc == 5) {
+                const std::wstring value(argv[4]);
+                check(value == L"2" || value == L"3" || value == L"4", "expected two, three or four grid rows");
+                rows = unsigned(value[0] - L'0');
+            }
+            const auto replayKind = std::wstring(argv[2]) == L"--prism-replay"   ? Kind::Prism
+                                    : std::wstring(argv[2]) == L"--azure-replay" ? Kind::AzureRing
+                                                                                 : Kind::Topography;
+            spectrumReplay(replayKind, argv[1], argv[3], rows);
+            return 0;
+        }
         if (argc != 2 && argc != 3) {
             return 1;
         }
         const std::filesystem::path output(argv[1]);
         std::filesystem::create_directories(output);
+        if (argc == 3 && (std::wstring(argv[2]) == L"--prism-only" || std::wstring(argv[2]) == L"--azure-only" ||
+                          std::wstring(argv[2]) == L"--topography-only")) {
+            const auto selected = std::wstring(argv[2]) == L"--prism-only"   ? Kind::Prism
+                                  : std::wstring(argv[2]) == L"--azure-only" ? Kind::AzureRing
+                                                                             : Kind::Topography;
+            if (selected == Kind::Topography) {
+                topographyOnsets();
+            }
+            if (selected == Kind::Prism) {
+                prismTransients();
+            }
+            if (selected == Kind::Prism || selected == Kind::AzureRing) {
+                circularSpectrumSeam();
+            }
+            fixedBands();
+            lifecycle(selected);
+            rendering(output, selected);
+            gpuRendering(output, selected);
+            return 0;
+        }
         if (argc == 3 && std::wstring(argv[2]) == L"--zigzag-only") {
             patternMotion(Kind::Zigzag);
             rendering(output, Kind::Zigzag);
@@ -782,6 +1035,9 @@ int wmain(int argc, wchar_t** argv) {
         }
         fixedBands();
         rhythmSignals();
+        topographyOnsets();
+        prismTransients();
+        circularSpectrumSeam();
         lifecycle();
         crystalMotion();
         patternMotion();

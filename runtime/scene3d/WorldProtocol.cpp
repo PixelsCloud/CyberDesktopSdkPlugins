@@ -235,12 +235,14 @@ QJsonObject parseWorldCommand(const char* json, uint32_t bytes) {
         vector(result, "bands", 63, 0, 1, true);
         vector(result, "color", 3, 0, 1);
         vector(result, "accent", 3, 0, 1);
+        vector(result, "gradient_color", 3, 0, 1);
         scalar(result, "sample_rate", 8000, 384000);
         scalar(result, "gain", .25, 5);
         scalar(result, "density", .5, 1.5);
         scalar(result, "point_size", .5, 2.5);
         scalar(result, "glow", 0, 2);
         scalar(result, "pixel_scale", .5, 4);
+        scalar(result, "footprint_cells", 8, 48);
         scalar(result, "line_width", .3, 2);
         scalar(result, "exposure", .5, 3);
         scalar(result, "fill", .65, 1);
@@ -248,7 +250,8 @@ QJsonObject parseWorldCommand(const char* json, uint32_t bytes) {
         scalar(result, "propagation", .5, 2);
         scalar(result, "retention_seconds", 2, 12);
         scalar(result, "camera_speed", .25, 2);
-        for (const auto* key : {"light", "beat_sync", "camera_motion", "camera_flythrough"}) {
+        for (const auto* key :
+             {"light", "beat_sync", "camera_motion", "camera_flythrough", "flow_gradient", "random_palette"}) {
             require(!result.contains(key) || result.value(key).isBool(), "Invalid audio wave flag");
         }
         if (result.contains("camera_path")) {

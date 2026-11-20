@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "plugins/common/CircularSpectrum.h"
 #include "plugins/widget-suite/Widget.h"
 
 namespace widgetplugin {
@@ -19,12 +20,17 @@ void Spectrum::feed(const float* data, uint32_t size) {
 
 bool Spectrum::advance(float seconds, bool stale, double gain, double releaseMs, PeakMotion motion) {
     seconds = std::clamp(seconds, 0.f, .25f);
-    const float peakHold = motion == PeakMotion::FastBall ? .04f : .18f;
-    const float peakFall =
-        (motion == PeakMotion::FastBall ? 1.08f : .9f) * float(160. / std::clamp(releaseMs, 40., 600.));
+    const bool responsive = motion == PeakMotion::ResponsiveRing;
+    const float peakHold = responsive ? .028f : (motion == PeakMotion::FastBall ? .04f : .18f);
+    const float peakFall = (responsive ? 3.4f : (motion == PeakMotion::FastBall ? 1.08f : .9f)) *
+                           float(160. / std::clamp(releaseMs, 40., 600.));
+    const float decay = responsive ? float(std::exp(-seconds / (.00042 * std::clamp(releaseMs, 40., 600.)))) : 0.f;
     bool changed = false;
     for (size_t i = 0; i < count; ++i) {
-        level[i] = stale ? 0 : std::pow(std::clamp(float(input[i] * gain), 0.f, 1.f), .72f);
+        const auto drive = stale ? 0.f : float(input[i] * gain);
+        const auto target = responsive ? std::pow(std::clamp(drive / (.7f + .48f * drive), 0.f, 1.f), .66f)
+                                       : std::pow(std::clamp(drive, 0.f, 1.f), .72f);
+        level[i] = target < level[i] ? std::lerp(target, level[i], decay) : target;
         if (level[i] < .0005f)
             level[i] = 0;
         if (level[i] >= peak[i]) {
@@ -51,6 +57,13 @@ float Spectrum::sample(double position, bool peaks) const {
     position = std::clamp(position, 0.0, double(count - 1));
     const auto a = size_t(position), b = std::min(a + 1, count - 1);
     return std::lerp(values[a], values[b], float(position - a));
+}
+
+double Spectrum::circularSample(size_t index, size_t bars, bool peaks) const {
+    return circularSpectrumBar(index, bars, [&](size_t column, size_t columns) {
+        const double position = columns > 1 ? double(column) * (count - 1) / (columns - 1) : 0.;
+        return double(sample(position, peaks));
+    });
 }
 
 float Spectrum::range(double first, double last, bool peaks) const {

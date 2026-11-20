@@ -12,6 +12,8 @@ cbuffer WaveFrame {
     float4 secondaryColor;
     float4 music;
     float4 optics;
+    float4 gradient;
+    float4 palette;
     float4 history[1024];
     float4 envelopes[64];
 };
@@ -191,6 +193,19 @@ Vertex waveVS(uint vertex:SV_VertexID,uint instance:SV_InstanceID) {
         alpha=parameters.y>.5 && parameters.y<1.5 ? 0 : 3.0;
         color=float3(.45,.7,1);
     }
+    if(gradient.w>.5) {
+        // A continuous band travels along the history rings and wraps around their circumference.
+        float phase=kind==3 || kind==5 ? 0 : u*5.4+.85*cos(angle);
+        float t=.5-.5*cos(phase-parameters.x*.42);
+        float3 tint=lerp(lerp(primaryColor.rgb,secondaryColor.rgb,saturate(2*t)),
+                         gradient.rgb,saturate(2*t-1));
+        if(palette.y>.5) {
+            float hue=palette.x+(kind==3 || kind==5 ? 0 : .78*u+.16*cos(angle));
+            float3 ramp=saturate(abs(frac(hue+float3(0,2./3.,1./3.))*6-3)-1);
+            tint=.30+.70*ramp;
+        }
+        color=lerp(tint,1,saturate(.08+.18*wave+.17*s.y));
+    }
     Vertex o;o.position=clip;o.uv=corner;o.color=float4(color,alpha);
     o.kind=grain ? 1 : tunnel && kind==4 ? 6 : kind;
     return o;
@@ -229,13 +244,13 @@ float4 blurPS(ScreenVertex i):SV_Target {
 float4 compositePS(ScreenVertex i):SV_Target {
     float3 sharp=sourceTexture.Sample(sourceTexture_sampler,i.uv).rgb;
     float3 bloom=bloomTexture.Sample(bloomTexture_sampler,i.uv).rgb;
-    float3 radiance=sharp+bloom*appearance.y*1.8*float3(.35,.55,1);
+    float3 radiance=sharp+bloom*appearance.y*1.8*lerp(float3(.35,.55,1),1,gradient.w);
     float3 mapped=1-exp(-radiance*optics.y);
     float alpha=max(mapped.r,max(mapped.g,mapped.b));
     float3 color=mapped;
     if(appearance.w>.5) {
         float3 straight=alpha>.00001 ? mapped/alpha : 0;
-        color=lerp(float3(.05,.09,.2),straight*.25,.45)*alpha;
+        color=lerp(lerp(float3(.05,.09,.2),straight*.25,.45),straight*.43,gradient.w)*alpha;
     }
     // Keep the mandatory outer gutter clean, including the blur footprint.
     float2 edge=min(i.uv,1-i.uv)*viewport.xy;

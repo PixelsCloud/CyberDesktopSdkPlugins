@@ -1,6 +1,7 @@
 Audio Waves 0.4.0 — real-time procedural 3D music visualization
 
-4x2, 4x4 or 8x4 cells. The luminous body uses the full tile; outer rings and
+Layouts range from 4x2 to 12x4 cells, including 10x4. Larger layouts increase both
+particle count and point diameter. The luminous body uses the full tile; outer rings and
 bloom may extend across the framing edge, as requested for this visualizer.
 Tunnel (default), spectral halo and particle vortex share a bounded 64-row
 spectrum history and the existing 2D bass/onset detector. Live 63-band FFT,
@@ -49,8 +50,8 @@ now retain five seconds by default, configurable from two to twelve seconds at
 normal propagation speed, with fading reserved for the final 18 percent.
 
 0.4 camera visits:
-Automatic filming approaches the ring field, travels through its interior and
-returns to exterior framing with smooth transitions. Visits alternate direction;
-tunnel, halo and vortex have separate internal routes. The near-camera option
-can be disabled independently. Near-plane clipping keeps line segments finite
+The tunnel camera alternates between orbiting the emitting head and framing the
+whole wave from outside. At normal speed it makes one brief interior pass per
+86-second tour. Turning off flythrough keeps both exterior shots. Visits alternate
+direction; tunnel, halo and vortex have separate internal routes. Near-plane clipping keeps line segments finite
 as they pass through the camera, without extra particle buffers or readback.

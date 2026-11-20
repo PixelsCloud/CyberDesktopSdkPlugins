@@ -528,6 +528,42 @@ void pump(int milliseconds) {
         milliseconds + 1000, "Event pump timed out");
 }
 
+QJsonArray concurrentSessions(HostDevice& gpu, const QJsonObject& options) {
+    using cd::scene3d::Session;
+    QJsonArray admissionResults;
+    std::vector<std::unique_ptr<Session>> simultaneous;
+    for (int i = 0; i < 6; ++i) {
+        auto next = std::make_unique<Session>();
+        next->configure(i >= 4 ? "builtin:audio-waves" : "builtin:orbit", options);
+        simultaneous.push_back(std::move(next));
+    }
+    until(
+        [&] {
+            return std::all_of(simultaneous.begin(), simultaneous.end(), [](const auto& value) {
+                return value->snapshot().value("state").toInt() == 3 || counter(value->snapshot(), "frames") > 0;
+            });
+        },
+        [&] {
+            for (const auto& value : simultaneous) {
+                value->texture(gpu.device.Get(), gpu.context.Get(), {256, 256});
+            }
+        },
+        25000, "Concurrent scene admission did not settle");
+    unsigned admitted = 0, rejected = 0;
+    for (const auto& value : simultaneous) {
+        const auto data = value->snapshot();
+        admitted += data.value("state").toInt() == 2;
+        rejected += data.value("state").toInt() == 3;
+        admissionResults.append(data);
+        value->stop();
+    }
+    require(admitted == simultaneous.size() && !rejected,
+            "Concurrent Scene3D instances did not all render on the test adapter");
+    simultaneous.clear();
+    pump(500);
+    return admissionResults;
+}
+
 QJsonObject sessionTests(const QDir& output) {
     using cd::scene3d::Session;
     HostDevice gpu;
@@ -598,36 +634,7 @@ QJsonObject sessionTests(const QDir& output) {
     const auto recovered = scene.snapshot();
     scene.stop();
     pump(200);
-    QJsonArray admissionResults;
-    std::vector<std::unique_ptr<Session>> simultaneous;
-    for (int i = 0; i < 5; ++i) {
-        auto next = std::make_unique<Session>();
-        next->configure("builtin:orbit", options);
-        simultaneous.push_back(std::move(next));
-    }
-    until(
-        [&] {
-            return std::all_of(simultaneous.begin(), simultaneous.end(), [](const auto& value) {
-                return value->snapshot().value("state").toInt() == 3 || counter(value->snapshot(), "frames") > 0;
-            });
-        },
-        [&] {
-            for (const auto& value : simultaneous) {
-                value->texture(gpu.device.Get(), gpu.context.Get(), {256, 256});
-            }
-        },
-        25000, "Concurrent scene admission did not settle");
-    unsigned admitted = 0, rejected = 0;
-    for (const auto& value : simultaneous) {
-        const auto data = value->snapshot();
-        admitted += data.value("state").toInt() == 2;
-        rejected += data.value("state").toInt() == 3;
-        admissionResults.append(data);
-        value->stop();
-    }
-    require(admitted == 4 && rejected == 1, "GPU / worker admission budget was not enforced");
-    simultaneous.clear();
-    pump(500);
+    const auto admissionResults = concurrentSessions(gpu, options);
     QJsonArray faults;
     for (const auto* fault : {"crash", "hang", "owned-crash", "owned-hang", "device-loss"}) {
         Session broken;
@@ -1285,13 +1292,33 @@ QJsonObject audioWaveTests(const QDir& output) {
     QJsonArray styles;
     for (const auto* style : {"tunnel", "halo", "vortex"}) {
         command["style"] = style;
+        command["flow_gradient"] = false;
         engine.worldCommand(command);
         engine.render(5.1);
         const auto image = capture(engine);
         waveAlpha(image);
-        require(image.save(output.filePath(QString("wave-%1.png").arg(style))), "Cannot save wave style");
+        command["flow_gradient"] = true;
+        command["random_palette"] = false;
+        command["gradient_color"] = QJsonArray{1., .45, .71};
+        engine.worldCommand(command);
+        engine.render(5.1);
+        const auto tinted = capture(engine);
+        waveAlpha(tinted);
+        require(different(image, tinted) > 100, "Wave gradient did not change the rendered style");
+        command["random_palette"] = true;
+        engine.worldCommand(command);
+        engine.render(5.1);
+        const auto randomColors = capture(engine);
+        waveAlpha(randomColors);
+        require(different(tinted, randomColors) > 100 &&
+                    randomColors.save(output.filePath(QString("wave-%1-random.png").arg(style))),
+                "Random palette did not recolor the wave");
+        require(tinted.save(output.filePath(QString("wave-%1-gradient.png").arg(style))) &&
+                    image.save(output.filePath(QString("wave-%1.png").arg(style))),
+                "Cannot save wave style");
         styles.append(engine.frameInformation().value("audioWaves").toObject());
     }
+    command["flow_gradient"] = false;
     command["style"] = "tunnel";
     command["light"] = true;
     engine.worldCommand(command);
@@ -1318,15 +1345,17 @@ QJsonObject audioWaveTests(const QDir& output) {
                 moved.value("waveExpansion").toDouble() < .005,
             "Wave retained source-loss energy");
     QJsonArray sizes;
-    for (const QSize size :
-         {QSize{288, 180}, QSize{320, 200}, QSize{352, 220}, QSize{480, 300}, QSize{320, 400}, QSize{480, 600},
-          QSize{160, 100}, QSize{160, 200}, QSize{160, 400}, QSize{240, 200}, QSize{320, 100}, QSize{320, 300},
-          QSize{480, 200}, QSize{480, 400}, QSize{480, 300}, QSize{640, 200}, QSize{640, 400}}) {
+    for (const QSize size : {QSize{288, 180}, QSize{320, 200}, QSize{352, 220}, QSize{480, 300}, QSize{320, 400},
+                             QSize{480, 600}, QSize{160, 100}, QSize{160, 200}, QSize{160, 400}, QSize{240, 200},
+                             QSize{320, 100}, QSize{320, 300}, QSize{480, 200}, QSize{480, 400}, QSize{480, 300},
+                             QSize{640, 200}, QSize{640, 400}, QSize{800, 400}, QSize{960, 400}}) {
         Engine resized(unsigned(size.width()), unsigned(size.height()), hardware.AdapterLuid.LowPart,
                        hardware.AdapterLuid.HighPart, 192ull << 20, "builtin:audio-waves", output.filePath("cache"),
                        options);
         command["bands"] = silence;
         command["camera_motion"] = false;
+        const int cells = std::clamp(size.width() / 80 * (size.height() / 100), 8, 48);
+        command["footprint_cells"] = cells;
         resized.worldCommand(command);
         resized.render(0);
         const auto image = capture(resized);
@@ -1340,8 +1369,40 @@ QJsonObject audioWaveTests(const QDir& output) {
                     "Wave clipped horizontal edge");
         require(image.save(output.filePath(QString("wave-%1x%2.png").arg(size.width()).arg(size.height()))),
                 "Cannot save actual size wave");
-        sizes.append(QJsonObject{{"width", size.width()}, {"height", size.height()}, {"safe", true}});
+        const auto wave = resized.frameInformation().value("audioWaves").toObject();
+        const double countScale = std::sqrt(cells / 8.);
+        const int particles = wave.value("particles").toInt();
+        const double pointSize = wave.value("pointSize").toDouble();
+        require(std::abs(particles - 8192 * countScale) <= 32 && std::abs(pointSize - std::sqrt(countScale)) < .001,
+                "Particle coverage did not scale with the logical footprint");
+        if (size == QSize{320, 200} || cells >= 40) {
+            auto activeCommand = command;
+            activeCommand["flow_gradient"] = true;
+            activeCommand["random_palette"] = true;
+            for (int tick = 1; tick <= 150; ++tick) {
+                QJsonArray bands;
+                for (int band = 0; band < 63; ++band) {
+                    bands.append(.018 + .014 * std::sin(.11 * tick + .35 * band) +
+                                 (tick % 19 < 3 && band < 15 ? .09 : 0.));
+                }
+                activeCommand["bands"] = bands;
+                resized.worldCommand(activeCommand);
+                resized.render(tick / 30.);
+            }
+            const auto active = capture(resized);
+            waveAlpha(active);
+            require(different(image, active) > 500 &&
+                        active.save(output.filePath(QString("wave-%1-cells-active.png").arg(cells))),
+                    "Active large-layout wave did not render");
+        }
+        sizes.append(QJsonObject{{"width", size.width()},
+                                 {"height", size.height()},
+                                 {"safe", true},
+                                 {"footprintCells", cells},
+                                 {"particles", particles},
+                                 {"pointSize", pointSize}});
     }
+    command.remove("footprint_cells");
     command["camera_motion"] = false;
     command["bands"] = silence;
     engine.worldCommand(command);
@@ -1561,10 +1622,13 @@ QJsonObject audioWaveFlightTests(const QDir& output) {
         QJsonObject command{
             {"type", "audio-waves"}, {"style", style}, {"camera_motion", true}, {"camera_flythrough", true}};
         QJsonArray shots;
-        int insideFrames = 0;
+        const bool tunnel = QString::fromLatin1(style) == "tunnel";
+        const int frames = tunnel ? 2580 : 900;
+        int insideFrames = 0, visits = 0, headFrames = 0, wideFrames = 0;
+        bool wasInside = false;
         double nearest = 1000, firstAxis = 1000, lastAxis = -1000;
         double firstNormalized = 1000, lastNormalized = -1000;
-        for (int frame = 0; frame <= 900; ++frame) {
+        for (int frame = 0; frame <= frames; ++frame) {
             QJsonArray bands;
             for (int band = 0; band < 63; ++band) {
                 bands.append(.025 + .02 * std::sin(frame * .07 + band * .4));
@@ -1577,7 +1641,20 @@ QJsonObject audioWaveFlightTests(const QDir& output) {
             const double distance = camera.value("cameraViewDistance").toDouble();
             require(std::isfinite(distance) && distance > .03, "Flythrough camera has a degenerate viewing direction");
             nearest = std::min(nearest, distance);
-            if (camera.value("cameraInside").toBool()) {
+            const bool inside = camera.value("cameraInside").toBool();
+            visits += inside && !wasInside;
+            wasInside = inside;
+            if (tunnel && camera.value("cameraVisitBlend").toDouble() < .01) {
+                const double focus = camera.value("cameraHeadBlend").toDouble();
+                if (focus > .95) {
+                    const auto target = camera.value("cameraTarget").toArray();
+                    require(target[0].toDouble() / camera.value("tunnelLength").toDouble() < -.32,
+                            "Head shot lost the emitter");
+                    ++headFrames;
+                }
+                wideFrames += focus < .05;
+            }
+            if (inside) {
                 ++insideFrames;
                 const int axis = QString::fromLatin1(style) == "tunnel" ? 0
                                  : QString::fromLatin1(style) == "halo" ? 2
@@ -1589,7 +1666,7 @@ QJsonObject audioWaveFlightTests(const QDir& output) {
                 firstNormalized = std::min(firstNormalized, normalized);
                 lastNormalized = std::max(lastNormalized, normalized);
             }
-            if (frame % 180 == 0) {
+            if (frame % 180 == 0 || (tunnel && frame == 80 * 30)) {
                 const auto image = capture(scene);
                 int visible = 0;
                 for (int y = 0; y < image.height(); ++y) {
@@ -1610,10 +1687,19 @@ QJsonObject audioWaveFlightTests(const QDir& output) {
                 shots.append(QJsonObject{{"seconds", frame / 30}, {"effect", camera}, {"file", file}});
             }
         }
-        require(insideFrames > 120 && firstNormalized < 0 && lastNormalized > 0 &&
+        if (tunnel) {
+            require(visits == 1 && insideFrames > frames * .015 && insideFrames < frames * .07 &&
+                        headFrames > frames * .20 && wideFrames > frames * .25,
+                    "Tunnel tour must favor emitter and exterior views with one short flythrough");
+        }
+        require((tunnel || insideFrames > 120) && firstNormalized < 0 && lastNormalized > 0 &&
                     lastNormalized - firstNormalized > .5 && nearest < 1,
                 "Camera did not enter and traverse the ring field");
         styles.append(QJsonObject{{"style", style},
+                                  {"frames", frames + 1},
+                                  {"visits", visits},
+                                  {"head_frames", headFrames},
+                                  {"wide_frames", wideFrames},
                                   {"inside_frames", insideFrames},
                                   {"axis_travel", lastAxis - firstAxis},
                                   {"normalized_axis_travel", lastNormalized - firstNormalized},
@@ -1723,13 +1809,15 @@ QJsonObject audioWaveReference(const QDir& output, const QString& path) {
     Engine engine(width, height, hardware.AdapterLuid.LowPart, hardware.AdapterLuid.HighPart, 192ull << 20,
                   "builtin:audio-waves", output.filePath("cache"), options);
     const bool light = QCoreApplication::arguments().value(5) == "light";
+    const bool tour = QCoreApplication::arguments().contains("--camera-tour");
+    const int frameCount = tour ? 2580 : int(frames.size());
     QJsonObject command{{"type", "audio-waves"}, {"camera_motion", true}, {"pixel_scale", 1.5}, {"light", light}};
     QJsonArray captures;
-    for (int i = 0; i < frames.size(); ++i) {
-        command["bands"] = frames[i];
+    for (int i = 0; i < frameCount; ++i) {
+        command["bands"] = frames[i % frames.size()];
         engine.worldCommand(command);
         engine.render(i / 30.);
-        if (i >= 120 && i < 240 && i % 2 == 0) {
+        if (tour ? i % 6 == 0 : i >= 120 && i < 240 && i % 2 == 0) {
             const auto raw = capture(engine);
             if (i == 152) {
                 require(raw.save(output.filePath("gallery.png")), "Cannot save transparent gallery frame");
@@ -1741,10 +1829,11 @@ QJsonObject audioWaveReference(const QDir& output, const QString& path) {
                 painter.drawImage(0, 0, raw);
             }
             QDir().mkpath(output.filePath("motion-frames"));
-            const auto name = QString("motion-frames/frame-%1.png").arg((i - 120) / 2, 3, 10, QChar('0'));
+            const auto name =
+                QString("motion-frames/frame-%1.png").arg(tour ? i / 6 : (i - 120) / 2, 3, 10, QChar('0'));
             require(display.save(output.filePath(name)), "Cannot save bounded motion preview frame");
         }
-        if (i % 120 == 119 || i == frames.size() - 1) {
+        if (i % 120 == 119 || i == frameCount - 1) {
             const auto raw = capture(engine);
             waveAlpha(raw);
             QImage display(raw.size(), QImage::Format_RGB32);
@@ -1759,7 +1848,7 @@ QJsonObject audioWaveReference(const QDir& output, const QString& path) {
                 {"frame", i + 1}, {"file", name}, {"effect", engine.frameInformation().value("audioWaves")}});
         }
     }
-    return {{"frames", frames.size()},
+    return {{"frames", frameCount},
             {"source_start_seconds", data.value("source_start_seconds")},
             {"captures", captures},
             {"note", "Actual reference audio FFT drives the procedural renderer; concept images are not used."}};
@@ -1807,15 +1896,18 @@ int main(int argc, char** argv) {
     QJsonObject report{{"mode", mode}, {"passed", false}};
     int status = 0;
     try {
-        require(mode == "engine" || mode == "session" || mode == "benchmark" || mode == "assets" ||
-                    mode == "lifecycle" || mode == "endurance" || mode == "world" || mode == "world-session" ||
-                    mode == "world-endurance" || mode == "world-faults" || mode == "fountain" ||
-                    mode == "fountain-benchmark" || mode == "fountain-rhythm" || mode == "audio-waves" ||
-                    mode == "audio-waves-benchmark" || mode == "audio-waves-reference" ||
+        require(mode == "engine" || mode == "session" || mode == "session-admission" || mode == "benchmark" ||
+                    mode == "assets" || mode == "lifecycle" || mode == "endurance" || mode == "world" ||
+                    mode == "world-session" || mode == "world-endurance" || mode == "world-faults" ||
+                    mode == "fountain" || mode == "fountain-benchmark" || mode == "fountain-rhythm" ||
+                    mode == "audio-waves" || mode == "audio-waves-benchmark" || mode == "audio-waves-reference" ||
                     mode == "audio-waves-camera" || mode == "audio-waves-framing" || mode == "fountain-motion" ||
                     mode == "audio-waves-flight" || mode == "recovery",
                 "Unknown Scene3D test mode");
-        if (mode == "lifecycle" || mode == "endurance" || mode == "world-endurance") {
+        if (mode == "session-admission") {
+            HostDevice gpu;
+            report["admission"] = concurrentSessions(gpu, {{"animate", false}, {"fps", 30}});
+        } else if (mode == "lifecycle" || mode == "endurance" || mode == "world-endurance") {
             const auto amount = application.arguments().value(3).toUInt();
             report["results"] = mode == "lifecycle"
                                     ? lifecycleTests(amount ? amount : 500)

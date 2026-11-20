@@ -1,5 +1,7 @@
 #include "plugins/widget-suite/MechanicalSpectrum.h"
 
+#include "plugins/common/CircularSpectrum.h"
+
 namespace widgetplugin {
 void spectrumRod(cybercanvas::Canvas& canvas, const cybercanvas::ImageData* image, double x, double top, double width,
                  double length) {
@@ -23,6 +25,12 @@ double mechanicalBand(const Spectrum& spectrum, unsigned index, unsigned bands, 
     const double last = double(index + 1) * Spectrum::count / bands - 1;
     // A range maximum keeps a narrow FFT transient visible when reducing bins.
     return std::clamp(double(spectrum.range(first, std::max(first, last), peaks)), 0., 1.);
+}
+
+double mechanicalCircularBand(const Spectrum& spectrum, unsigned index, unsigned bands, bool peaks) {
+    return circularSpectrumBar(index, bands, [&](size_t column, size_t columns) {
+        return mechanicalBand(spectrum, unsigned(column), unsigned(columns), peaks);
+    });
 }
 
 void drawMechanicalSpectrum(cybercanvas::Canvas& canvas, mechanicalart::Artwork& artwork, Spec spec,
@@ -50,8 +58,8 @@ void drawMechanicalSpectrum(cybercanvas::Canvas& canvas, mechanicalart::Artwork&
                 constexpr unsigned bands = 40;
                 constexpr double inner = 197, travel = 250, rodWidth = 20;
                 for (unsigned i = 0; i < bands; ++i) {
-                    const double level = mechanicalBand(spectrum, i, bands);
-                    const double peak = mechanicalBand(spectrum, i, bands, true);
+                    const double level = mechanicalCircularBand(spectrum, i, bands);
+                    const double peak = mechanicalCircularBand(spectrum, i, bands, true);
                     canvas.saved([&] {
                         canvas.translate(625, 650);
                         canvas.rotate(360. * i / bands);

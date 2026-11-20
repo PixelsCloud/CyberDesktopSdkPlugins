@@ -361,8 +361,11 @@ bool Canvas::render(Spec spec, const cdsdk::Settings& settings, const Spectrum& 
                 skin_->clear(canvas, r, redline::kInk, true);
             }
             for (unsigned i = 0; i < count; ++i) {
-                const double v = std::clamp(double(spectrum.sample(double(i) * 62 / (count - 1))), 0., 1.);
-                const double peak = std::clamp(double(spectrum.sample(double(i) * 62 / (count - 1), true)), 0., 1.);
+                const double position = double(i) * (widgetplugin::Spectrum::count - 1) / (count - 1);
+                const double v =
+                    std::clamp(radial ? spectrum.circularSample(i, count) : double(spectrum.sample(position)), 0., 1.);
+                const double peak = std::clamp(
+                    radial ? spectrum.circularSample(i, count, true) : double(spectrum.sample(position, true)), 0., 1.);
                 if (radial) {
                     const double a = i * 2 * std::numbers::pi / count;
                     const double end = radius + v * radius * .62;

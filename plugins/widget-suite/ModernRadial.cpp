@@ -120,9 +120,8 @@ void ModernRadial::draw(cdsdk::Canvas& canvas, cdsdk::WindowsFonts& fonts, cdsdk
     constexpr int bars = 40;
     const auto foot = cdsdk::mixColor(style.surface, style.accent, .32);
     for (int n = 0; n < bars; ++n) {
-        const double sample = double(n) * (Spectrum::count - 1) / (bars - 1);
-        const double level = std::clamp(double(spectrum.sample(sample)), 0., 1.);
-        const double peak = std::clamp(double(spectrum.sample(sample, true)), 0., 1.);
+        const double level = std::clamp(spectrum.circularSample(n, bars), 0., 1.);
+        const double peak = std::clamp(spectrum.circularSample(n, bars, true), 0., 1.);
         const double length = (3 + 14 * level) * unit;
         canvas.saved([&] {
             canvas.rotate(n * 360. / bars, {cx, cy});

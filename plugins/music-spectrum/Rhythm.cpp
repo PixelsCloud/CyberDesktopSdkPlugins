@@ -28,14 +28,18 @@ void Rhythm::Impl::strike(unsigned channel, double strength) {
     frame.age[channel] = 0;
     frame.strength[channel] = float(std::clamp(strength, 0., 1.));
     ++frame.hits[channel];
-    if (kind != Kind::Trail) {
+    if (kind == Kind::Topography) {
+        if (channel == 2 || (frame.count && frame.marks[frame.count - 1].age < .54f)) {
+            return;
+        }
+    } else if (kind != Kind::Trail) {
         return;
     }
     if (frame.count == frame.marks.size()) {
         std::move(frame.marks.begin() + 1, frame.marks.end(), frame.marks.begin());
         --frame.count;
     }
-    frame.marks[frame.count++] = {0, frame.strength[channel], channel};
+    frame.marks[frame.count++] = {0, frame.strength[channel], channel, frame.hits[channel]};
 }
 
 Rhythm::Rhythm(Kind kind) : impl_(std::make_unique<Impl>(kind)) {}
@@ -49,8 +53,9 @@ void Rhythm::feed(std::span<const float> values, uint32_t sampleRate) {
     for (size_t i = 0; i < p.pendingPeak.size(); ++i) {
         p.pendingPeak[i] = std::max(p.pendingPeak[i], p.raw.input[i]);
     }
-    p.pending |= std::any_of(p.raw.input.begin(), p.raw.input.end(), [](float value) {
-        return value > .0045f;
+    const float threshold = p.kind == Kind::Prism ? .0005f : .0045f;
+    p.pending |= std::any_of(p.raw.input.begin(), p.raw.input.end(), [threshold](float value) {
+        return value > threshold;
     });
 }
 
@@ -72,7 +77,7 @@ bool Rhythm::advance(double seconds, bool stale, double gain, double releaseMs) 
     for (size_t i = 0; i < frame.count; ++i) {
         auto mark = frame.marks[i];
         mark.age += float(seconds);
-        if (mark.age < 2.6f) {
+        if (mark.age < (p.kind == Kind::Topography ? kTopographyWaveSeconds : 2.6f)) {
             frame.marks[count++] = mark;
         }
     }
@@ -84,6 +89,18 @@ bool Rhythm::advance(double seconds, bool stale, double gain, double releaseMs) 
         p.pendingPeak.fill(0);
         p.pending = false;
     }
+    if (p.kind == Kind::Topography) {
+        changed |= p.raw.advance(float(seconds), stale, gain, releaseMs);
+    }
+    if (p.kind == Kind::Prism) {
+        const auto latest = p.raw.input;
+        if (p.pending) {
+            p.raw.input = p.pendingPeak;
+        }
+        changed |=
+            p.raw.advance(float(seconds), stale, gain, releaseMs, widgetplugin::Spectrum::PeakMotion::ResponsiveRing);
+        p.raw.input = latest;
+    }
     p.detector.feed(p.pending ? std::span<const float>(p.pendingPeak) : std::span<const float>(p.raw.input),
                     p.sampleRate);
     p.pendingPeak.fill(0);
@@ -92,10 +109,13 @@ bool Rhythm::advance(double seconds, bool stale, double gain, double releaseMs) 
         p.strike(channel, strength);
     });
     constexpr std::array<double, 3> release{.16, .105, .06};
+    const bool prism = p.kind == Kind::Prism;
     const double scale = std::clamp(std::isfinite(releaseMs) ? releaseMs : 170., 60., 500.) / 170;
     for (size_t i = 0; i < frame.pulse.size(); ++i) {
         const double age = frame.age[i];
-        frame.pulse[i] = float(frame.strength[i] * (age < .07 ? 1 : std::exp(-(age - .07) / (release[i] * scale))));
+        const double hold = prism ? .018 : .07;
+        const double tail = release[i] * scale * (prism ? .67 : 1.);
+        frame.pulse[i] = float(frame.strength[i] * std::exp(-std::max(0., age - hold) / tail));
         if (frame.pulse[i] < .0005f) {
             frame.pulse[i] = 0;
         }
@@ -107,6 +127,20 @@ bool Rhythm::advance(double seconds, bool stale, double gain, double releaseMs) 
 
 bool Rhythm::active() const {
     const auto& p = *impl_;
+    if (p.kind == Kind::Prism && std::any_of(p.raw.peak.begin(), p.raw.peak.end(), [](float v) {
+            return v > 0;
+        })) {
+        return true;
+    }
+    if (p.kind == Kind::Topography && (std::any_of(p.raw.input.begin(), p.raw.input.end(),
+                                                   [](float v) {
+                                                       return v > .0005f;
+                                                   }) ||
+                                       std::any_of(p.raw.peak.begin(), p.raw.peak.end(), [](float v) {
+                                           return v > .0005f;
+                                       }))) {
+        return true;
+    }
     if (p.kind == Kind::Trail) {
         return p.pending || p.detector.active() || p.frame.count > 0;
     }
@@ -123,6 +157,10 @@ void Rhythm::resetInput() {
     impl_->pendingPeak.fill(0);
     impl_->raw.input.fill(0);
     impl_->detector.clear();
+}
+
+const widgetplugin::Spectrum& Rhythm::spectrum() const {
+    return impl_->raw;
 }
 
 const RhythmFrame& Rhythm::frame() const {

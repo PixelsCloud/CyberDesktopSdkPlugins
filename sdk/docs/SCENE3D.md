@@ -31,7 +31,7 @@ Snapshot states are empty/loading/ready/failed. Read `message` for import, GPU, 
 | Limits | 250,000 triangles, 2,048 nodes, 128 joints/skin, eight morph targets, 64 clips |
 | Asset input | 64 MiB aggregate original files, 256 files; self-contained working snapshot ≤96 MiB |
 | Textures | Source edge ≤4096; decoded visible texture payload ≤128 MiB |
-| Rendering | Output edge ≤2048, 192/256 MiB per-instance admission including host pool; aggregate 768 MiB, at most four workers |
+| Rendering | Output edge ≤2048. Each session reserves 192 or 256 MiB including its host pool. Concurrent sessions share the adapter's current DXGI budget with 64 MiB of headroom. |
 | Process | 1 GiB worker private-memory job limit, one process per job, bounded IPC and load/render deadlines |
 | Cache | ≤16 MiB shader payload/file, directory ≤128 MiB and 128 files; atomic writes, nonblocking writer lock, integrity envelope |
 | Rejected | Sparse accessors, non-triangle primitives, unknown required extensions, compressed geometry/texture formats requiring unavailable decoders |

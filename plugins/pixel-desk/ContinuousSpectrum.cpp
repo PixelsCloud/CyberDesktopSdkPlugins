@@ -186,11 +186,13 @@ struct ContinuousSpectrum::Impl {
             layer.translate(view.origin.x, view.origin.y);
             layer.scale(view.scale, view.scale);
             const unsigned count = bands();
+            const bool circular = radial();
+            const auto sample = circular ? widgetplugin::mechanicalCircularBand : widgetplugin::mechanicalBand;
             for (unsigned i = 0; i < count; ++i) {
-                const double level = widgetplugin::mechanicalBand(spectrum, i, count);
-                const double held = widgetplugin::mechanicalBand(spectrum, i, count, true);
+                const double level = sample(spectrum, i, count, false);
+                const double held = sample(spectrum, i, count, true);
                 layer.saved([&] {
-                    if (radial()) {
+                    if (circular) {
                         layer.translate(176.5, 179);
                         layer.rotate(i * 360. / count);
                         layer.clipped({-4, -134, 8, 86}, [&] {

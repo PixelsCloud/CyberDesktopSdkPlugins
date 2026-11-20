@@ -13,9 +13,13 @@
 #include <memory>
 #include <utility>
 
+#include "plugins/common/GradientPalette.h"
+#include "plugins/music-spectrum/AzureRing.h"
 #include "plugins/music-spectrum/Pattern.h"
+#include "plugins/music-spectrum/Prism.h"
 #include "plugins/music-spectrum/Rhythm.h"
 #include "plugins/music-spectrum/RhythmPainter.h"
+#include "plugins/music-spectrum/Topography.h"
 #include "plugins/music-spectrum/View.h"
 
 namespace musicspectrum {
@@ -33,7 +37,29 @@ cdsdk::WidgetAppearance spectrumPalette(Kind kind, const cdsdk::WidgetAppearance
                source.gradientAngle == preset.gradientAngle;
     };
     auto result = source;
-    if (matches(cdsdk::widgetThemePalette(false))) {
+    if (kind == Kind::Prism && (matches(cdsdk::widgetThemePalette(false)) || matches(cdsdk::widgetThemePalette(true)) ||
+                                matches(cdsdk::widgetFullColorPalette(pluginId(kind))))) {
+        const bool light = matches(cdsdk::widgetThemePalette(false)), dark = matches(cdsdk::widgetThemePalette(true));
+        result.surface = result.gradientEnd = light ? 0x10142BFF : dark ? 0x070B19FF : 0x130D27FF;
+        result.accent = light ? 0x4BDCFFFF : dark ? 0x38DBFFFF : 0x33EAE4FF;
+        result.secondary = light ? 0xCB6FFFFF : dark ? 0xC45CFFFF : 0xF170DAFF;
+        result.foreground = light ? 0x88FF88FF : dark ? 0x72FF86FF : 0xB6FA72FF;
+    } else if (kind == Kind::Topography &&
+               (matches(cdsdk::widgetThemePalette(false)) || matches(cdsdk::widgetThemePalette(true)) ||
+                matches(cdsdk::widgetFullColorPalette(pluginId(kind))))) {
+        const bool light = matches(cdsdk::widgetThemePalette(false)), dark = matches(cdsdk::widgetThemePalette(true));
+        result.surface = result.gradientEnd = light ? 0x161B30FF : dark ? 0x070B1BFF : 0x100D23FF;
+        result.accent = light ? 0xB1A0EBFF : 0x9D86DDFF;
+        result.secondary = dark ? 0x43EFE4FF : 0x63FBE9FF;
+    } else if (kind == Kind::AzureRing &&
+               (matches(cdsdk::widgetThemePalette(false)) || matches(cdsdk::widgetThemePalette(true)) ||
+                matches(cdsdk::widgetFullColorPalette(pluginId(kind))))) {
+        const bool light = matches(cdsdk::widgetThemePalette(false));
+        const bool dark = matches(cdsdk::widgetThemePalette(true));
+        result.surface = result.gradientEnd = light ? 0x071122FF : dark ? 0x020610FF : 0x030817FF;
+        result.accent = light ? 0x228FFFFF : 0x0081FFFF;
+        result.secondary = dark ? 0x25CEFFFF : 0x43E6FFFF;
+    } else if (matches(cdsdk::widgetThemePalette(false))) {
         result.surface = result.gradientEnd = 0xF7FAFDFF;
         result.accent = 0x79ACEDFF;
         result.secondary = 0x82C7C6FF;
@@ -54,10 +80,19 @@ cdsdk::WidgetAppearance spectrumPalette(Kind kind, const cdsdk::WidgetAppearance
     return result;
 }
 
+uint32_t spectrumGradient(const cdsdk::WidgetAppearance& style, uint32_t end, double position) {
+    return position < .5 ? cdsdk::mixColor(style.accent, style.secondary, 2 * position)
+                         : cdsdk::mixColor(style.secondary, end, 2 * position - 1);
+}
+
 struct Renderer::Impl {
+    std::optional<uint32_t> gradientEnd = 0xFF74B6FFu;
+    bool randomPalette = true;
+    musicpalette::HueDrift hueDrift;
     cdsdk::Canvas canvas;
     cdsdk::WidgetAppearance appearance = spectrumPalette(Kind::Bilateral, cdsdk::widgetThemePalette(false));
     RhythmPainter rhythmPainter;
+    Topography topography;
     cybercanvas::ComPtr<ID2D1Factory> crystalFactory;
     cybercanvas::ComPtr<ID2D1RectangleGeometry> crystalFace;
     cybercanvas::ComPtr<ID2D1PathGeometry> crystalCap;
@@ -207,12 +242,15 @@ void Renderer::bind(const CdCreateContext& context) {
     impl_->canvas.bindGpu(context, true);
 }
 
-void Renderer::configure(const cdsdk::WidgetAppearance& appearance) {
+void Renderer::configure(const cdsdk::WidgetAppearance& appearance, std::optional<uint32_t> gradientEnd,
+                         bool randomPalette) {
+    impl_->randomPalette = randomPalette;
+    impl_->gradientEnd = gradientEnd;
     impl_->appearance = appearance;
 }
 
 bool Renderer::render(Kind kind, const View& view, const CdFrame& frame, CdRect safe, const RhythmFrame* rhythm,
-                      uint32_t layoutRows) {
+                      uint32_t layoutRows, const PrismCaption* caption) {
     auto& p = *impl_;
     const size_t count = bandCount(kind);
     if (!p.canvas.valid(frame) || (view.count && view.count != count)) {
@@ -236,7 +274,13 @@ bool Renderer::render(Kind kind, const View& view, const CdFrame& frame, CdRect 
             (kind == Kind::Flaps || kind == Kind::Trail || kind == Kind::Zigzag || kind == Kind::Bilateral) &&
             (layoutRows == 1 || (!layoutRows && width / height > 2.4));
         const double canonicalWidth = logicalWidth(kind);
-        const double canonicalHeight = compact ? 100 : 200;
+        unsigned rows = compact ? 1 : 2;
+        if (kind == Kind::Topography) {
+            rows = layoutRows >= 2 && layoutRows <= 4
+                       ? layoutRows
+                       : unsigned(std::clamp(std::round(height * canonicalWidth / (width * 100)), 2., 4.));
+        }
+        const double canonicalHeight = 100. * rows;
         const double unit = std::min(safe.width / (canonicalWidth - 12), safe.height / (canonicalHeight - 12));
         const double ox = (safe.width - (canonicalWidth - 12) * unit) / 2 - 6 * unit;
         const double oy = (safe.height - (canonicalHeight - 12) * unit) / 2 - 6 * unit;
@@ -246,11 +290,31 @@ bool Renderer::render(Kind kind, const View& view, const CdFrame& frame, CdRect 
         const auto y = [oy, unit](double value) {
             return oy + value * unit;
         };
+        std::optional<float> hueOffset;
+        if (p.gradientEnd && p.randomPalette && (kind == Kind::Topography || kind == Kind::AzureRing)) {
+            hueOffset = p.hueDrift.offset(view.motionSeconds);
+        }
         auto style = p.appearance;
         style.radius *= unit;
         cdsdk::widgetBackground(p.canvas, style, {0, 0, safe.width, safe.height});
         p.canvas.clipped(CdRect{0, 0, safe.width, safe.height}, [&] {
-            if (isRhythm(kind)) {
+            if (kind == Kind::Topography) {
+                p.canvas.saved([&] {
+                    p.canvas.translate(ox, oy);
+                    p.canvas.scale(unit, unit);
+                    p.topography.draw(p.canvas, view, rhythm, style, rows, p.gradientEnd, hueOffset);
+                });
+            } else if (kind == Kind::AzureRing || kind == Kind::Prism) {
+                p.canvas.saved([&] {
+                    p.canvas.translate(ox, oy);
+                    p.canvas.scale(unit, unit);
+                    if (kind == Kind::Prism) {
+                        drawPrism(p.canvas, view, style, caption, rhythm);
+                    } else {
+                        drawAzureRing(p.canvas, view, style, p.gradientEnd, hueOffset);
+                    }
+                });
+            } else if (isRhythm(kind)) {
                 const RhythmFrame resting;
                 p.rhythmPainter.draw(p.canvas, kind, rhythm ? *rhythm : resting, style, unit, ox, oy, compact,
                                      std::max(1., safe.width - 12) / unit);

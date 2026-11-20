@@ -1,17 +1,22 @@
 #include "plugins/music-spectrum/View.h"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <string_view>
 
+#include "plugins/common/CircularSpectrum.h"
 #include "plugins/widget-suite/Widget.h"
 
 namespace musicspectrum {
 bool isRhythm(Kind kind) {
-    return kind == Kind::Drum || kind == Kind::Flaps || kind == Kind::Pads || kind == Kind::Trail;
+    return kind == Kind::Drum || kind == Kind::Flaps || kind == Kind::Pads || kind == Kind::Trail ||
+           kind == Kind::Topography || kind == Kind::Prism;
 }
 
 bool usesThirdColor(Kind kind) {
-    return kind == Kind::Segmented || kind == Kind::Drum || kind == Kind::Pads || kind == Kind::Trail;
+    return kind == Kind::Prism || kind == Kind::Segmented || kind == Kind::Drum || kind == Kind::Pads ||
+           kind == Kind::Trail;
 }
 
 size_t bandCount(Kind kind) {
@@ -24,10 +29,15 @@ size_t bandCount(Kind kind) {
             return 32;
         case Kind::Square:
         case Kind::Zigzag:
+        case Kind::AzureRing:
             return 48;
+        case Kind::Topography:
+            return 63;
         case Kind::Spiral:
         case Kind::Heart:
             return 128;
+        case Kind::Prism:
+            return kPrismSpectrumBars;
         case Kind::Drum:
         case Kind::Flaps:
         case Kind::Pads:
@@ -68,6 +78,12 @@ const char* pluginId(Kind kind) {
             return "com.cyberdesktop.music.rhythm-trail.4x2";
         case Kind::Heart:
             return "com.cyberdesktop.music.heart-spectrum.2x2";
+        case Kind::AzureRing:
+            return "com.cyberdesktop.music.azure-ring.4x2";
+        case Kind::Prism:
+            return "com.cyberdesktop.music.prism-radar.4x2";
+        case Kind::Topography:
+            return "com.cyberdesktop.music.topography.4x2";
     }
     return "";
 }
@@ -96,14 +112,20 @@ const char* packageFolder(Kind kind) {
             return "trail-4x2";
         case Kind::Heart:
             return "heart-2x2";
+        case Kind::AzureRing:
+            return "azure-ring-4x2";
+        case Kind::Prism:
+            return "prism-radar-4x2";
+        case Kind::Topography:
+            return "topography-4x2";
     }
     return "";
 }
 
 Kind kindForId(const char* id) {
-    constexpr std::array kinds{Kind::Bilateral, Kind::Segmented, Kind::Crystal, Kind::Square,
-                               Kind::Spiral,    Kind::Zigzag,    Kind::Drum,    Kind::Flaps,
-                               Kind::Pads,      Kind::Trail,     Kind::Heart};
+    constexpr std::array kinds{Kind::Bilateral, Kind::Segmented, Kind::Crystal,    Kind::Square, Kind::Spiral,
+                               Kind::Zigzag,    Kind::Drum,      Kind::Flaps,      Kind::Pads,   Kind::Trail,
+                               Kind::Heart,     Kind::AzureRing, Kind::Topography, Kind::Prism};
     for (const auto kind : kinds) {
         if (id && std::string_view(id) == pluginId(kind)) {
             return kind;
@@ -132,5 +154,21 @@ View spectrumView(Kind kind, const widgetplugin::Spectrum& spectrum) {
         result.peaks[i] = spectrum.range(double(first), double(last), true);
     }
     return result;
+}
+
+double spectrumViewSample(const View& view, double phase, bool peaks) {
+    if (!view.count) {
+        return 0.;
+    }
+    const double position = std::clamp(phase, 0., 1.) * (view.count - 1);
+    const size_t first = size_t(position);
+    const auto& values = peaks ? view.peaks : view.levels;
+    return std::lerp(double(values[first]), double(values[std::min(first + 1, view.count - 1)]), position - first);
+}
+
+double circularViewSample(const View& view, size_t index, size_t bars, bool peaks) {
+    return widgetplugin::circularSpectrumBar(index, bars, [&](size_t column, size_t count) {
+        return spectrumViewSample(view, count > 1 ? double(column) / (count - 1) : 0., peaks);
+    });
 }
 }  // namespace musicspectrum

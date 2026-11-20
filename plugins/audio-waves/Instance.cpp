@@ -32,6 +32,9 @@ constexpr auto kKeys = std::to_array<const char*>({"playing",
                                                    "theme",
                                                    "color",
                                                    "accent",
+                                                   "flow_gradient",
+                                                   "random_palette",
+                                                   "gradient_color",
                                                    "interactive",
                                                    "yaw",
                                                    "pitch",
@@ -62,6 +65,7 @@ struct Instance::Impl {
     CdInteractionApi interaction{};
     std::array<float, 63> bands{};
     double width = 320, height = 200, pixelRatio = 1;
+    unsigned footprintCells = 8;
     uint64_t epoch = 0;
     bool paused = false, pending = true, captured = false, sentSilent = false;
     cdsdk::AudioWatch watch;
@@ -106,6 +110,9 @@ Instance::Instance(const CdCreateContext& context)
                {"theme", CD_SETTING_CHOICE, 0, 0, "color", 0, 0, {"color", "light", "dark"}},
                {"color", CD_SETTING_COLOR, 0x9BB9FFFF},
                {"accent", CD_SETTING_COLOR, 0x7872E8FF},
+               {"flow_gradient", CD_SETTING_TOGGLE, 1},
+               {"random_palette", CD_SETTING_TOGGLE, 1},
+               {"gradient_color", CD_SETTING_COLOR, 0xFF74B6FF},
                {"interactive", CD_SETTING_TOGGLE, 1},
                {"yaw", CD_SETTING_NUMBER, 0, .65, {}, -1000, 1000},
                {"pitch", CD_SETTING_NUMBER, 0, .18, {}, -1, 1},
@@ -172,6 +179,7 @@ void Instance::submit() {
                           {"bands", bands},
                           {"sample_rate", impl_->sampleRate},
                           {"pixel_scale", impl_->pixelRatio},
+                          {"footprint_cells", impl_->footprintCells},
                           {"style", settings.at("style").text},
                           {"camera_path", settings.at("camera_path").text},
                           {"light", settings.at("theme").text == "light"}};
@@ -180,10 +188,10 @@ void Instance::submit() {
         packet[key] = settings.at(key).number;
     }
     packet["fill"] = settings.at("fill").number / 100;
-    for (const auto* key : {"beat_sync", "camera_motion", "camera_flythrough"}) {
+    for (const auto* key : {"beat_sync", "camera_motion", "camera_flythrough", "flow_gradient", "random_palette"}) {
         packet[key] = settings.at(key).integer != 0;
     }
-    for (const auto* key : {"color", "accent"}) {
+    for (const auto* key : {"color", "accent", "gradient_color"}) {
         const auto value = uint32_t(settings.at(key).integer);
         packet[key] = {double((value >> 24) & 255) / 255, double((value >> 16) & 255) / 255,
                        double((value >> 8) & 255) / 255};
@@ -268,6 +276,7 @@ CdResult Instance::applySettings(const CdSettingValue* values, uint32_t count) {
 }
 
 void Instance::layoutChanged(const CdLayout& layout) {
+    impl_->footprintCells = std::clamp<unsigned>(layout.cell_count, 8, 48);
     impl_->pixelRatio = std::clamp(layout.device_pixel_ratio, .5, 4.);
     impl_->width = std::max(1., layout.logical_width);
     impl_->height = std::max(1., layout.logical_height);

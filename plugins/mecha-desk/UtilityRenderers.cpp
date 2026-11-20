@@ -315,7 +315,7 @@ bool Canvas::render(Spec spec, const cdsdk::Settings& settings, const Spectrum& 
                 canvas.oval(cx, cy, radius - 3, radius - 3, 0x8cc8eaff, 3);
                 canvas.oval(cx, cy, radius - 6, radius - 6, 0xbaa07bff, 1.5);
                 for (unsigned i = 0; i < 48; ++i) {
-                    const double a = i * 2 * std::numbers::pi / 48, v = spectrum.sample(double(i) * 62 / 47);
+                    const double a = i * 2 * std::numbers::pi / 48, v = spectrum.circularSample(i, 48);
                     const double end = radius + radius * (.08 + .60 * v);
                     canvas.saved([&] {
                         canvas.translate(cx, cy);

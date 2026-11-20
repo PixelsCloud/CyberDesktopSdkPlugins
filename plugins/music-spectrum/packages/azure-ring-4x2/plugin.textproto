@@ -1,0 +1,220 @@
+id: "com.cyberdesktop.music.azure-ring.4x2"
+name: "蓝晶声环 4×2"
+version: "1.0.0"
+author: "CyberDesktop"
+abi_version: 1
+entry: "plugin.dll"
+layouts {
+    id: "4x2"
+    name: "4×2（宽×高）"
+    cells {}
+    cells { a: 1 }
+    cells { a: 2 }
+    cells { a: 3 }
+    cells { b: 1 }
+    cells { a: 1 b: 1 }
+    cells { a: 2 b: 1 }
+    cells { a: 3 b: 1 }
+    allowed_rotations: 0
+    is_default: true
+}
+footprint_rules { min_cells: 8 max_cells: 8 max_columns: 4 max_rows: 2 }
+capabilities: AUDIO_FFT
+required_services { id: "audio.spectrum" version: 1 }
+description: "48 根蓝色发光方柱围成立体声环，随各自频段向上跃起。斜俯视镜头缓缓环绕，柱脚的光尘随音乐扩散。"
+content_padding: 6
+preview: "preview.png"
+tags: "简约"
+tags: "音乐"
+settings_page {
+    title: "蓝晶声环 4×2设置"
+    fields {
+        id: "flow_gradient"
+        label: "流动渐变"
+        type: TOGGLE
+        section: "外观"
+        bool_default: true
+        localized {
+            key: "en"
+            value { label: "Flowing gradient" section: "Appearance" }
+        }
+    }
+    fields {
+        id: "random_palette"
+        label: "随机变色"
+        type: TOGGLE
+        section: "外观"
+        bool_default: true
+        description: "开启后色带缓慢变换色相，关闭后使用自选渐变色。"
+        localized {
+            key: "en"
+            value {
+                label: "Slow random colors"
+                section: "Appearance"
+                description: "Slowly vary the hue. Turn off to use your custom gradient."
+            }
+        }
+    }
+    fields {
+        id: "gradient_color"
+        label: "渐变尾色"
+        type: COLOR
+        section: "外观"
+        color_default: 4285839103
+        localized {
+            key: "en"
+            value { label: "Gradient end color" section: "Appearance" }
+        }
+    }
+    fields {
+        id: "gain"
+        label: "灵敏度"
+        type: NUMBER
+        section: "音频"
+        minimum: 0.25
+        maximum: 5
+        step: 0.1
+        number_default: 1.8
+    }
+    fields { id: "reduced_motion" label: "减少动态" type: TOGGLE section: "显示" bool_default: false }
+    fields {
+        id: "show_background"
+        label: "显示背景"
+        type: TOGGLE
+        section: "外观"
+        bool_default: true
+
+        localized {
+            key: "en"
+            value { label: "Show background" section: "Appearance" }
+        }
+    }
+    fields {
+        id: "show_shadow"
+        label: "背景阴影"
+        type: TOGGLE
+        section: "外观"
+        bool_default: true
+
+        localized {
+            key: "en"
+            value { label: "Background shadow" section: "Appearance" }
+        }
+    }
+    fields {
+        id: "background"
+        label: "背景颜色"
+        type: COLOR
+        section: "外观"
+        color_default: 118563583
+
+        localized {
+            key: "en"
+            value { label: "Background color" section: "Appearance" }
+        }
+    }
+    fields {
+        id: "background_fill"
+        label: "背景填充"
+        type: CHOICE
+        section: "外观"
+        text_default: "solid"
+        choices {
+            value: "solid"
+            label: "纯色"
+            localized_labels { key: "en" value: "Solid" }
+        }
+        choices {
+            value: "linear"
+            label: "线性渐变"
+            localized_labels { key: "en" value: "Linear gradient" }
+        }
+        localized {
+            key: "en"
+            value { label: "Background fill" section: "Appearance" }
+        }
+    }
+    fields {
+        id: "background_gradient_end"
+        label: "渐变终点颜色"
+        type: COLOR
+        section: "外观"
+        color_default: 118563583
+        description: "仅在线性渐变背景下生效。"
+        localized {
+            key: "en"
+            value {
+                label: "Gradient end color"
+                description: "Used only with a linear gradient background."
+                section: "Appearance"
+            }
+        }
+    }
+    fields {
+        id: "background_gradient_angle"
+        label: "渐变角度（°）"
+        type: INTEGER
+        section: "外观"
+        integer_default: 90
+        minimum: 0
+        maximum: 360
+        step: 1
+        description: "仅控制背景渐变方向。"
+        localized {
+            key: "en"
+            value {
+                label: "Gradient angle"
+                description: "Changes only the background gradient direction."
+                section: "Appearance"
+            }
+        }
+    }
+    fields {
+        id: "accent"
+        label: "晶柱起始颜色"
+        type: COLOR
+        section: "外观"
+        color_default: 579862527
+
+        localized {
+            key: "en"
+            value { label: "Column start color" section: "Appearance" }
+        }
+    }
+    fields {
+        id: "release_ms"
+        label: "回落时间（毫秒）"
+        type: NUMBER
+        section: "音频"
+        minimum: 60
+        maximum: 500
+        step: 10
+        number_default: 170
+    }
+    fields {
+        id: "secondary"
+        label: "晶柱末端颜色"
+        type: COLOR
+        section: "外观"
+        color_default: 1139212287
+
+        localized {
+            key: "en"
+            value { label: "Column end color" section: "Appearance" }
+        }
+    }
+    fields {
+        id: "background_corner_radius"
+        label: "背景圆角"
+        type: INTEGER
+        section: "外观"
+        integer_default: 12
+        minimum: 0
+        maximum: 32
+        step: 1
+        localized {
+            key: "en"
+            value { label: "Background corner radius" section: "Appearance" }
+        }
+    }
+}

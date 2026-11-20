@@ -96,13 +96,14 @@ uint32_t albumTimerInterval(const Photo& photo, float fade, bool motion, bool sl
                             uint64_t lastPhoto, uint64_t now);
 
 struct Spectrum {
-    enum class PeakMotion { Default, FastBall };
+    enum class PeakMotion { Default, FastBall, ResponsiveRing };
     static constexpr size_t count = 63;
     std::array<float, count> input{}, level{}, peak{}, hold{};
     std::array<float, count> publishedLevel{}, publishedPeak{};
     void feed(const float*, uint32_t);
     bool advance(float seconds, bool stale, double gain, double releaseMs, PeakMotion motion = PeakMotion::Default);
     float sample(double position, bool peaks = false) const;
+    double circularSample(size_t index, size_t bars, bool peaks = false) const;
     float range(double first, double last, bool peaks = false) const;
 };
 

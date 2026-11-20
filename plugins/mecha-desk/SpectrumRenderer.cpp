@@ -157,7 +157,7 @@ bool MatrixRenderer::render(const cdsdk::Settings& settings, const widgetplugin:
             const double inner = radius * .47, length = radius * .45;
             if (skin.feature("brassRadial")) {
                 for (unsigned i = 0; i < count; ++i) {
-                    const double value = std::clamp(double(spectrum.sample(i * 63. / (count - 1))), 0., 1.);
+                    const double value = std::clamp(spectrum.circularSample(i, count), 0., 1.);
                     c.saved([&] {
                         c.translate(cx, cy);
                         c.rotate(i * 360. / count);
@@ -170,7 +170,7 @@ bool MatrixRenderer::render(const cdsdk::Settings& settings, const widgetplugin:
                 return;
             }
             for (unsigned i = 0; i < count; ++i) {
-                const double value = std::clamp(double(spectrum.sample(i * 63. / (count - 1))), 0., 1.);
+                const double value = std::clamp(spectrum.circularSample(i, count), 0., 1.);
                 c.saved([&] {
                     c.translate(cx, cy);
                     c.rotate(i * 360. / count);

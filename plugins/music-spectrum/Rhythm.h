@@ -6,12 +6,18 @@
 #include <memory>
 #include <span>
 
+namespace widgetplugin {
+struct Spectrum;
+}
+
 namespace musicspectrum {
 enum class Kind;
+constexpr float kTopographyWaveSeconds = 1.65f;
 
 struct RhythmMark {
     float age = 0, strength = 0;
     unsigned channel = 0;
+    uint64_t sequence = 0;
 };
 
 struct RhythmFrame {
@@ -31,6 +37,7 @@ public:
     bool active() const;
     void resetInput();
     const RhythmFrame& frame() const;
+    const widgetplugin::Spectrum& spectrum() const;
 
 private:
     struct Impl;

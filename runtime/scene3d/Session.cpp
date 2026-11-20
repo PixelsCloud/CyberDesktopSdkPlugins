@@ -20,8 +20,10 @@
 #include <QUuid>
 #include <algorithm>
 #include <array>
-#include <atomic>
+#include <bit>
 #include <cstdint>
+#include <map>
+#include <mutex>
 #include <type_traits>
 #include <utility>
 
@@ -34,25 +36,41 @@ namespace {
 using Handle = std::unique_ptr<void, decltype(&CloseHandle)>;
 using Desktop = std::unique_ptr<std::remove_pointer_t<HDESK>, decltype(&CloseDesktop)>;
 using Microsoft::WRL::ComPtr;
-constexpr int kMaximumWorkers = 4;
-std::atomic_int workers{0};
-std::atomic<std::uint64_t> reservedGpu{0};
-constexpr std::uint64_t kAggregateBudget = 768ull * 1024 * 1024;
+std::mutex reservationMutex;
+std::map<std::uint64_t, std::uint64_t> reservedByAdapter;
 constexpr std::array<int, 3> kRestartDelays{1000, 3000, 10000};
 constexpr int kStableMilliseconds = 60000;
 
 struct Admission {
     Desktop desktop{nullptr, &CloseDesktop};
-    bool counted = false;
+    std::uint64_t adapterId = 0;
     std::uint64_t gpu = 0;
+    bool reserve(LUID adapter, std::uint64_t available, std::uint64_t required);
     ~Admission();
 };
 
-Admission::~Admission() {
-    if (counted) {
-        --workers;
+bool Admission::reserve(LUID adapter, std::uint64_t available, std::uint64_t required) {
+    adapterId = std::bit_cast<std::uint64_t>(adapter);
+    std::lock_guard lock(reservationMutex);
+    const auto found = reservedByAdapter.find(adapterId);
+    const auto pending = found == reservedByAdapter.end() ? 0 : found->second;
+    if (pending > available || required > available - pending) {
+        return false;
     }
-    reservedGpu.fetch_sub(gpu);
+    reservedByAdapter[adapterId] = pending + required;
+    gpu = required;
+    return true;
+}
+
+Admission::~Admission() {
+    if (gpu) {
+        std::lock_guard lock(reservationMutex);
+        const auto found = reservedByAdapter.find(adapterId);
+        found->second -= gpu;
+        if (!found->second) {
+            reservedByAdapter.erase(found);
+        }
+    }
 }
 }  // namespace
 
@@ -320,32 +338,21 @@ void Session::Impl::send(QJsonObject message) {
 
 void Session::Impl::start() {
     admission = std::make_shared<Admission>();
-    if (workers.fetch_add(1) >= kMaximumWorkers) {
-        --workers;
-        fail("Scene3D instance limit reached");
-        return;
-    }
-    admission->counted = true;
     const auto required = (pool.bytes() > 16ull * 1024 * 1024 ? 256ull : 192ull) * 1024 * 1024;
     ComPtr<IDXGIDevice> dxgiDevice;
     ComPtr<IDXGIAdapter> adapter;
     ComPtr<IDXGIAdapter3> memoryAdapter;
     DXGI_QUERY_VIDEO_MEMORY_INFO memory{};
+    DXGI_ADAPTER_DESC description{};
+    constexpr std::uint64_t headroom = 64ull << 20;
     if (FAILED(device.As(&dxgiDevice)) || FAILED(dxgiDevice->GetAdapter(&adapter)) ||
-        FAILED(adapter.As(&memoryAdapter)) ||
+        FAILED(adapter->GetDesc(&description)) || FAILED(adapter.As(&memoryAdapter)) ||
         FAILED(memoryAdapter->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &memory)) ||
-        memory.CurrentUsage > memory.Budget || memory.Budget - memory.CurrentUsage < required + (64ull << 20)) {
+        memory.CurrentUsage > memory.Budget || memory.Budget - memory.CurrentUsage < headroom ||
+        !admission->reserve(description.AdapterLuid, memory.Budget - memory.CurrentUsage - headroom, required)) {
         fail("Scene3D adapter memory budget is unavailable or has insufficient headroom");
         return;
     }
-    auto previous = reservedGpu.load();
-    do {
-        if (previous > kAggregateBudget - required) {
-            fail("Scene3D aggregate GPU reservation budget exceeded");
-            return;
-        }
-    } while (!reservedGpu.compare_exchange_weak(previous, previous + required));
-    admission->gpu = required;
     if (!pool.holdLifetime(admission)) {
         fail(QString::fromStdString(pool.error()));
         return;
@@ -729,6 +736,10 @@ bool Session::retry() {
 
 ID3D11ShaderResourceView* Session::texture(ID3D11Device* device, ID3D11DeviceContext* context, const QSize& size,
                                            bool* changed) {
+    if (impl_->asset == "builtin:audio-waves" && size.width() > 0 && size.height() > 0 &&
+        (size.width() > 2048 || size.height() > 2048)) {
+        return impl_->texture(device, context, size.scaled(2048, 2048, Qt::KeepAspectRatio), changed);
+    }
     return impl_->texture(device, context, size, changed);
 }
 

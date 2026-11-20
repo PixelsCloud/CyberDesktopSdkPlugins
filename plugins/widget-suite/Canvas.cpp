@@ -192,8 +192,8 @@ struct Canvas::Impl {
             constexpr double pi = 3.14159265358979323846;
             const float stroke = std::max(1.f, diameter * .017f);
             for (int i = 0; i < bars; ++i) {
-                const float level = spectrum.sample(double(i) * (Spectrum::count - 1) / (bars - 1)),
-                            peak = spectrum.sample(double(i) * (Spectrum::count - 1) / (bars - 1), true);
+                const float level = float(spectrum.circularSample(i, bars)),
+                            peak = float(spectrum.circularSample(i, bars, true));
                 const double angle = 2 * pi * i / bars - pi * .5;
                 const float dx = float(std::cos(angle)), dy = float(std::sin(angle));
                 const auto base = paint(color), end = paint(top);

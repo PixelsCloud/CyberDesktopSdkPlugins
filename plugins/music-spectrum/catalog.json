@@ -42,5 +42,17 @@
   {
     "folder": "heart-2x2",
     "id": "com.cyberdesktop.music.heart-spectrum.2x2"
+  },
+  {
+    "folder": "azure-ring-4x2",
+    "id": "com.cyberdesktop.music.azure-ring.4x2"
+  },
+  {
+    "folder": "topography-4x2",
+    "id": "com.cyberdesktop.music.topography.4x2"
+  },
+  {
+    "folder": "prism-radar-4x2",
+    "id": "com.cyberdesktop.music.prism-radar.4x2"
   }
 ]
