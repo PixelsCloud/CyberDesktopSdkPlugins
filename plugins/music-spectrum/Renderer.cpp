@@ -11,14 +11,26 @@
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <utility>
 
 #include "plugins/common/GradientPalette.h"
 #include "plugins/music-spectrum/AzureRing.h"
+#include "plugins/music-spectrum/CarnivalOrb.h"
+#include "plugins/music-spectrum/DotWave.h"
+#include "plugins/music-spectrum/EchoPortal.h"
+#include "plugins/music-spectrum/LightTunnel.h"
+#include "plugins/music-spectrum/MirrorSpectrum.h"
+#include "plugins/music-spectrum/NeonEars.h"
+#include "plugins/music-spectrum/OrbitScore.h"
 #include "plugins/music-spectrum/Pattern.h"
+#include "plugins/music-spectrum/PhotonString.h"
 #include "plugins/music-spectrum/Prism.h"
 #include "plugins/music-spectrum/Rhythm.h"
 #include "plugins/music-spectrum/RhythmPainter.h"
+#include "plugins/music-spectrum/RoseCubes.h"
+#include "plugins/music-spectrum/SpectrumMotion.h"
+#include "plugins/music-spectrum/StageLights.h"
 #include "plugins/music-spectrum/Topography.h"
 #include "plugins/music-spectrum/View.h"
 
@@ -37,8 +49,78 @@ cdsdk::WidgetAppearance spectrumPalette(Kind kind, const cdsdk::WidgetAppearance
                source.gradientAngle == preset.gradientAngle;
     };
     auto result = source;
-    if (kind == Kind::Prism && (matches(cdsdk::widgetThemePalette(false)) || matches(cdsdk::widgetThemePalette(true)) ||
-                                matches(cdsdk::widgetFullColorPalette(pluginId(kind))))) {
+    if (kind == Kind::OrbitScore) {
+        result.surface = result.gradientEnd = 0x000000FF;
+        result.accent = result.foreground = 0xFFFFFFFF;
+        result.secondary = 0x808080FF;
+        result.background = true;
+        result.gradient = result.shadow = false;
+        return result;
+    }
+    if ((kind == Kind::DotWave || kind == Kind::PhotonString) &&
+        (matches(cdsdk::widgetThemePalette(false)) || matches(cdsdk::widgetThemePalette(true)) ||
+         matches(cdsdk::widgetFullColorPalette(pluginId(kind))))) {
+        const bool dark = matches(cdsdk::widgetThemePalette(true)),
+                   color = matches(cdsdk::widgetFullColorPalette(pluginId(kind)));
+        result.surface = result.gradientEnd = color ? 0x070611FF : dark ? 0x020407FF : 0x020202FF;
+        result.accent = color ? 0xADC8FFFF : dark ? 0xD8E5EEFF : 0xE5E5E5FF;
+        result.secondary = color ? 0xA795CFFF : dark ? 0x8395AAFF : 0x999999FF;
+        result.foreground = color ? 0xF3D6FFFF : dark ? 0xF6FAFFFF : 0xFFFFFFFF;
+    } else if (kind == Kind::EchoPortal &&
+               (matches(cdsdk::widgetThemePalette(false)) || matches(cdsdk::widgetThemePalette(true)) ||
+                matches(cdsdk::widgetFullColorPalette(pluginId(kind))))) {
+        const bool dark = matches(cdsdk::widgetThemePalette(true));
+        const bool color = matches(cdsdk::widgetFullColorPalette(pluginId(kind)));
+        result.surface = result.gradientEnd = color ? 0x070919FF : dark ? 0x02050BFF : 0x050913FF;
+        result.accent = color ? 0xE1ABFFFF : dark ? 0xF5BACFFF : 0xFFCFDEFF;
+        result.secondary = color ? 0x45F0FFFF : dark ? 0x159CFFFF : 0x25BFFFFF;
+    } else if (kind == Kind::CarnivalOrb &&
+               (matches(cdsdk::widgetThemePalette(false)) || matches(cdsdk::widgetThemePalette(true)) ||
+                matches(cdsdk::widgetFullColorPalette(pluginId(kind))))) {
+        const bool dark = matches(cdsdk::widgetThemePalette(true));
+        const bool color = matches(cdsdk::widgetFullColorPalette(pluginId(kind)));
+        result.surface = result.gradientEnd = color ? 0x090510FF : dark ? 0x020204FF : 0x090805FF;
+        result.accent = color ? 0xF447BAFF : dark ? 0xFF7140FF : 0xFFB62EFF;
+        result.secondary = color ? 0x51E6FFFF : dark ? 0x8EFF47FF : 0xCBFF37FF;
+    } else if (kind == Kind::RoseCubes &&
+               (matches(cdsdk::widgetThemePalette(false)) || matches(cdsdk::widgetThemePalette(true)) ||
+                matches(cdsdk::widgetFullColorPalette(pluginId(kind))))) {
+        const bool dark = matches(cdsdk::widgetThemePalette(true));
+        const bool color = matches(cdsdk::widgetFullColorPalette(pluginId(kind)));
+        result.surface = result.gradientEnd = color ? 0x100319FF : dark ? 0x060107FF : 0x0B0209FF;
+        result.accent = color ? 0x5D125BFF : dark ? 0x390A26FF : 0x500F37FF;
+        result.secondary = color ? 0xF11DC8FF : dark ? 0xD90B76FF : 0xF5138EFF;
+        result.foreground = color ? 0xFFCCFFFF : dark ? 0xFF97D4FF : 0xFFB6E4FF;
+    } else if (kind == Kind::NeonEars &&
+               (matches(cdsdk::widgetThemePalette(false)) || matches(cdsdk::widgetThemePalette(true)) ||
+                matches(cdsdk::widgetFullColorPalette(pluginId(kind))))) {
+        const bool dark = matches(cdsdk::widgetThemePalette(true)),
+                   color = matches(cdsdk::widgetFullColorPalette(pluginId(kind)));
+        result.surface = result.gradientEnd = color ? 0x140817FF : dark ? 0x050509FF : 0x0B080DFF;
+        result.accent = color ? 0x2AFBD7FF : dark ? 0x16FF92FF : 0x20FFA6FF;
+        result.secondary = color ? 0x9D62FFFF : dark ? 0x4761FFFF : 0x5774FFFF;
+        result.foreground = color ? 0xFF448CFF : dark ? 0xE210FFFF : 0xF522EEFF;
+    } else if ((kind == Kind::StageLights || kind == Kind::LightTunnel) &&
+               (matches(cdsdk::widgetThemePalette(false)) || matches(cdsdk::widgetThemePalette(true)) ||
+                matches(cdsdk::widgetFullColorPalette(pluginId(kind))))) {
+        const bool dark = matches(cdsdk::widgetThemePalette(true));
+        const bool color = matches(cdsdk::widgetFullColorPalette(pluginId(kind)));
+        result.surface = result.gradientEnd = color ? 0x080510FF : dark ? 0x020304FF : 0x050505FF;
+        result.accent = color ? 0x9CC8FFFF : dark ? 0xEDF4FFFF : 0xFFFFFFFF;
+        result.secondary = color ? 0xDEB4FFFF : dark ? 0xF3F7FFFF : 0xFFFFFFFF;
+        result.foreground = color ? 0xD9C8FFFF : dark ? 0xC5D2DFFF : 0xDDDDDDFF;
+    } else if (kind == Kind::Mirror &&
+               (matches(cdsdk::widgetThemePalette(false)) || matches(cdsdk::widgetThemePalette(true)) ||
+                matches(cdsdk::widgetFullColorPalette(pluginId(kind))))) {
+        const bool dark = matches(cdsdk::widgetThemePalette(true));
+        const bool color = matches(cdsdk::widgetFullColorPalette(pluginId(kind)));
+        result.surface = result.gradientEnd = color ? 0x100A17FF : dark ? 0x020405FF : 0x080B0DFF;
+        result.accent = color ? 0xBE90FBFF : dark ? 0x25E0DBFF : 0x59EADFFF;
+        result.secondary = color ? 0xF4A6DEFF : 0x72EC58FF;
+        result.foreground = color ? 0xFFE6B0FF : 0xFFDE49FF;
+    } else if (kind == Kind::Prism &&
+               (matches(cdsdk::widgetThemePalette(false)) || matches(cdsdk::widgetThemePalette(true)) ||
+                matches(cdsdk::widgetFullColorPalette(pluginId(kind))))) {
         const bool light = matches(cdsdk::widgetThemePalette(false)), dark = matches(cdsdk::widgetThemePalette(true));
         result.surface = result.gradientEnd = light ? 0x10142BFF : dark ? 0x070B19FF : 0x130D27FF;
         result.accent = light ? 0x4BDCFFFF : dark ? 0x38DBFFFF : 0x33EAE4FF;
@@ -93,6 +175,18 @@ struct Renderer::Impl {
     cdsdk::WidgetAppearance appearance = spectrumPalette(Kind::Bilateral, cdsdk::widgetThemePalette(false));
     RhythmPainter rhythmPainter;
     Topography topography;
+    std::unique_ptr<MirrorSpectrum> mirror;
+    std::unique_ptr<StageLights> stage;
+    cybercanvas::ComPtr<ID2D1Factory> wallFactory;
+    cybercanvas::ComPtr<ID2D1RoundedRectangleGeometry> wallMask;
+    D2D1_ROUNDED_RECT wallBounds{};
+    std::unique_ptr<DotWave> wave;
+    std::unique_ptr<OrbitScore> score;
+    OrbitScore& orbitScore();
+    DotWave& dotWave();
+    std::unique_ptr<NeonEars> ears;
+    std::unique_ptr<SpectrumMotion> motion;
+    NeonEars& neonEars();
     cybercanvas::ComPtr<ID2D1Factory> crystalFactory;
     cybercanvas::ComPtr<ID2D1RectangleGeometry> crystalFace;
     cybercanvas::ComPtr<ID2D1PathGeometry> crystalCap;
@@ -242,6 +336,39 @@ void Renderer::bind(const CdCreateContext& context) {
     impl_->canvas.bindGpu(context, true);
 }
 
+DotWave& Renderer::Impl::dotWave() {
+    if (!wave) {
+        wave = std::make_unique<DotWave>();
+    }
+    return *wave;
+}
+
+NeonEars& Renderer::Impl::neonEars() {
+    if (!ears) {
+        ears = std::make_unique<NeonEars>();
+    }
+    return *ears;
+}
+
+bool Renderer::receiveCover(const CdMediaInfo& media) {
+    return impl_->neonEars().receiveCover(media);
+}
+
+OrbitScore& Renderer::Impl::orbitScore() {
+    if (!score) {
+        score = std::make_unique<OrbitScore>();
+    }
+    return *score;
+}
+
+bool Renderer::advanceOrbitScore(std::span<const float> bands, double seconds, double gain) {
+    return impl_->orbitScore().advance(bands, seconds, gain);
+}
+
+bool Renderer::advanceDotWave(const View& view, double seconds) {
+    return impl_->dotWave().advance(view, seconds);
+}
+
 void Renderer::configure(const cdsdk::WidgetAppearance& appearance, std::optional<uint32_t> gradientEnd,
                          bool randomPalette) {
     impl_->randomPalette = randomPalette;
@@ -250,7 +377,7 @@ void Renderer::configure(const cdsdk::WidgetAppearance& appearance, std::optiona
 }
 
 bool Renderer::render(Kind kind, const View& view, const CdFrame& frame, CdRect safe, const RhythmFrame* rhythm,
-                      uint32_t layoutRows, const PrismCaption* caption) {
+                      uint32_t layoutRows, const PrismCaption* caption, uint32_t layoutCells) {
     auto& p = *impl_;
     const size_t count = bandCount(kind);
     if (!p.canvas.valid(frame) || (view.count && view.count != count)) {
@@ -273,7 +400,21 @@ bool Renderer::render(Kind kind, const View& view, const CdFrame& frame, CdRect 
         const bool compact =
             (kind == Kind::Flaps || kind == Kind::Trail || kind == Kind::Zigzag || kind == Kind::Bilateral) &&
             (layoutRows == 1 || (!layoutRows && width / height > 2.4));
-        const double canonicalWidth = logicalWidth(kind);
+        unsigned columns = 4;
+        if (kind == Kind::Mirror || kind == Kind::DotWave) {
+            columns = layoutCells == 12 ? 6 : layoutCells == 16 ? 8 : 4;
+            if (!layoutCells) {
+                columns = unsigned(std::clamp(std::round(width / height * 1.25), 2., 4.)) * 2;
+            }
+        }
+        const double canonicalWidth = logicalWidth(kind) * columns / 4;
+        // These three effects have proportional 4x2, 6x3 and 8x4 layouts.
+        // Use DPI-independent frame dimensions as a fallback for previews.
+        const int detailRows = layoutCells ? (layoutCells == 32   ? 4
+                                              : layoutCells == 18 ? 3
+                                                                  : 2)
+                                           : std::clamp(int(std::lround(std::min(width / 160., height / 100.))), 2, 4);
+        const bool largeStage = layoutCells == 32 || (!layoutCells && width >= 560 && height >= 320);
         unsigned rows = compact ? 1 : 2;
         if (kind == Kind::Topography) {
             rows = layoutRows >= 2 && layoutRows <= 4
@@ -298,17 +439,75 @@ bool Renderer::render(Kind kind, const View& view, const CdFrame& frame, CdRect 
         style.radius *= unit;
         cdsdk::widgetBackground(p.canvas, style, {0, 0, safe.width, safe.height});
         p.canvas.clipped(CdRect{0, 0, safe.width, safe.height}, [&] {
-            if (kind == Kind::Topography) {
+            if (kind == Kind::RoseCubes || kind == Kind::OrbitScore || kind == Kind::CarnivalOrb ||
+                kind == Kind::EchoPortal) {
+                const auto bounds = D2D1::RoundedRect(D2D1::RectF(0, 0, float(safe.width), float(safe.height)),
+                                                      float(style.radius), float(style.radius));
+                if (!p.wallMask || p.wallFactory.Get() != p.canvas.factory.Get() ||
+                    p.wallBounds.rect.right != bounds.rect.right || p.wallBounds.rect.bottom != bounds.rect.bottom ||
+                    p.wallBounds.radiusX != bounds.radiusX) {
+                    cdsdk::require(
+                        p.canvas.factory->CreateRoundedRectangleGeometry(bounds, p.wallMask.ReleaseAndGetAddressOf()));
+                    p.wallFactory = p.canvas.factory;
+                    p.wallBounds = bounds;
+                }
+                p.canvas.masked(
+                    p.wallMask.Get(),
+                    [&] {
+                        if (kind == Kind::CarnivalOrb || kind == Kind::EchoPortal) {
+                            p.canvas.saved([&] {
+                                p.canvas.translate(ox, oy);
+                                p.canvas.scale(unit, unit);
+                                if (kind == Kind::EchoPortal) {
+                                    drawEchoPortal(p.canvas, view, rhythm, style);
+                                } else {
+                                    drawCarnivalOrb(p.canvas, view, rhythm, style);
+                                }
+                            });
+                        } else if (kind == Kind::OrbitScore) {
+                            p.orbitScore().draw(p.canvas, safe.width, safe.height);
+                        } else {
+                            drawRoseCubes(p.canvas, view, style, safe.width, safe.height, detailRows);
+                        }
+                    },
+                    bounds.rect);
+            } else if (kind == Kind::Topography) {
                 p.canvas.saved([&] {
                     p.canvas.translate(ox, oy);
                     p.canvas.scale(unit, unit);
                     p.topography.draw(p.canvas, view, rhythm, style, rows, p.gradientEnd, hueOffset);
                 });
-            } else if (kind == Kind::AzureRing || kind == Kind::Prism) {
+            } else if (kind == Kind::AzureRing || kind == Kind::Prism || kind == Kind::Mirror ||
+                       kind == Kind::NeonEars || kind == Kind::StageLights || kind == Kind::DotWave ||
+                       kind == Kind::PhotonString || kind == Kind::LightTunnel) {
                 p.canvas.saved([&] {
                     p.canvas.translate(ox, oy);
                     p.canvas.scale(unit, unit);
-                    if (kind == Kind::Prism) {
+                    if (kind == Kind::PhotonString || kind == Kind::NeonEars) {
+                        if (!p.motion) {
+                            p.motion = std::make_unique<SpectrumMotion>();
+                        }
+                        const auto& pose = p.motion->advance(view);
+                        if (kind == Kind::PhotonString) {
+                            drawPhotonString(p.canvas, pose, style, *p.motion, detailRows);
+                        } else {
+                            p.neonEars().draw(p.canvas, pose, rhythm, p.appearance, *p.motion);
+                        }
+                    } else if (kind == Kind::DotWave) {
+                        p.dotWave().draw(p.canvas, view, style, columns);
+                    } else if (kind == Kind::LightTunnel) {
+                        drawLightTunnel(p.canvas, view, rhythm, style, detailRows);
+                    } else if (kind == Kind::StageLights) {
+                        if (!p.stage) {
+                            p.stage = std::make_unique<StageLights>();
+                        }
+                        p.stage->draw(p.canvas, view, rhythm, style, largeStage);
+                    } else if (kind == Kind::Mirror) {
+                        if (!p.mirror) {
+                            p.mirror = std::make_unique<MirrorSpectrum>();
+                        }
+                        p.mirror->draw(p.canvas, view, style, p.randomPalette, columns);
+                    } else if (kind == Kind::Prism) {
                         drawPrism(p.canvas, view, style, caption, rhythm);
                     } else {
                         drawAzureRing(p.canvas, view, style, p.gradientEnd, hueOffset);

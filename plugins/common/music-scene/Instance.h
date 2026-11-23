@@ -6,7 +6,7 @@
 #include <span>
 #include <vector>
 
-namespace cd::audiowaves {
+namespace cd::musicscene {
 class Instance final {
 public:
     explicit Instance(const CdCreateContext& context);
@@ -30,4 +30,4 @@ private:
     void releaseGesture();
     void trace();
 };
-}  // namespace cd::audiowaves
+}  // namespace cd::musicscene

@@ -16,7 +16,7 @@ namespace cd::scene3d {
 class AudioWaveRenderer final {
 public:
     AudioWaveRenderer(Diligent::IRenderDevice* device, Diligent::IDeviceContext* context, unsigned width,
-                      unsigned height);
+                      unsigned height, bool spaceCreature);
     ~AudioWaveRenderer();
     void command(const QJsonObject& command);
     void render(Diligent::ITextureView* color, Diligent::ITextureView* depth, double seconds, double realSeconds,

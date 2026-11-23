@@ -69,7 +69,7 @@ struct Vertex {
     float4 position:SV_Position;
     float2 uv:TEXCOORD0;
     float4 color:COLOR0;
-    float kind:TEXCOORD1;
+    nointerpolation float kind:TEXCOORD1;
 };
 Vertex hiddenVertex(float kind) {
     Vertex o;o.position=float4(0,0,-1,1);o.uv=0;o.color=0;o.kind=kind;return o;
@@ -81,9 +81,51 @@ bool clipNear(inout float4 a,inout float4 b) {
     if(b.z<nearZ) b=lerp(b,a,saturate((nearZ-b.z)/(a.z-b.z)));
     return a.w>.0001 && b.w>.0001;
 }
+// Each swimmer is a chain of oriented, independently shaded membrane discs.
+float3 swimmerSpine(float u, float body, float t) {
+    float a = u * 5.8 + body * 2.3 - t;
+    return float3((u-.5)*3.3 + .7*sin(a + t*.47) + (body-1)*.46,
+                  .12 + (body-1)*.52 + .54*sin(a) + .16*cos(2*a+t*.32),
+                  .72*cos(a*.89+body) + .38*sin(u*4+t*.71));
+}
+Vertex membraneVS(float2 corner, uint instance) {
+    uint slices = (uint)drawParameters.y;
+    float u = float(instance % slices)/(slices-1);
+    float body = float(instance / slices);
+    // Sample in continuous history time so advancing the ring buffer cannot
+    // jump a fin from one pose to the next. The head responds to the live stroke.
+    float delay = u*4.2 + body*.25;
+    float age = max(0, delay - viewport.w);
+    uint row = (uint)age;
+    float4 sound = lerp(signalAt(row), signalAt(row+1), frac(age));
+    sound = lerp(music, sound, smoothstep(0,1.35,delay));
+    float stroke = sound.y * appearance.z;
+    float t = parameters.x*.38;
+    float3 p = swimmerSpine(u,body,t);
+    float3 tangent = normalize(swimmerSpine(u+.002,body,t)-p);
+    float bend = sin(u*4.6 + body*.75 - .45*t);
+    p += stroke*float3(.24*(1-u), .32*bend, .22*cos(u*4.6+body*.75));
+    // Keep the fin basis continuous even where the spine swims straight up.
+    float lean = -.44*tangent.y + .23*sin(u*7-t+body) + .52*stroke*bend;
+    float3 fin = normalize(float3(lean,1,.25*tangent.z));
+    float3 side = normalize(cross(fin,float3(1,0,.48*tangent.z)));
+    float phase = u*7.4 - t*1.35 + 1.9*body;
+    float lobe = pow(.5+.5*cos(phase),2.6);
+    float end = pow(saturate(sin(PI*u)),.60);
+    float span = (.035 + end*(.15 + .53*lobe)) *
+                 (1 + appearance.z*(.23*sound.x+.12*sound.z) + .40*stroke);
+    p += span*(corner.y*fin + corner.x*(.28*side+.025*tangent));
+    Vertex o;
+    o.position = mul(viewProjection,float4(p,1));
+    o.uv = corner;
+    o.kind = 7;
+    o.color = float4(u,body,(.25+.31*lobe),phase);
+    return o;
+}
 Vertex waveVS(uint vertex:SV_VertexID,uint instance:SV_InstanceID) {
     float2 corners[6]={float2(-1,-1),float2(-1,1),float2(1,-1),float2(1,-1),float2(-1,1),float2(1,1)};
     float2 corner=corners[vertex];
+    if(parameters.y>2.5) return membraneVS(corner,instance);
     uint sectors=(uint)parameters.w;
     float kind=drawParameters.x;
     uint steps=kind==1 ? sectors/2 : kind==4 ? 8 : kind==2 ? 16 : sectors;
@@ -210,7 +252,40 @@ Vertex waveVS(uint vertex:SV_VertexID,uint instance:SV_InstanceID) {
     o.kind=grain ? 1 : tunnel && kind==4 ? 6 : kind;
     return o;
 }
+float cloudNoise(float2 p) {
+    float2 cell=floor(p), f=frac(p);
+    f=f*f*(3-2*f);
+    uint base=(uint)(int(cell.x)*157 + int(cell.y)*313 + 1048576);
+    return lerp(lerp(hash(base),hash(base+157),f.x),
+                lerp(hash(base+313),hash(base+470),f.x),f.y);
+}
+float4 membranePS(Vertex i) {
+    float r=dot(i.uv,i.uv);
+    float aa=max(.002,fwidth(r));
+    float cover=saturate((1-r)/aa+.5);
+    if(cover<=0) discard;
+    float u=i.color.x, body=i.color.y;
+    float2 uv=i.uv + float2(2.2*u + .065*parameters.x,body*3.7);
+    float footprint=max(length(ddx(uv)),length(ddy(uv)));
+    float fine=1-smoothstep(.35,1.4,footprint*17);
+    float cloud=.57*cloudNoise(uv*3)+.29*cloudNoise(uv*7)+.14*lerp(.5,cloudNoise(uv*17),fine);
+    float vein=pow(saturate(1-5*abs(cloud-.56)),4);
+    float rim=exp(-14*abs(1-r));
+    float flare=pow(saturate(.5+.5*cos(i.color.w+.8*i.uv.y)),12)*i.color.z;
+    float3 blue=float3(.048,.025,.49);
+    if (gradient.w>.5) {
+        float3 tint=palette.y>.5 ? lerp(float3(.12,.06,.78),float3(.09,.24,.95),
+                         .5+.5*sin(6.28*(palette.x+u))) : lerp(primaryColor.rgb,gradient.rgb,u);
+        blue=lerp(blue,tint,.40);
+    }
+    float stars=pow(cloudNoise(uv*54),22)*smoothstep(.3,.7,cloud)*(1-smoothstep(.35,1.25,footprint*54));
+    float3 light=blue*(.14+.55*cloud+.54*vein) +
+                 float3(.45,.62,1)*(rim*.28+vein*.10+stars*2.2) +
+                 float3(.85,.94,1)*flare*(.48+1.25*vein);
+    return float4(cover*light*.80,cover);
+}
 float4 wavePS(Vertex i):SV_Target {
+    if(i.kind==7) return membranePS(i);
     float shape;
     if(i.kind==0 || i.kind==2 || i.kind==5) {
         shape=exp(-i.uv.y*i.uv.y*5);
@@ -234,18 +309,43 @@ ScreenVertex fullVS(uint id:SV_VertexID) {
     float2 p=float2((id<<1)&2,id&2);
     o.position=float4(p*float2(2,-2)+float2(-1,1),0,1);o.uv=p;return o;
 }
+// The alpha channel of the creature HDR surface counts membrane coverage.
+// Limit overlap gain for both the sharp image and the first bloom pass.
+float3 membraneRadiance(float4 sampleColor) {
+    return sampleColor.rgb / (1+.52*max(0,sampleColor.a-1));
+}
 float4 blurPS(ScreenVertex i):SV_Target {
     float2 step=drawParameters.yz;
-    float3 c=sourceTexture.Sample(sourceTexture_sampler,i.uv).rgb*.227027;
-    c+=(sourceTexture.Sample(sourceTexture_sampler,i.uv+step*1.384615).rgb+sourceTexture.Sample(sourceTexture_sampler,i.uv-step*1.384615).rgb)*.316216;
-    c+=(sourceTexture.Sample(sourceTexture_sampler,i.uv+step*3.230769).rgb+sourceTexture.Sample(sourceTexture_sampler,i.uv-step*3.230769).rgb)*.070270;
-    return float4(c,0);
+    float4 c=sourceTexture.Sample(sourceTexture_sampler,i.uv)*.227027;
+    c+=(sourceTexture.Sample(sourceTexture_sampler,i.uv+step*1.384615)+sourceTexture.Sample(sourceTexture_sampler,i.uv-step*1.384615))*.316216;
+    c+=(sourceTexture.Sample(sourceTexture_sampler,i.uv+step*3.230769)+sourceTexture.Sample(sourceTexture_sampler,i.uv-step*3.230769))*.070270;
+    return float4(parameters.y>2.5 ? membraneRadiance(c) : c.rgb,0);
 }
 float4 compositePS(ScreenVertex i):SV_Target {
-    float3 sharp=sourceTexture.Sample(sourceTexture_sampler,i.uv).rgb;
-    float3 bloom=bloomTexture.Sample(bloomTexture_sampler,i.uv).rgb;
-    float3 radiance=sharp+bloom*appearance.y*1.8*lerp(float3(.35,.55,1),1,gradient.w);
-    float3 mapped=1-exp(-radiance*optics.y);
+    float2 sampleUV=i.uv;
+    float reflection=1;
+    if(parameters.y>2.5 && i.uv.y>.78) {
+        float depth=(i.uv.y-.78)/.22;
+        float bands=sin(depth*85-parameters.x*2.4+.85*sin(i.uv.x*24+depth*8));
+        sampleUV.y=.78-depth*.52;
+        sampleUV.x+=depth*(.015*bands+.006*sin(depth*147+parameters.x*3));
+        reflection=(1-depth)*(.19+.47*pow(.5+.5*bands,2));
+    }
+    float4 sampleColor=sourceTexture.Sample(sourceTexture_sampler,sampleUV);
+    float3 sharp=sampleColor.rgb;
+    if(parameters.y>2.5) {
+        // The HDR geometry target is single-sampled. Filter moving edge-on
+        // membranes at output pixel scale before converting coverage to light.
+        float2 offset=.68/viewport.xy;
+        float4 neighbors=sourceTexture.Sample(sourceTexture_sampler,sampleUV+offset) +
+                         sourceTexture.Sample(sourceTexture_sampler,sampleUV-offset) +
+                         sourceTexture.Sample(sourceTexture_sampler,sampleUV+float2(offset.x,-offset.y)) +
+                         sourceTexture.Sample(sourceTexture_sampler,sampleUV+float2(-offset.x,offset.y));
+        sharp=membraneRadiance(.24*sampleColor+.19*neighbors);
+    }
+    float3 bloom=bloomTexture.Sample(bloomTexture_sampler,sampleUV).rgb;
+    float3 radiance=sharp+bloom*appearance.y*(parameters.y>2.5 ? .68 : 1.8)*lerp(float3(.35,.55,1),1,gradient.w);
+    float3 mapped=1-exp(-radiance*optics.y*reflection);
     float alpha=max(mapped.r,max(mapped.g,mapped.b));
     float3 color=mapped;
     if(appearance.w>.5) {

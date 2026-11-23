@@ -1,6 +1,7 @@
 #include <filesystem>
 #include <iostream>
 #include <stdexcept>
+#include <string_view>
 
 #include "tools/Runtime.h"
 
@@ -22,13 +23,20 @@ int main(int argc, char** argv) try {
     require(module.open(root, descriptor, &error), "Audio wave DLL unavailable");
     cdsdk::NativeInstance instance;
     require(instance.create(module, root, "audio-wave-gesture-test", &error), "Audio wave instance unavailable");
-    CdSettingValue retained{sizeof(CdSettingValue), CD_SETTING_NUMBER, "retention_seconds", 0, 7.5, nullptr};
-    require(instance.api.apply_settings(instance.api.instance, &retained, 1) == CD_OK, "Cannot set ring retention");
+    const bool creature = descriptor.id() == "com.cyberdesktop.music.space-creature";
     CdSettingValue value{};
     value.struct_size = sizeof(value);
-    require(instance.api.get_setting(instance.api.instance, "retention_seconds", &value, sizeof(value)) == CD_OK &&
-                value.number == 7.5,
-            "Ring retention was not applied");
+    const auto style = instance.api.get_setting(instance.api.instance, "style", &value, sizeof(value));
+    require(creature ? style != CD_OK : style == CD_OK && std::string_view(value.text) == "tunnel",
+            "Unexpected style selector on music component");
+    const char* setting = creature ? "gain" : "retention_seconds";
+    const double expected = creature ? 2.25 : 7.5;
+    CdSettingValue change{sizeof(CdSettingValue), CD_SETTING_NUMBER, setting, 0, expected, nullptr};
+    require(instance.api.apply_settings(instance.api.instance, &change, 1) == CD_OK,
+            "Cannot configure music component");
+    require(instance.api.get_setting(instance.api.instance, setting, &value, sizeof(value)) == CD_OK &&
+                value.number == expected,
+            "Music component setting was not applied");
     const auto saved = instance.state(&error);
     require(instance.api.restore_state(instance.api.instance, reinterpret_cast<const uint8_t*>(saved.data()),
                                        saved.size()) == CD_OK,

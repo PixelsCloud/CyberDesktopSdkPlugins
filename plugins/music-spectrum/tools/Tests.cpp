@@ -17,6 +17,7 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -53,7 +54,19 @@ View preview(Kind kind) {
                                           .55f, .35f, .27f, .43f, .63f, .48f, .33f, .26f, .31f, .22f};
     const std::array<float, 12> segmented{.23f, .46f, .78f, .96f, .61f, .39f, .69f, .92f, .82f, .52f, .31f, .18f};
     for (size_t i = 0; i < view.count; ++i) {
-        if (kind == Kind::Crystal || kind == Kind::AzureRing || kind == Kind::Topography || kind == Kind::Prism) {
+        if (kind == Kind::Mirror) {
+            const double t = double(i) / (view.count - 1);
+            const double ridge = .54 * std::exp(-std::pow((t - .16) / .10, 4));
+            const double harmonics =
+                .88 * std::exp(-std::pow((t - .40) / .24, 2)) * std::pow(std::max(0., std::cos(i * 2.19)), 5);
+            view.levels[i] = float(std::clamp(ridge + harmonics, 0., 1.));
+            view.peaks[i] = std::min(1.f, view.levels[i] + float(.22 * std::sin(t * 3.14)));
+            continue;
+        } else if (kind == Kind::Crystal || kind == Kind::AzureRing || kind == Kind::Topography ||
+                   kind == Kind::NeonEars || kind == Kind::Prism || kind == Kind::StageLights ||
+                   kind == Kind::DotWave || kind == Kind::PhotonString || kind == Kind::LightTunnel ||
+                   kind == Kind::RoseCubes || kind == Kind::OrbitScore || kind == Kind::CarnivalOrb ||
+                   kind == Kind::EchoPortal) {
             const double position = double(i) / (view.count - 1);
             const double phase = double(i / 8) * .8;
             view.levels[i] =
@@ -165,9 +178,11 @@ void rhythmSignals() {
 }
 
 void fixedBands() {
-    for (const auto kind :
-         {Kind::Bilateral, Kind::Segmented, Kind::Crystal, Kind::Square, Kind::Spiral, Kind::Zigzag, Kind::Drum,
-          Kind::Flaps, Kind::Pads, Kind::Trail, Kind::Heart, Kind::AzureRing, Kind::Topography, Kind::Prism}) {
+    for (const auto kind : {Kind::Bilateral,   Kind::Segmented,  Kind::Crystal,      Kind::Square,    Kind::Spiral,
+                            Kind::Zigzag,      Kind::Drum,       Kind::Flaps,        Kind::Pads,      Kind::Trail,
+                            Kind::Heart,       Kind::AzureRing,  Kind::Topography,   Kind::Prism,     Kind::Mirror,
+                            Kind::StageLights, Kind::DotWave,    Kind::PhotonString, Kind::NeonEars,  Kind::LightTunnel,
+                            Kind::RoseCubes,   Kind::OrbitScore, Kind::CarnivalOrb,  Kind::EchoPortal}) {
         if (isRhythm(kind)) {
             continue;
         }
@@ -280,7 +295,7 @@ CdResult CD_CALL Host::query(void*, const char* id, uint32_t version, void* valu
                                                   [](void* pointer, CdEnvironmentSnapshot* snapshot) -> CdResult {
                                                       snapshot->version = 1;
                                                       snapshot->monotonic_ms = static_cast<Host*>(pointer)->now;
-                                                      snapshot->unix_ms = 1794542400000;
+                                                      snapshot->unix_ms = 1794542400000 + snapshot->monotonic_ms;
                                                       snapshot->theme = CD_ENV_THEME_LIGHT;
                                                       return CD_OK;
                                                   }};
@@ -350,9 +365,11 @@ void Host::step(float volume, int band, bool deliver) {
 }
 
 void lifecycle(std::optional<Kind> selectedKind = {}) {
-    for (const auto kind :
-         {Kind::Bilateral, Kind::Segmented, Kind::Crystal, Kind::Square, Kind::Spiral, Kind::Zigzag, Kind::Drum,
-          Kind::Flaps, Kind::Pads, Kind::Trail, Kind::Heart, Kind::AzureRing, Kind::Topography, Kind::Prism}) {
+    for (const auto kind : {Kind::Bilateral,   Kind::Segmented,  Kind::Crystal,      Kind::Square,    Kind::Spiral,
+                            Kind::Zigzag,      Kind::Drum,       Kind::Flaps,        Kind::Pads,      Kind::Trail,
+                            Kind::Heart,       Kind::AzureRing,  Kind::Topography,   Kind::Prism,     Kind::Mirror,
+                            Kind::StageLights, Kind::DotWave,    Kind::PhotonString, Kind::NeonEars,  Kind::LightTunnel,
+                            Kind::RoseCubes,   Kind::OrbitScore, Kind::CarnivalOrb,  Kind::EchoPortal}) {
         if (selectedKind && kind != *selectedKind) {
             continue;
         }
@@ -367,10 +384,40 @@ void lifecycle(std::optional<Kind> selectedKind = {}) {
             const uint32_t width = uint32_t(logicalWidth(kind));
             std::vector<uint8_t> pixels(size_t(width) * 200 * 4), silent;
             const CdFrame frame{sizeof(frame), width, 200, width * 4, pixels.size(), pixels.data(), 1};
-            check(host.audio.size() == 1 && host.status.size() == 1 && host.timers.empty(),
-                  "starts without an idle timer");
+            check(host.audio.size() == 1 && host.status.size() == 1 &&
+                      host.timers.size() == (kind == Kind::RoseCubes ? 1u : 0u),
+                  "only the ambient light wall starts a timer before audio");
             check(instance.render(frame) == CD_OK, "idle frame renders");
             silent = pixels;
+            if (kind == Kind::StageLights) {
+                CdSettingValue automatic{sizeof(CdSettingValue), CD_SETTING_TOGGLE, "cycle_colors", 1};
+                check(instance.applySettings(&automatic, 1) == CD_OK && instance.render(frame) == CD_OK &&
+                          pixels != silent && host.timers.empty(),
+                      "enabling stage colors tints an idle frame without starting a timer");
+                automatic.integer = 0;
+                check(instance.applySettings(&automatic, 1) == CD_OK && instance.render(frame) == CD_OK &&
+                          pixels == silent,
+                      "disabling stage colors restores the manual lights exactly");
+            }
+            if (kind == Kind::NeonEars) {
+                check(host.media != nullptr, "subscribe to cover artwork");
+                const std::array<uint8_t, 4> red{255, 0, 0, 255};
+                CdMediaInfo media{sizeof(CdMediaInfo)};
+                media.source_id = "album";
+                media.title = "test";
+                media.cover_generation = 1;
+                media.cover_width = media.cover_height = 1;
+                media.cover_stride = 4;
+                media.cover_rgba = red.data();
+                host.media(host.mediaUser, &media);
+                check(instance.render(frame) == CD_OK && pixels[(100 * width + width / 2) * 4] > 245 &&
+                          pixels[(100 * width + width / 2) * 4 + 2] < 10,
+                      "use live RGBA artwork in the central disc");
+                media.source_id = "";
+                host.media(host.mediaUser, &media);
+                check(instance.render(frame) == CD_OK && pixels == silent,
+                      "restore the fallback artwork at session end");
+            }
             if (kind == Kind::Prism) {
                 check(host.media != nullptr, "prism watches the active media session");
                 CdMediaInfo info{sizeof(CdMediaInfo)};
@@ -394,12 +441,19 @@ void lifecycle(std::optional<Kind> selectedKind = {}) {
                 host.step(0, -1, false);
                 instance.render(frame);
             }
-            check(host.timers.empty(), "missing audio callback decays and stops instead of freezing high");
+            check(host.timers.size() == (kind == Kind::RoseCubes ? 1u : 0u),
+                  "only the ambient light wall continues after audio ends");
             const auto redraws = host.redraws;
             for (int i = 0; i < 30; ++i) {
                 host.step(0);
             }
-            check(host.redraws == redraws && host.timers.empty(), "silent FFT creates neither timers nor redraws");
+            if (kind == Kind::RoseCubes) {
+                const auto prior = pixels;
+                check(instance.render(frame) == CD_OK && pixels != prior && host.timers.size() == 1,
+                      "ambient choreography moves in silence");
+            } else {
+                check(host.redraws == redraws && host.timers.empty(), "silence stops animation and redraws");
+            }
             host.step(.8f, 62);
             check(!host.timers.empty(), "last frequency wakes after silence");
             instance.render(frame);
@@ -454,27 +508,105 @@ void lifecycle(std::optional<Kind> selectedKind = {}) {
             const CdSettingValue custom{sizeof(custom), CD_SETTING_COLOR, "accent", 0xD77CB6FF};
             check(instance.applySettings(&custom, 1) == CD_OK && instance.render(frame) == CD_OK,
                   "custom colors apply to the live instance");
-            check(instance.settings.at("accent").integer == 0xD77CB6FF && pixels != earlier,
-                  "custom palette is preserved");
+            if (kind == Kind::OrbitScore) {
+                check(pixels == earlier, "the monochrome score stays on black under palette overrides");
+            } else {
+                check(instance.settings.at("accent").integer == 0xD77CB6FF && pixels != earlier,
+                      "custom palette is preserved");
+            }
         }
         check(host.audio.empty() && host.status.empty() && host.timers.empty(),
               "destroy releases callbacks before unload");
     }
 }
 
+void mirrorMotion() {
+    Renderer renderer;
+    renderer.configure(appearance(Kind::Mirror, "dark"), {}, false);
+    std::vector<uint8_t> pixels(320 * 200 * 4);
+    const CdFrame frame{sizeof(frame), 320, 200, 320 * 4, pixels.size(), pixels.data(), 1};
+    auto view = preview(Kind::Mirror);
+    view.levels.fill(.65f);
+    view.peaks.fill(.68f);
+    check(renderer.render(Kind::Mirror, view, frame), "render fixed mirror spectrum");
+    const auto first = pixels;
+    view.motionSeconds = .32;
+    check(renderer.render(Kind::Mirror, view, frame), "animate mirror with a fixed palette");
+    const auto changed = [&](int y0, int y1) {
+        unsigned count = 0;
+        for (int y = y0; y < y1; ++y) {
+            for (int x = 25; x < 295; ++x) {
+                const auto index = (y * 320 + x) * 4;
+                count += std::abs(int(first[index + 1]) - int(pixels[index + 1])) > 6;
+            }
+        }
+        return count;
+    };
+    check(changed(67, 89) > 30, "free-flying sparks move above a sustained spectrum");
+    check(changed(128, 152) > 30, "water ripples move below a sustained spectrum");
+}
+
+void stageColorCycle() {
+    Renderer renderer;
+    auto style = appearance(Kind::StageLights, "light");
+    style.background = style.shadow = false;
+    renderer.configure(style);
+    auto view = preview(Kind::StageLights);
+    view.cycleStageColors = true;
+    const auto rhythm = rhythmPreview(Kind::StageLights);
+    std::vector<uint8_t> pixels(320 * 200 * 4);
+    const CdFrame frame{sizeof(frame), 320, 200, 1280, pixels.size(), pixels.data(), 1};
+    for (double seconds : {20., 50.}) {
+        view.motionSeconds = seconds;
+        check(renderer.render(Kind::StageLights, view, frame, {}, &rhythm), "render the stage color cycle");
+        std::array<unsigned, 3> samples{};
+        for (int y = 12; y < 190; ++y) {
+            for (int x = 12; x < 308; ++x) {
+                const auto* pixel = &pixels[(320 * y + x) * 4];
+                if (pixel[3] < 16) {
+                    continue;
+                }
+                const bool green = pixel[1] > std::max(pixel[0], pixel[2]);
+                const bool magenta = pixel[1] < std::min(pixel[0], pixel[2]);
+                check(seconds == 20. ? green : magenta, "every lit stage pixel follows the shared hue");
+                ++samples[y >= 157 ? 2 : x >= 160 ? 1 : 0];
+            }
+        }
+        check(samples[0] && samples[1] && samples[2], "both banks and their floor reflections are visible");
+    }
+}
+
 void rendering(const std::filesystem::path& output, std::optional<Kind> selectedKind = {}) {
+    if (!selectedKind || *selectedKind == Kind::StageLights) {
+        stageColorCycle();
+    }
     std::ofstream timing(output / "cpu.csv");
     timing << "kind,width,height,dpr,cpu_offscreen_mean_ms\n";
-    for (const auto kind :
-         {Kind::Bilateral, Kind::Segmented, Kind::Crystal, Kind::Square, Kind::Spiral, Kind::Zigzag, Kind::Drum,
-          Kind::Flaps, Kind::Pads, Kind::Trail, Kind::Heart, Kind::AzureRing, Kind::Topography, Kind::Prism}) {
+    for (const auto kind : {Kind::Bilateral,   Kind::Segmented,  Kind::Crystal,      Kind::Square,    Kind::Spiral,
+                            Kind::Zigzag,      Kind::Drum,       Kind::Flaps,        Kind::Pads,      Kind::Trail,
+                            Kind::Heart,       Kind::AzureRing,  Kind::Topography,   Kind::Prism,     Kind::Mirror,
+                            Kind::StageLights, Kind::DotWave,    Kind::PhotonString, Kind::NeonEars,  Kind::LightTunnel,
+                            Kind::RoseCubes,   Kind::OrbitScore, Kind::CarnivalOrb,  Kind::EchoPortal}) {
         if (selectedKind && kind != *selectedKind) {
             continue;
         }
         Renderer renderer;
-        const auto view = preview(kind);
+        auto view = preview(kind);
         const auto rhythm = rhythmPreview(kind);
         const auto name = packageFolder(kind);
+        if (kind == Kind::OrbitScore) {
+            for (int tick = 0; tick < 132; ++tick) {
+                std::array<float, 63> bands{};
+                if (tick % 7 == 0 || tick == 131) {
+                    bands[8 + (tick / 7 * 5) % 15] = .72f;
+                    bands[29 + (tick / 7 * 3) % 23] = .85f;
+                }
+                renderer.advanceOrbitScore(bands, 1. / 30., 1.8);
+            }
+        }
+        if (kind == Kind::LightTunnel) {
+            view.motionSeconds = 17.;
+        }
         for (const auto [cell, dpi] : {std::pair{72, 1.}, std::pair{80, 1.}, std::pair{88, 1.5}, std::pair{80, 2.}}) {
             const uint32_t width = uint32_t(std::lround((logicalWidth(kind) / 80) * cell * dpi));
             const uint32_t height = uint32_t(std::lround(2 * cell * 1.25 * dpi));
@@ -482,10 +614,17 @@ void rendering(const std::filesystem::path& output, std::optional<Kind> selected
             const CdFrame frame{sizeof(frame), width, height, width * 4, pixels.size(), pixels.data(), dpi};
             for (const char* theme : {"light", "dark", "color"}) {
                 renderer.configure(appearance(kind, theme));
+                if ((kind == Kind::PhotonString || kind == Kind::NeonEars) && cell == 80 && dpi == 1.) {
+                    for (int tick = 0; tick < 27; ++tick) {
+                        view.motionSeconds = tick / 30.;
+                        check(renderer.render(kind, view, frame, {}, &rhythm), "warm up edge sparks for the thumbnail");
+                    }
+                }
                 const PrismCaption demo{L"RONALD JENKEES", L"NECRO ZAROK", L"0:59"};
                 check(renderer.render(kind, view, frame, {}, &rhythm, 0, kind == Kind::Prism ? &demo : nullptr),
                       "actual render at supported grid/DPI/theme");
-                check(previous.empty() || pixels != previous, "theme previews have different real colors");
+                check(previous.empty() || (kind == Kind::OrbitScore ? pixels == previous : pixels != previous),
+                      "theme previews match the intended palette");
                 previous = pixels;
                 const auto alpha = [&](uint32_t x, uint32_t y) {
                     return pixels[(size_t(y) * width + x) * 4 + 3];
@@ -758,16 +897,76 @@ GpuHost::GpuHost() {
     };
 }
 
+void wideLayouts(const std::filesystem::path& output, Kind kind) {
+    Host host;
+    const CdCreateContext create{sizeof(create), 1, pluginId(kind), "test", "", &host.api.input.media.base, &host};
+    Instance instance(create);
+    for (int i = 0; i < 8; ++i) {
+        host.step(.8f, 6);
+    }
+    const auto watches = host.audio.size(), timers = host.timers.size();
+    for (unsigned columns : {4u, 6u, 8u, 4u}) {
+        if (columns == 6 && kind == Kind::StageLights) {
+            continue;
+        }
+        const bool proportional = kind == Kind::PhotonString || kind == Kind::RoseCubes || kind == Kind::LightTunnel;
+        const unsigned rows = proportional || kind == Kind::StageLights ? columns / 2 : 2;
+        const unsigned width = columns * 80, height = rows * 100;
+        CdLayout layout{};
+        layout.struct_size = sizeof(layout);
+        layout.cell_count = columns * rows;
+        layout.logical_width = width;
+        layout.logical_height = height;
+        layout.safe_content = {6, 6, double(width - 12), double(height - 12)};
+        instance.layoutChanged(layout);
+        std::vector<uint8_t> pixels(size_t(width) * height * 4);
+        CdFrame frame{sizeof(frame), width, height, width * 4, pixels.size(), pixels.data(), 1};
+        check(instance.render(frame) == CD_OK && watches == host.audio.size() && timers == host.timers.size(),
+              "switch rectangle without restarting FFT");
+        for (unsigned y = 0; y < height; ++y) {
+            for (unsigned x = 0; x < width; ++x) {
+                if (x < 6 || x >= width - 6 || y < 6 || y >= height - 6) {
+                    check(pixels[(size_t(y) * width + x) * 4 + 3] < 128,
+                          "outer padding contains at most a light shadow");
+                }
+            }
+        }
+        const auto hasInk = [&](unsigned left, unsigned right) {
+            for (unsigned y = 12; y < height - 12; ++y) {
+                for (unsigned x = left; x < right; ++x) {
+                    const auto offset = (size_t(y) * width + x) * 4;
+                    if (std::max({pixels[offset], pixels[offset + 1], pixels[offset + 2]}) > 32) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        };
+        check(hasInk(10, width / 8) && hasInk(width - width / 8, width - 10),
+              "light reaches both outer regions of the selected footprint");
+        Renderer renderer;
+        renderer.configure(appearance(kind, "light"));
+        const auto rhythm = rhythmPreview(kind);
+        check(renderer.render(kind, preview(kind), frame, {}, &rhythm, rows, nullptr, columns * rows),
+              "wide production preview");
+        const auto filename =
+            std::string(packageFolder(kind)) + "-" + std::to_string(columns) + "x" + std::to_string(rows) + ".png";
+        check(renderer.save((output / filename).wstring(), frame), "export wide production preview");
+    }
+}
+
 void gpuRendering(const std::filesystem::path& output, std::optional<Kind> selectedKind = {}) {
     cybercanvas::ComPtr<ID3D11Device> device;
     cybercanvas::ComPtr<ID3D11DeviceContext> context;
     cybercanvas::require(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
                                            nullptr, 0, D3D11_SDK_VERSION, &device, nullptr, &context));
     std::ofstream report(output / "gpu.csv");
-    report << "kind,height,dpr,cpu_submission_mean_ms,pixel_copy_bytes\n";
-    for (const auto kind :
-         {Kind::Bilateral, Kind::Segmented, Kind::Crystal, Kind::Square, Kind::Spiral, Kind::Zigzag, Kind::Drum,
-          Kind::Flaps, Kind::Pads, Kind::Trail, Kind::Heart, Kind::AzureRing, Kind::Topography, Kind::Prism}) {
+    report << "kind,width,height,dpr,cpu_submission_mean_ms,pixel_copy_bytes\n";
+    for (const auto kind : {Kind::Bilateral,   Kind::Segmented,  Kind::Crystal,      Kind::Square,    Kind::Spiral,
+                            Kind::Zigzag,      Kind::Drum,       Kind::Flaps,        Kind::Pads,      Kind::Trail,
+                            Kind::Heart,       Kind::AzureRing,  Kind::Topography,   Kind::Prism,     Kind::Mirror,
+                            Kind::StageLights, Kind::DotWave,    Kind::PhotonString, Kind::NeonEars,  Kind::LightTunnel,
+                            Kind::RoseCubes,   Kind::OrbitScore, Kind::CarnivalOrb,  Kind::EchoPortal}) {
         if (selectedKind && kind != *selectedKind) {
             continue;
         }
@@ -778,16 +977,22 @@ void gpuRendering(const std::filesystem::path& output, std::optional<Kind> selec
         cybercanvas::GpuSurface surface;
         auto view = preview(kind);
         auto rhythm = rhythmPreview(kind);
+        std::vector<std::pair<unsigned, unsigned>> sizes{{unsigned(logicalWidth(kind)), 200}};
+        if (kind == Kind::Mirror || kind == Kind::DotWave) {
+            sizes.insert(sizes.end(), {{480, 200}, {640, 200}});
+        } else if (kind == Kind::StageLights) {
+            view.cycleStageColors = true;
+            sizes.emplace_back(640, 400);
+        } else if (kind == Kind::LightTunnel || kind == Kind::PhotonString || kind == Kind::RoseCubes) {
+            sizes.insert(sizes.end(), {{480, 300}, {640, 400}});
+        } else if (kind == Kind::Topography) {
+            sizes.insert(sizes.end(), {{320, 300}, {320, 400}});
+        } else if (kind == Kind::Flaps || kind == Kind::Trail || kind == Kind::Zigzag || kind == Kind::Bilateral) {
+            sizes.emplace_back(unsigned(logicalWidth(kind)), 100);
+        }
         for (const double dpi : {1., 1.5, 2.}) {
-            for (const uint32_t logicalHeight : {100u, 200u, 300u, 400u}) {
-                if (logicalHeight > 200 && kind != Kind::Topography) {
-                    continue;
-                }
-                if (logicalHeight == 100 && kind != Kind::Flaps && kind != Kind::Trail && kind != Kind::Bilateral) {
-                    continue;
-                }
-                const uint32_t width = uint32_t((uint32_t(logicalWidth(kind))) * dpi),
-                               height = uint32_t(logicalHeight * dpi);
+            for (const auto& [logicalWidth, logicalHeight] : sizes) {
+                const uint32_t width = uint32_t(logicalWidth * dpi), height = uint32_t(logicalHeight * dpi);
                 const CdFrame frame{sizeof(frame), width, height, width * 4, 0, nullptr, dpi};
                 const auto draw = [&](ID2D1RenderTarget* target, bool scope) {
                     host.target = target;
@@ -802,16 +1007,30 @@ void gpuRendering(const std::filesystem::path& output, std::optional<Kind> selec
                 host.copies = 0;
                 const auto start = std::chrono::steady_clock::now();
                 for (int i = 0; i < 60; ++i) {
+                    if (kind == Kind::PhotonString || kind == Kind::NeonEars || kind == Kind::RoseCubes ||
+                        kind == Kind::CarnivalOrb || kind == Kind::EchoPortal) {
+                        view.motionSeconds += 1. / 30.;
+                    }
                     view.levels[0] = float(i % 16) / 16;
+                    if (kind == Kind::OrbitScore) {
+                        renderer.advanceOrbitScore(std::span(view.levels).first(63), 1. / 30., 1.8);
+                    }
                     rhythm.pulse[0] = float(i % 16) / 16;
                     rhythm.age[0] = float(i % 16) * .02f;
+                    if (kind == Kind::LightTunnel) {
+                        // Include all four cues and the blended frames on both GPU layouts.
+                        view.motionSeconds = i * .89;
+                    } else if (kind == Kind::StageLights) {
+                        view.motionSeconds += 1. / 30.;
+                    }
                     check(surface.render(device.Get(), context.Get(), width, height, dpi, draw) != nullptr,
                           "GPU resize and animation");
                 }
                 const double ms =
                     std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count() / 60;
                 check(host.copies == 0, "GPU path never uploads a CPU main-frame texture");
-                report << int(kind) << ',' << logicalHeight << ',' << dpi << ',' << ms << ',' << host.copies << '\n';
+                report << int(kind) << ',' << logicalWidth << ',' << logicalHeight << ',' << dpi << ',' << ms << ','
+                       << host.copies << '\n';
             }
         }
     }
@@ -831,10 +1050,18 @@ void spectrumReplay(Kind kind, const std::filesystem::path& output, const std::f
     std::vector<uint8_t> pixels(480 * height * 4);
     const CdFrame frame{sizeof(frame), 480, height, 480 * 4, pixels.size(), pixels.data(), 1.5};
     std::filesystem::create_directories(output / "frames");
-    for (unsigned tick = 0; tick < 150; ++tick) {
+    double tunnelSeconds = 0.;
+    const bool fullRecording = kind == Kind::StageLights || kind == Kind::DotWave || kind == Kind::NeonEars ||
+                               kind == Kind::LightTunnel || kind == Kind::RoseCubes || kind == Kind::OrbitScore ||
+                               kind == Kind::CarnivalOrb || kind == Kind::EchoPortal;
+    for (unsigned tick = 0; fullRecording || tick < 150; ++tick) {
+        if (fullRecording && (stream >> std::ws).eof()) {
+            check(tick > 0, "empty spectrum recording");
+            break;
+        }
         std::array<float, 63> bands;
         for (auto& band : bands) {
-            check(bool(stream >> band), "recording needs 150 complete frames");
+            check(bool(stream >> band), "incomplete spectrum recording");
         }
         if (isRhythm(kind)) {
             rhythm.feed(bands, 48000);
@@ -845,6 +1072,18 @@ void spectrumReplay(Kind kind, const std::filesystem::path& output, const std::f
         }
         auto view = spectrumView(kind, isRhythm(kind) ? rhythm.spectrum() : spectrum);
         view.motionSeconds = tick / 30.;
+        if (kind == Kind::LightTunnel) {
+            if (rhythm.active()) {
+                tunnelSeconds += (1. + 1.8 * rhythm.frame().pulse[0]) / 30.;
+            }
+            view.motionSeconds = tunnelSeconds;
+        }
+        if (kind == Kind::OrbitScore) {
+            renderer.advanceOrbitScore(bands, 1. / 30., 1.8);
+        }
+        if (kind == Kind::DotWave) {
+            renderer.advanceDotWave(view, 1. / 30);
+        }
         if (!caption.title.empty()) {
             const auto second = start + tick / 30;
             caption.elapsed =
@@ -972,6 +1211,44 @@ void circularSpectrumSeam() {
 
 int wmain(int argc, wchar_t** argv) {
     try {
+        if (argc == 4 && std::wstring(argv[2]) == L"--score-replay") {
+            spectrumReplay(Kind::OrbitScore, argv[1], argv[3], 2);
+            return 0;
+        }
+        if (argc == 4 && std::wstring(argv[2]) == L"--rose-replay") {
+            spectrumReplay(Kind::RoseCubes, argv[1], argv[3], 2);
+            return 0;
+        }
+        if (argc == 4 && std::wstring(argv[2]) == L"--portal-replay") {
+            spectrumReplay(Kind::EchoPortal, argv[1], argv[3], 2);
+            return 0;
+        }
+        if (argc == 4 && std::wstring(argv[2]) == L"--carnival-replay") {
+            spectrumReplay(Kind::CarnivalOrb, argv[1], argv[3], 2);
+            return 0;
+        }
+        if (argc == 4 && std::wstring(argv[2]) == L"--tunnel-replay") {
+            spectrumReplay(Kind::LightTunnel, argv[1], argv[3], 2);
+            return 0;
+        }
+        if (argc == 4 && std::wstring(argv[2]) == L"--neon-replay") {
+            spectrumReplay(Kind::NeonEars, argv[1], argv[3], 2);
+            return 0;
+        }
+        if (argc == 4 &&
+            (std::wstring(argv[2]) == L"--stage-replay" || std::wstring(argv[2]) == L"--dot-wave-replay")) {
+            spectrumReplay(std::wstring(argv[2]) == L"--stage-replay" ? Kind::StageLights : Kind::DotWave, argv[1],
+                           argv[3], 2);
+            return 0;
+        }
+        if (argc == 4 && std::wstring(argv[2]) == L"--photon-replay") {
+            spectrumReplay(Kind::PhotonString, argv[1], argv[3], 2);
+            return 0;
+        }
+        if (argc == 4 && std::wstring(argv[2]) == L"--mirror-replay") {
+            spectrumReplay(Kind::Mirror, argv[1], argv[3], 2);
+            return 0;
+        }
         if (argc == 7 && std::wstring(argv[2]) == L"--prism-replay") {
             spectrumReplay(Kind::Prism, argv[1], argv[3], 2, {argv[4], argv[5], {}}, std::stoul(argv[6]));
             return 0;
@@ -995,6 +1272,82 @@ int wmain(int argc, wchar_t** argv) {
         }
         const std::filesystem::path output(argv[1]);
         std::filesystem::create_directories(output);
+        if (argc == 3 && std::wstring(argv[2]) == L"--score-only") {
+            lifecycle(Kind::OrbitScore);
+            rendering(output, Kind::OrbitScore);
+            gpuRendering(output, Kind::OrbitScore);
+            return 0;
+        }
+        if (argc == 3 && std::wstring(argv[2]) == L"--rose-only") {
+            lifecycle(Kind::RoseCubes);
+            rendering(output, Kind::RoseCubes);
+            gpuRendering(output, Kind::RoseCubes);
+            return 0;
+        }
+        if (argc == 3 && std::wstring(argv[2]) == L"--neon-only") {
+            lifecycle(Kind::NeonEars);
+            rendering(output, Kind::NeonEars);
+            gpuRendering(output, Kind::NeonEars);
+            return 0;
+        }
+        if (argc == 3 && std::wstring(argv[2]) == L"--proportional-layouts") {
+            for (Kind kind : {Kind::PhotonString, Kind::RoseCubes, Kind::LightTunnel}) {
+                const auto path = output / packageFolder(kind);
+                std::filesystem::create_directories(path);
+                wideLayouts(path, kind);
+                gpuRendering(path, kind);
+            }
+            return 0;
+        }
+        if (argc == 3 && std::wstring(argv[2]) == L"--wide-layouts") {
+            for (Kind kind : {Kind::Mirror, Kind::DotWave, Kind::StageLights}) {
+                const auto path = output / packageFolder(kind);
+                std::filesystem::create_directories(path);
+                wideLayouts(path, kind);
+                gpuRendering(path, kind);
+            }
+            return 0;
+        }
+        if (argc == 3 && (std::wstring(argv[2]) == L"--stage-only" || std::wstring(argv[2]) == L"--dot-wave-only")) {
+            const auto kind = std::wstring(argv[2]) == L"--stage-only" ? Kind::StageLights : Kind::DotWave;
+            lifecycle(kind);
+            rendering(output, kind);
+            gpuRendering(output, kind);
+            return 0;
+        }
+        if (argc == 3 && std::wstring(argv[2]) == L"--portal-only") {
+            lifecycle(Kind::EchoPortal);
+            rendering(output, Kind::EchoPortal);
+            gpuRendering(output, Kind::EchoPortal);
+            return 0;
+        }
+        if (argc == 3 && std::wstring(argv[2]) == L"--carnival-only") {
+            lifecycle(Kind::CarnivalOrb);
+            rendering(output, Kind::CarnivalOrb);
+            gpuRendering(output, Kind::CarnivalOrb);
+            return 0;
+        }
+        if (argc == 3 && std::wstring(argv[2]) == L"--tunnel-only") {
+            lifecycle(Kind::LightTunnel);
+            rendering(output, Kind::LightTunnel);
+            gpuRendering(output, Kind::LightTunnel);
+            return 0;
+        }
+        if (argc == 3 && std::wstring(argv[2]) == L"--photon-only") {
+            fixedBands();
+            lifecycle(Kind::PhotonString);
+            rendering(output, Kind::PhotonString);
+            gpuRendering(output, Kind::PhotonString);
+            return 0;
+        }
+        if (argc == 3 && std::wstring(argv[2]) == L"--mirror-only") {
+            fixedBands();
+            mirrorMotion();
+            lifecycle(Kind::Mirror);
+            rendering(output, Kind::Mirror);
+            gpuRendering(output, Kind::Mirror);
+            return 0;
+        }
         if (argc == 3 && (std::wstring(argv[2]) == L"--prism-only" || std::wstring(argv[2]) == L"--azure-only" ||
                           std::wstring(argv[2]) == L"--topography-only")) {
             const auto selected = std::wstring(argv[2]) == L"--prism-only"   ? Kind::Prism

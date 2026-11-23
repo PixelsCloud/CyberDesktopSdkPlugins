@@ -89,7 +89,8 @@ bool Rhythm::advance(double seconds, bool stale, double gain, double releaseMs) 
         p.pendingPeak.fill(0);
         p.pending = false;
     }
-    if (p.kind == Kind::Topography) {
+    if (p.kind == Kind::Topography || p.kind == Kind::StageLights || p.kind == Kind::NeonEars ||
+        p.kind == Kind::LightTunnel || p.kind == Kind::CarnivalOrb || p.kind == Kind::EchoPortal) {
         changed |= p.raw.advance(float(seconds), stale, gain, releaseMs);
     }
     if (p.kind == Kind::Prism) {
@@ -121,6 +122,9 @@ bool Rhythm::advance(double seconds, bool stale, double gain, double releaseMs) 
         }
         changed |= p.kind != Kind::Trail && std::abs(frame.pulse[i] - previousPulse[i]) > .00005f;
     }
+    if (p.kind == Kind::StageLights && active()) {
+        frame.stagePhase += seconds * (.19 + .71 * frame.pulse[0] + .27 * frame.pulse[1]);
+    }
     const bool ringActive = p.kind == Kind::Drum && frame.strength[0] > 0 && frame.age[0] < .4f;
     return changed || previousHits != frame.hits || ringWasActive || ringActive;
 }
@@ -132,13 +136,15 @@ bool Rhythm::active() const {
         })) {
         return true;
     }
-    if (p.kind == Kind::Topography && (std::any_of(p.raw.input.begin(), p.raw.input.end(),
-                                                   [](float v) {
-                                                       return v > .0005f;
-                                                   }) ||
-                                       std::any_of(p.raw.peak.begin(), p.raw.peak.end(), [](float v) {
-                                           return v > .0005f;
-                                       }))) {
+    if ((p.kind == Kind::Topography || p.kind == Kind::StageLights || p.kind == Kind::NeonEars ||
+         p.kind == Kind::LightTunnel || p.kind == Kind::CarnivalOrb || p.kind == Kind::EchoPortal) &&
+        (std::any_of(p.raw.input.begin(), p.raw.input.end(),
+                     [](float v) {
+                         return v > .0005f;
+                     }) ||
+         std::any_of(p.raw.peak.begin(), p.raw.peak.end(), [](float v) {
+             return v > .0005f;
+         }))) {
         return true;
     }
     if (p.kind == Kind::Trail) {

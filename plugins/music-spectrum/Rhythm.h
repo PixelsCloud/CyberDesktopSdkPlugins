@@ -26,6 +26,7 @@ struct RhythmFrame {
     std::array<uint64_t, 3> hits{};
     std::array<RhythmMark, 128> marks{};
     size_t count = 0;
+    double stagePhase = 0;
 };
 
 class Rhythm final {

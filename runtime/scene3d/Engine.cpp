@@ -173,6 +173,7 @@ struct Engine::Impl {
     std::unique_ptr<PipelineCache> cache;
     std::unique_ptr<FountainRenderer> fountain;
     std::unique_ptr<AudioWaveRenderer> waves;
+    bool spaceCreature = false;
     std::unique_ptr<Animation> animation;
     std::unique_ptr<GLTF::Model> model;
     std::unique_ptr<GLTF_PBR_Renderer> pbr, shadowRenderer;
@@ -222,9 +223,10 @@ Engine::Impl::Impl(unsigned w, unsigned h, std::uint32_t low, std::int32_t high,
                    const QString& asset, const QString& cachePath, const QJsonObject& configuration)
     : width(w), height(h), budget(gpuBudget) {
     require(w > 0 && h > 0 && w <= 2048 && h <= 2048, "Invalid Scene3D target dimensions");
-    if (asset == "builtin:fountain" || asset == "builtin:audio-waves") {
+    spaceCreature = asset == "builtin:space-creature";
+    if (asset == "builtin:fountain" || asset == "builtin:audio-waves" || spaceCreature) {
         charged = std::uint64_t(w) * h * 36 + (8ull << 20);
-        const auto effectReservation = asset == "builtin:audio-waves" ? uint64_t(w) * h * 12 + (1ull << 20) : 0;
+        const auto effectReservation = asset != "builtin:fountain" ? uint64_t(w) * h * 12 + (1ull << 20) : 0;
         require(charged + effectReservation + (4ull << 20) <= budget,
                 "Procedural scene exceeds its GPU reservation budget");
         device = std::make_unique<Device>(low, high, configuration.value("diagnostics").toBool());
@@ -234,7 +236,7 @@ Engine::Impl::Impl(unsigned w, unsigned h, std::uint32_t low, std::int32_t high,
             fountain = std::make_unique<FountainRenderer>(device->graphics(), device->context(), w, h);
             charged += fountain->gpuBytes();
         } else {
-            waves = std::make_unique<AudioWaveRenderer>(device->graphics(), device->context(), w, h);
+            waves = std::make_unique<AudioWaveRenderer>(device->graphics(), device->context(), w, h, spaceCreature);
             charged += waves->gpuBytes();
         }
         configure(configuration);
@@ -1102,8 +1104,11 @@ void Engine::saveCache() {
 QJsonObject Engine::information() const {
     if (impl_->fountain || impl_->waves) {
         auto result = frameInformation();
-        result["animations"] = QJsonArray{impl_->waves ? "Audio waves" : "Water choreography"};
-        result["animationLabels"] = impl_->waves ? "[\"Audio waves\"]" : "[\"Water choreography\"]";
+        const QJsonArray clips{impl_->spaceCreature ? "Space creature"
+                               : impl_->waves       ? "Audio waves"
+                                                    : "Water choreography"};
+        result["animations"] = clips;
+        result["animationLabels"] = QString::fromUtf8(QJsonDocument(clips).toJson(QJsonDocument::Compact));
         result["adapter"] = QString::fromStdString(impl_->device->name());
         result["backend"] = "Diligent D3D11 hardware FL11_0";
         result["gpuAccounting"] = "Descriptor payload and bounded engine allowance; excludes driver memory.";
@@ -1164,7 +1169,7 @@ QJsonObject Engine::frameInformation() const {
             impl_->options.value("diagnostics").toBool() ? impl_->fountain->information() : QJsonObject{{"version", 1}};
     }
     if (impl_->waves) {
-        result["audioWaves"] =
+        result[impl_->spaceCreature ? "spaceCreature" : "audioWaves"] =
             impl_->options.value("diagnostics").toBool() ? impl_->waves->information() : QJsonObject{{"version", 1}};
     }
     result["world"] = impl_->worldSnapshot;

@@ -10,7 +10,7 @@ Optional parameters: `sample_rate` [8000,384000], `gain` [.25,5],
 `density` [.5,1.5], `point_size` [.5,2.5], `glow` [0,2], `amplitude` [.25,2],
 `propagation` [.5,2], `camera_speed` [.25,2], `pixel_scale` [.5,4],
 `line_width` [.3,2], `exposure` [.5,3], `fill` [.65,1]; booleans `light`, `beat_sync`,
-`camera_motion`; RGB arrays `color`, `accent`; `style` tunnel/halo/vortex.
+`camera_motion`; RGB arrays `color`, `accent`; `style` tunnel/halo/vortex. The independent `builtin:space-creature` scene accepts `space-creature` commands without a style selector and animates three chains of luminous membranes above a rippling reflection. Frequency history modulates membrane size and radiance independently of the exterior camera.
 `camera_path` is side/orbit; side is the default, prioritizing occupancy over end-on views.
 The official component includes settings and 13 layouts, including 6x3 and 8x4 with six logical
 pixels on each outer edge. Counts are columns x rows; cells are not square.

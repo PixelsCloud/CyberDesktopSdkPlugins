@@ -67,15 +67,16 @@ CdResult worldCapabilities(CdScene3DWorldCapabilities* output) {
     if (!output || output->struct_size < 8) {
         return CD_ERROR_ARGUMENT;
     }
-    const CdScene3DWorldCapabilities value{
-        sizeof(value),
-        1,
-        CD_SCENE3D_WORLD_DEPTH | CD_SCENE3D_WORLD_SHADOWS | CD_SCENE3D_WORLD_TRANSPARENCY | CD_SCENE3D_WORLD_FOUNTAIN |
-            CD_SCENE3D_WORLD_AUDIO_WAVES | (CD_SCENE3D_PHYSICS_AVAILABLE ? CD_SCENE3D_WORLD_PHYSICS : 0u),
-        32,
-        64,
-        32 * 1024,
-        2048};
+    const CdScene3DWorldCapabilities value{sizeof(value),
+                                           1,
+                                           CD_SCENE3D_WORLD_DEPTH | CD_SCENE3D_WORLD_SHADOWS |
+                                               CD_SCENE3D_WORLD_TRANSPARENCY | CD_SCENE3D_WORLD_FOUNTAIN |
+                                               CD_SCENE3D_WORLD_AUDIO_WAVES | CD_SCENE3D_WORLD_SPACE_CREATURE |
+                                               (CD_SCENE3D_PHYSICS_AVAILABLE ? CD_SCENE3D_WORLD_PHYSICS : 0u),
+                                           32,
+                                           64,
+                                           32 * 1024,
+                                           2048};
     const auto capacity = std::min(output->struct_size, uint32_t(sizeof(value)));
     std::memcpy(output, &value, capacity);
     output->struct_size = capacity;
@@ -231,7 +232,7 @@ QJsonObject parseWorldConfiguration(const char* json, uint32_t bytes, const QStr
 QJsonObject parseWorldCommand(const char* json, uint32_t bytes) {
     const auto result = document(json, bytes, 2048);
     const auto type = result.value("type").toString();
-    if (type == "audio-waves") {
+    if (type == "audio-waves" || type == "space-creature") {
         vector(result, "bands", 63, 0, 1, true);
         vector(result, "color", 3, 0, 1);
         vector(result, "accent", 3, 0, 1);
@@ -260,7 +261,8 @@ QJsonObject parseWorldCommand(const char* json, uint32_t bytes) {
         }
         if (result.contains("style")) {
             const auto style = result.value("style").toString();
-            require(style == "tunnel" || style == "halo" || style == "vortex", "Unknown audio wave style");
+            require(type == "audio-waves" && (style == "tunnel" || style == "halo" || style == "vortex"),
+                    "Unknown audio wave style");
         }
         return result;
     }
@@ -316,6 +318,9 @@ QJsonObject parseWorldCommand(const char* json, uint32_t bytes) {
 }
 
 bool worldCommandTargetsScene(const QJsonObject& session, const QJsonObject& command) {
+    if (command.value("type") == "space-creature") {
+        return session.value("spaceCreature").isObject();
+    }
     if (command.value("type") == "audio-waves") {
         return session.value("audioWaves").isObject();
     }

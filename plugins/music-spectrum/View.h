@@ -24,7 +24,17 @@ enum class Kind {
     Heart,
     AzureRing,
     Topography,
-    Prism
+    Prism,
+    Mirror,
+    StageLights,
+    DotWave,
+    PhotonString,
+    NeonEars,
+    LightTunnel,
+    RoseCubes,
+    OrbitScore,
+    CarnivalOrb,
+    EchoPortal
 };
 
 bool isRhythm(Kind kind);
@@ -41,6 +51,7 @@ struct View {
     std::array<float, 128> levels{}, peaks{};
     size_t count = 0;
     double motionSeconds = 0;
+    bool cycleStageColors = false;
 };
 
 View spectrumView(Kind kind, const widgetplugin::Spectrum& spectrum);

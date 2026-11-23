@@ -54,5 +54,45 @@
   {
     "folder": "prism-radar-4x2",
     "id": "com.cyberdesktop.music.prism-radar.4x2"
+  },
+  {
+    "folder": "mirror-4x2",
+    "id": "com.cyberdesktop.music.mirror-spectrum.4x2"
+  },
+  {
+    "folder": "stage-lights-4x2",
+    "id": "com.cyberdesktop.music.stage-lights.4x2"
+  },
+  {
+    "folder": "dot-wave-4x2",
+    "id": "com.cyberdesktop.music.dot-wave.4x2"
+  },
+  {
+    "folder": "neon-ears-4x2",
+    "id": "com.cyberdesktop.music.neon-ears.4x2"
+  },
+  {
+    "folder": "photon-string-4x2",
+    "id": "com.cyberdesktop.music.photon-string.4x2"
+  },
+  {
+    "folder": "light-tunnel-4x2",
+    "id": "com.cyberdesktop.music.light-tunnel.4x2"
+  },
+  {
+    "folder": "rose-cubes-4x2",
+    "id": "com.cyberdesktop.music.rose-cubes.4x2"
+  },
+  {
+    "folder": "orbit-score-4x2",
+    "id": "com.cyberdesktop.music.orbit-score.4x2"
+  },
+  {
+    "folder": "carnival-orb-4x2",
+    "id": "com.cyberdesktop.music.carnival-orb.4x2"
+  },
+  {
+    "folder": "echo-portal-4x2",
+    "id": "com.cyberdesktop.music.echo-portal.4x2"
   }
 ]

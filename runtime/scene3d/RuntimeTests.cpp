@@ -1296,6 +1296,7 @@ QJsonObject audioWaveTests(const QDir& output) {
         engine.worldCommand(command);
         engine.render(5.1);
         const auto image = capture(engine);
+        require(image.save(output.filePath(QString("wave-%1.png").arg(style))), "Cannot save wave style");
         waveAlpha(image);
         command["flow_gradient"] = true;
         command["random_palette"] = false;
@@ -1313,9 +1314,7 @@ QJsonObject audioWaveTests(const QDir& output) {
         require(different(tinted, randomColors) > 100 &&
                     randomColors.save(output.filePath(QString("wave-%1-random.png").arg(style))),
                 "Random palette did not recolor the wave");
-        require(tinted.save(output.filePath(QString("wave-%1-gradient.png").arg(style))) &&
-                    image.save(output.filePath(QString("wave-%1.png").arg(style))),
-                "Cannot save wave style");
+        require(tinted.save(output.filePath(QString("wave-%1-gradient.png").arg(style))), "Cannot save wave style");
         styles.append(engine.frameInformation().value("audioWaves").toObject());
     }
     command["flow_gradient"] = false;
@@ -1437,6 +1436,30 @@ QJsonObject audioWaveTests(const QDir& output) {
         }
         waveAlpha(capture(engine));
     }
+    // Drive two identical creatures on the same clock. Only one receives the kick train.
+    {
+        Engine quietCreature(640, 400, hardware.AdapterLuid.LowPart, hardware.AdapterLuid.HighPart, 192ull << 20,
+                             "builtin:space-creature", output.filePath("cache"), options);
+        Engine liveCreature(640, 400, hardware.AdapterLuid.LowPart, hardware.AdapterLuid.HighPart, 192ull << 20,
+                            "builtin:space-creature", output.filePath("cache"), options);
+        QJsonObject input{{"type", "space-creature"}, {"bands", silence}};
+        quietCreature.worldCommand(input);
+        for (int frame = 0; frame <= 90; ++frame) {
+            input["bands"] = frame % 15 < 5 ? full : silence;
+            liveCreature.worldCommand(input);
+            quietCreature.render(frame / 30.);
+            liveCreature.render(frame / 30.);
+        }
+        const auto liveState = liveCreature.frameInformation().value("spaceCreature").toObject();
+        const auto quietState = quietCreature.frameInformation().value("spaceCreature").toObject();
+        require(liveState.value("cameraEye") == quietState.value("cameraEye") &&
+                    liveState.value("cameraTarget") == quietState.value("cameraTarget"),
+                "Music displaced the creature camera");
+        const auto liveImage = capture(liveCreature);
+        require(different(liveImage, capture(quietCreature)) > 500 &&
+                    liveImage.save(output.filePath("space-creature-active.png")),
+                "Audio did not modulate the creature membranes");
+    }
     bool rejected = false;
     try {
         auto bad = command;
@@ -1453,6 +1476,77 @@ QJsonObject audioWaveTests(const QDir& output) {
             {"sizes", sizes},  {"source_loss_cleared", true},   {"malformed_rejected", true}, {"paused_idle", true}};
 }
 
+QJsonObject creatureRhythmTests(const QDir& output, bool record) {
+    const auto gpu = adapter();
+    constexpr int size = 384;
+    Engine scene(size, size, gpu.AdapterLuid.LowPart, gpu.AdapterLuid.HighPart, 192ull << 20, "builtin:space-creature",
+                 output.filePath("cache"), {{"animate", true}, {"fps", 30}, {"diagnostics", true}});
+    QImage previous, older;
+    double flicker = 0, whitePixels = 0;
+    int samples = 0;
+    QJsonArray beats;
+    int beatCount = 0;
+    double crest = 0, glide = 0;
+    QFile movie(output.filePath("creature.bgra"));
+    if (record) {
+        require(movie.open(QIODevice::WriteOnly | QIODevice::Truncate), "Cannot record creature frames");
+    }
+    for (int frame = 0; frame < 180; ++frame) {
+        QJsonArray bands;
+        // First two seconds hold a bass note; then four seconds of 120 BPM kicks.
+        for (int band = 0; band < 63; ++band) {
+            const bool bass = band >= 8 && band <= 18;
+            bands.append(bass ? (frame < 60 || frame % 15 < 3 ? .16 : .002)
+                              : .024 + .02 * std::sin(band * .65 + frame * 1.9));
+        }
+        scene.worldCommand({{"type", "space-creature"}, {"camera_motion", false}, {"bands", bands}});
+        scene.render(frame / 30.);
+        const auto state = scene.frameInformation().value("spaceCreature").toObject();
+        if (state.value("beatCount").toInt() != beatCount) {
+            beats.append(frame);
+            beatCount = state.value("beatCount").toInt();
+        }
+        const double stroke = state.value("swimStroke").toDouble();
+        if (frame >= 75 && frame % 15 == 3) {
+            crest += stroke;
+        } else if (frame >= 75 && frame % 15 == 14) {
+            glide += stroke;
+        }
+        if (frame == 59) {
+            require(stroke < .01, "Sustained bass retriggered the swim stroke");
+        }
+        const auto image = capture(scene);
+        if (record && frame >= 60) {
+            require(movie.write(reinterpret_cast<const char*>(image.constBits()), image.sizeInBytes()) ==
+                        image.sizeInBytes(),
+                    "Incomplete creature frame");
+        }
+        if (frame >= 30) {
+            for (int y = 0; y < size; ++y) {
+                const auto* now = reinterpret_cast<const QRgb*>(image.constScanLine(y));
+                const auto* last = reinterpret_cast<const QRgb*>(previous.constScanLine(y));
+                const auto* first = reinterpret_cast<const QRgb*>(older.constScanLine(y));
+                for (int x = 0; x < size; ++x) {
+                    const int luma = qGray(now[x]);
+                    flicker += std::abs(luma - 2 * qGray(last[x]) + qGray(first[x]));
+                    whitePixels += luma >= 235;
+                }
+            }
+            ++samples;
+        }
+        older = previous;
+        previous = image;
+    }
+    require(beats.size() == 8, "Unexpected kick count during steady bass and 120 BPM sequence");
+    require(crest > 2 * glide && crest > 2.1, "Kick strokes did not separate from their recovery");
+    const double pixels = double(samples) * size * size;
+    return {{"beatFrames", beats},
+            {"meanPeakStroke", crest / 7},
+            {"meanRecoveryStroke", glide / 7},
+            {"meanLumaSecondDifference", flicker / pixels},
+            {"brightPixelFraction", whitePixels / pixels}};
+}
+
 QJsonObject audioWaveCameraTests(const QDir& output) {
     const auto hardware = adapter();
     const QJsonObject options{{"animate", true}, {"speed", 1},      {"fps", 30},          {"yaw", .65},
@@ -1462,19 +1556,33 @@ QJsonObject audioWaveCameraTests(const QDir& output) {
     for (const auto* path : {"side", "orbit"}) {
         Engine scene(480, 300, hardware.AdapterLuid.LowPart, hardware.AdapterLuid.HighPart, 192ull << 20,
                      "builtin:audio-waves", output.filePath("cache"), options);
+        Engine quiet(480, 300, hardware.AdapterLuid.LowPart, hardware.AdapterLuid.HighPart, 192ull << 20,
+                     "builtin:audio-waves", output.filePath("cache"), options);
         QJsonObject command{
             {"type", "audio-waves"}, {"camera_motion", true}, {"camera_path", path}, {"camera_flythrough", false}};
+        auto silentCommand = command;
+        QJsonArray silence;
+        for (int band = 0; band < 63; ++band) {
+            silence.append(0.);
+        }
+        silentCommand["bands"] = silence;
+        quiet.worldCommand(silentCommand);
         std::array<double, 3> minimum{1000, 1000, 1000}, maximum{-1000, -1000, -1000};
         QJsonArray shots;
         for (int frame = 0; frame <= 360; ++frame) {
             QJsonArray bands;
             for (int band = 0; band < 63; ++band) {
-                bands.append(.035 + .015 * std::sin(frame * .1 + band * .45));
+                bands.append(frame % 30 < 3 ? .8 : .035 + .015 * std::sin(frame * .1 + band * .45));
             }
             command["bands"] = bands;
             scene.worldCommand(command);
             scene.render(frame / 30.);
             const auto camera = scene.frameInformation().value("audioWaves").toObject();
+            quiet.render(frame / 30.);
+            const auto reference = quiet.frameInformation().value("audioWaves").toObject();
+            for (const auto* field : {"cameraEye", "cameraTarget", "fittedDistance", "tunnelLength"}) {
+                require(camera.value(field) == reference.value(field), "Music moved the wave camera");
+            }
             for (size_t axis = 0; axis < fields.size(); ++axis) {
                 const auto value = camera.value(fields[axis]).toDouble();
                 minimum[axis] = std::min(minimum[axis], value);
@@ -1709,14 +1817,16 @@ QJsonObject audioWaveFlightTests(const QDir& output) {
     return {{"styles", styles}};
 }
 
-QJsonObject audioWaveBenchmark(QSize size = {480, 300}) {
+QJsonObject audioWaveBenchmark(QSize size, const QString& style) {
+    const bool creature = style == "space-creature";
+    const QString asset = creature ? "builtin:space-creature" : "builtin:audio-waves";
     HostDevice gpu;
     QJsonArray runs;
     for (int fps : {30, 60}) {
         cd::scene3d::Session scene;
         QJsonObject options{{"fps", fps}, {"animate", true}, {"diagnostics", true},
                             {"yaw", .65}, {"pitch", .18},    {"distance", 3.7}};
-        scene.configure("builtin:audio-waves", options);
+        scene.configure(asset, options);
         const auto tick = [&] {
             scene.texture(gpu.device.Get(), gpu.context.Get(), size);
         };
@@ -1742,7 +1852,11 @@ QJsonObject audioWaveBenchmark(QSize size = {480, 300}) {
                     QJsonArray bands;
                     for (int i = 0; i < 63; ++i)
                         bands.append(.04 + .03 * std::sin(clock.elapsed() * .01 + i * .3));
-                    scene.worldCommand({{"type", "audio-waves"}, {"bands", bands}}, ++sequence);
+                    QJsonObject packet{{"type", creature ? "space-creature" : "audio-waves"}, {"bands", bands}};
+                    if (!creature) {
+                        packet["style"] = style;
+                    }
+                    scene.worldCommand(packet, ++sequence);
                     lastAudio = clock.elapsed();
                 }
                 const auto data = scene.snapshot();
@@ -1764,7 +1878,8 @@ QJsonObject audioWaveBenchmark(QSize size = {480, 300}) {
         };
         require(actual > fps * .85 && actual < fps * 1.15 && !gpuTime.empty(),
                 "Wave cadence or GPU timings unavailable");
-        require(scene.snapshot().value("audioWaves").toObject().value("bass").toDouble() > .01 &&
+        require(scene.snapshot().value(creature ? "spaceCreature" : "audioWaves").toObject().value("bass").toDouble() >
+                        .01 &&
                     !scene.snapshot().contains("worldCommandError"),
                 "Wave spectrum did not reach worker");
         runs.append(QJsonObject{{"width", size.width()},
@@ -1775,7 +1890,7 @@ QJsonObject audioWaveBenchmark(QSize size = {480, 300}) {
                                 {"gpu_timestamp_median_ms", median(gpuTime)},
                                 {"status", scene.snapshot()}});
         options["paused"] = true;
-        scene.configure("builtin:audio-waves", options);
+        scene.configure(asset, options);
         pump(200);
         tick();
         pump(200);
@@ -1902,7 +2017,7 @@ int main(int argc, char** argv) {
                     mode == "fountain" || mode == "fountain-benchmark" || mode == "fountain-rhythm" ||
                     mode == "audio-waves" || mode == "audio-waves-benchmark" || mode == "audio-waves-reference" ||
                     mode == "audio-waves-camera" || mode == "audio-waves-framing" || mode == "fountain-motion" ||
-                    mode == "audio-waves-flight" || mode == "recovery",
+                    mode == "audio-waves-flight" || mode == "creature-rhythm" || mode == "recovery",
                 "Unknown Scene3D test mode");
         if (mode == "session-admission") {
             HostDevice gpu;
@@ -1913,27 +2028,29 @@ int main(int argc, char** argv) {
                                     ? lifecycleTests(amount ? amount : 500)
                                     : runScene3DEndurance(output, amount ? amount : 7200, mode == "world-endurance");
         } else {
-            report["results"] = mode == "recovery"          ? runScene3DRecoveryTests()
-                                : mode == "fountain-motion" ? fountainMotion(output)
-                                : mode == "audio-waves-reference"
-                                    ? audioWaveReference(output, application.arguments().value(3))
-                                : mode == "audio-waves-flight"  ? audioWaveFlightTests(output)
-                                : mode == "audio-waves-framing" ? audioWaveFramingTests(output)
-                                : mode == "audio-waves-camera"  ? audioWaveCameraTests(output)
-                                : mode == "audio-waves"         ? audioWaveTests(output)
-                                : mode == "audio-waves-benchmark"
-                                    ? audioWaveBenchmark(application.arguments().value(3) == "large" ? QSize{960, 600}
-                                                                                                     : QSize{480, 300})
-                                : mode == "fountain-rhythm"    ? fountainRhythmTests(output)
-                                : mode == "fountain-benchmark" ? benchmarkTests(true)
-                                : mode == "fountain"           ? fountainTests(output)
-                                : mode == "world-faults"       ? worldFailureTests(output)
-                                : mode == "world-session"      ? worldSessionTests()
-                                : mode == "world"              ? worldTests(output)
-                                : mode == "engine"             ? engineTests(output)
-                                : mode == "session"            ? sessionTests(output)
-                                : mode == "assets"             ? scene3dAssetTests(output)
-                                                               : benchmarkTests();
+            report["results"] =
+                mode == "recovery"          ? runScene3DRecoveryTests()
+                : mode == "creature-rhythm" ? creatureRhythmTests(output, application.arguments().contains("--record"))
+                : mode == "fountain-motion" ? fountainMotion(output)
+                : mode == "audio-waves-reference" ? audioWaveReference(output, application.arguments().value(3))
+                : mode == "audio-waves-flight"    ? audioWaveFlightTests(output)
+                : mode == "audio-waves-framing"   ? audioWaveFramingTests(output)
+                : mode == "audio-waves-camera"    ? audioWaveCameraTests(output)
+                : mode == "audio-waves"           ? audioWaveTests(output)
+                : mode == "audio-waves-benchmark"
+                    ? audioWaveBenchmark(
+                          application.arguments().value(3) == "large" ? QSize{960, 600} : QSize{480, 300},
+                          application.arguments().value(4, "tunnel"))
+                : mode == "fountain-rhythm"    ? fountainRhythmTests(output)
+                : mode == "fountain-benchmark" ? benchmarkTests(true)
+                : mode == "fountain"           ? fountainTests(output)
+                : mode == "world-faults"       ? worldFailureTests(output)
+                : mode == "world-session"      ? worldSessionTests()
+                : mode == "world"              ? worldTests(output)
+                : mode == "engine"             ? engineTests(output)
+                : mode == "session"            ? sessionTests(output)
+                : mode == "assets"             ? scene3dAssetTests(output)
+                                               : benchmarkTests();
         }
         report["passed"] = true;
     } catch (const std::exception& error) {

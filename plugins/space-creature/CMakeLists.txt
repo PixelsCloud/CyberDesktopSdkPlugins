@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.26)
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    project(CyberDesktopSpaceCreature LANGUAGES CXX)
+    find_package(CyberDesktopSDK 1 CONFIG REQUIRED)
+endif()
+include("${CMAKE_CURRENT_LIST_DIR}/../common/MusicScenePlugin.cmake")
+cd_music_scene_plugin(cd_space_creature_plugin com.cyberdesktop.music.space-creature)

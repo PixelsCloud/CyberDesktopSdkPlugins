@@ -312,9 +312,22 @@ Engine::~Engine() {
 }
 
 void Engine::setNetworkEnabled(bool enabled) {
-    if (m_impl->networkEnabled.exchange(enabled) != enabled && !enabled) {
-        cancelAll();
+    if (m_impl->networkEnabled.exchange(enabled) == enabled) {
+        return;
     }
+    if (!enabled) {
+        cancelAll();
+        return;
+    }
+    // An offline cache miss says nothing about the available providers.
+    std::erase_if(m_impl->cache, [this](const auto& entry) {
+        const auto state = entry.second.document->state;
+        if (state == LoadState::NotFound || state == LoadState::Failed) {
+            m_impl->cacheBytes -= entry.second.bytes;
+            return true;
+        }
+        return false;
+    });
 }
 
 uint64_t Engine::request(const Track& track, Callback callback, const QString& localFile, bool retry) {

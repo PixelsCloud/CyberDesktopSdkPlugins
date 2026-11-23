@@ -225,7 +225,8 @@ void Worker::receive(const QJsonObject& message) {
             // Spectrum updates reuse the scheduled frame, preserving the chosen
             // presentation cadence instead of rendering once more per FFT.
             const auto effect = message.value("command").toObject().value("type");
-            if ((effect != "fountain" && effect != "audio-waves") || !wasActive || !timer_.isActive()) {
+            if ((effect != "fountain" && effect != "audio-waves" && effect != "space-creature") || !wasActive ||
+                !timer_.isActive()) {
                 schedule(true);
             }
         } catch (const std::exception& error) {

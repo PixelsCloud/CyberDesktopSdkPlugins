@@ -470,6 +470,9 @@ void Session::Impl::receive(const QJsonObject& message) {
         information["continuous"] = message.value("continuous");
         information["physicsActive"] = message.value("physicsActive");
         information["selectedEntity"] = message.value("selectedEntity");
+        if (message.contains("spaceCreature")) {
+            information["spaceCreature"] = message.value("spaceCreature");
+        }
         if (message.contains("audioWaves")) {
             information["audioWaves"] = message.value("audioWaves");
         }
@@ -736,8 +739,8 @@ bool Session::retry() {
 
 ID3D11ShaderResourceView* Session::texture(ID3D11Device* device, ID3D11DeviceContext* context, const QSize& size,
                                            bool* changed) {
-    if (impl_->asset == "builtin:audio-waves" && size.width() > 0 && size.height() > 0 &&
-        (size.width() > 2048 || size.height() > 2048)) {
+    if ((impl_->asset == "builtin:audio-waves" || impl_->asset == "builtin:space-creature") && size.width() > 0 &&
+        size.height() > 0 && (size.width() > 2048 || size.height() > 2048)) {
         return impl_->texture(device, context, size.scaled(2048, 2048, Qt::KeepAspectRatio), changed);
     }
     return impl_->texture(device, context, size, changed);

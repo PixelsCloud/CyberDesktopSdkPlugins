@@ -226,6 +226,16 @@ int main(int argc, char** argv) {
           }) &&
               source->calls.load() == callsBeforeOffline,
           "network disabled preserves cached lyrics without contacting providers for a cache miss");
+    engine.setNetworkEnabled(true);
+    bool onlineHit = false;
+    engine.request(unavailable, [&](auto result) {
+        onlineHit = result->state == cyberlyrics::LoadState::Ready;
+    });
+    check(until([&] {
+              return onlineHit;
+          }) &&
+              source->calls.load() == callsBeforeOffline + 1,
+          "enabling network resolves the same offline miss without a manual retry");
     {
         auto provider = std::make_shared<FunctionSource>();
         provider->implementation = ready;

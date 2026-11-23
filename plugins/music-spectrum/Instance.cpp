@@ -12,6 +12,7 @@
 #include <cmath>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
@@ -85,8 +86,10 @@ struct Instance::Impl {
     CdRect safe{};
     uint64_t lastAudio = 0;
     double motionSeconds = 0;
+    double sparkTail = 0;
+    bool waveTail = false;
     uint32_t audioStatus = CD_DATA_LOADING;
-    uint32_t layoutRows = 0;
+    uint32_t layoutRows = 0, layoutCells = 0;
     bool hidden = false, received = false;
     Impl(const CdCreateContext& source, cdsdk::Settings& values);
     bool frozen() const;
@@ -102,8 +105,11 @@ Instance::Impl::Impl(const CdCreateContext& source, cdsdk::Settings& values)
       settings(values),
       kind(kindForId(source.plugin_id)),
       rhythm(isRhythm(kind) ? std::make_unique<Rhythm>(kind) : nullptr) {
-    if (kind == Kind::Prism) {
+    if (kind == Kind::Prism || kind == Kind::NeonEars) {
         track = std::make_unique<Track>();
+    }
+    if (kind == Kind::Mirror || kind == Kind::StageLights) {
+        settings.define({{"cycle_colors", CD_SETTING_TOGGLE, 0}});
     }
     if (kind == Kind::Topography || kind == Kind::AzureRing) {
         settings.define({{"flow_gradient", CD_SETTING_TOGGLE, 1},
@@ -122,6 +128,9 @@ Instance::Impl::Impl(const CdCreateContext& source, cdsdk::Settings& values)
         redraw.invalidate();
     });
     subscribe();
+    if (kind == Kind::RoseCubes) {
+        schedule();
+    }
 }
 
 bool Instance::Impl::frozen() const {
@@ -130,12 +139,13 @@ bool Instance::Impl::frozen() const {
 
 bool Instance::Impl::active(bool stale) const {
     if (rhythm) {
-        return rhythm->active();
+        return rhythm->active() || sparkTail > 0;
     }
     const auto present = [](float value) {
         return value > .0005f;
     };
-    return (!stale && std::any_of(spectrum.input.begin(), spectrum.input.end(), present)) ||
+    return kind == Kind::RoseCubes || waveTail || sparkTail > 0 ||
+           (!stale && std::any_of(spectrum.input.begin(), spectrum.input.end(), present)) ||
            std::any_of(spectrum.level.begin(), spectrum.level.end(), present) ||
            std::any_of(spectrum.peak.begin(), spectrum.peak.end(), present);
 }
@@ -147,12 +157,14 @@ void Instance::Impl::configure() {
                      {"foreground", CD_SETTING_COLOR, appearance.foreground},
                      {"secondary", CD_SETTING_COLOR, appearance.secondary},
                      {"accent", CD_SETTING_COLOR, appearance.accent}});
-    appearance.shadow = settings.at("show_shadow").integer != 0;
+    appearance.shadow = kind != Kind::OrbitScore && settings.at("show_shadow").integer != 0;
     std::optional<uint32_t> gradientEnd;
     if ((kind == Kind::Topography || kind == Kind::AzureRing) && settings.at("flow_gradient").integer) {
         gradientEnd = static_cast<uint32_t>(settings.at("gradient_color").integer);
     }
-    renderer.configure(appearance, gradientEnd, gradientEnd && settings.at("random_palette").integer);
+    const bool cycle = kind == Kind::Mirror ? settings.at("cycle_colors").integer != 0
+                                            : gradientEnd && settings.at("random_palette").integer;
+    renderer.configure(appearance, gradientEnd, cycle);
 }
 
 void Instance::Impl::subscribe() {
@@ -169,7 +181,8 @@ void Instance::Impl::subscribe() {
             track->watch = Track::Watch(
                 context.host, context.host_context,
                 [this](const CdMediaInfo& value) {
-                    if (track->receive(value, environment.snapshot().monotonic_ms)) {
+                    if (kind == Kind::NeonEars ? renderer.receiveCover(value)
+                                               : track->receive(value, environment.snapshot().monotonic_ms)) {
                         redraw.invalidate();
                     }
                 },
@@ -205,7 +218,7 @@ void Instance::Impl::subscribe() {
         lastAudio = environment.snapshot().monotonic_ms;
         schedule();
     });
-    if (audio.result() != CD_OK) {
+    if (audio.result() != CD_OK && kind != Kind::RoseCubes) {
         throw std::runtime_error("Music spectrum requires the Desktop audio.spectrum service");
     }
 }
@@ -227,19 +240,55 @@ cdsdk::UpdateStep Instance::Impl::update(double seconds) {
     if (rhythm) {
         const bool changed =
             rhythm->advance(seconds, stale, settings.at("gain").number, settings.at("release_ms").number);
+        if (kind == Kind::NeonEars) {
+            const bool sounding = rhythm->active();
+            const bool hadTail = sparkTail > 0;
+            sparkTail = sounding ? 1.65 : std::max(0., sparkTail - seconds);
+            motionSeconds += std::clamp(seconds, 0., .25);
+            return {changed || sounding || hadTail, sounding || sparkTail > 0};
+        }
         const bool running = rhythm->active();
-        if ((kind == Kind::Topography || kind == Kind::Prism) && running) {
+        if (kind == Kind::LightTunnel && running) {
+            motionSeconds += std::clamp(seconds, 0., .25) * (1. + 1.8 * rhythm->frame().pulse[0]);
+            return {true, true};
+        }
+        if ((kind == Kind::Topography || kind == Kind::Prism || kind == Kind::StageLights ||
+             kind == Kind::CarnivalOrb || kind == Kind::EchoPortal) &&
+            running) {
             motionSeconds += std::clamp(seconds, 0., .25);
             return {true, true};
         }
         return {changed, running};
     }
+    if (kind == Kind::OrbitScore) {
+        const bool previousTail = waveTail;
+        const auto bands = stale ? std::span<const float>{} : std::span<const float>{spectrum.input};
+        waveTail = renderer.advanceOrbitScore(bands, seconds, settings.at("gain").number);
+        return {waveTail || previousTail, active(stale)};
+    }
     const bool changed =
         spectrum.advance(float(seconds), stale, settings.at("gain").number, settings.at("release_ms").number);
-    const bool running = active(stale);
-    if (kind == Kind::AzureRing && running) {
-        motionSeconds += std::clamp(seconds, 0., .25);
+    if (kind == Kind::RoseCubes) {
+        motionSeconds = std::fmod(motionSeconds + std::clamp(seconds, 0., .25), 60.);
         return {true, true};
+    }
+    if (kind == Kind::DotWave) {
+        const bool previousTail = waveTail;
+        waveTail = renderer.advanceDotWave(spectrumView(kind, spectrum), seconds);
+        return {changed || waveTail || previousTail, active(stale)};
+    }
+    const bool wasAnimatingSparks = sparkTail > 0;
+    if (kind == Kind::Mirror || kind == Kind::PhotonString) {
+        const bool emitting = std::any_of(spectrum.level.begin(), spectrum.level.end(), [](float level) {
+            return level > .03f;
+        });
+        sparkTail = emitting ? (kind == Kind::PhotonString ? 1.65 : 1.35) : std::max(0., sparkTail - seconds);
+    }
+    const bool running = active(stale);
+    if ((kind == Kind::AzureRing || kind == Kind::Mirror || kind == Kind::PhotonString) &&
+        (running || wasAnimatingSparks)) {
+        motionSeconds += std::clamp(seconds, 0., .25);
+        return {true, running};
     }
     return {changed, running};
 }
@@ -264,13 +313,15 @@ CdResult Instance::render(const CdFrame& frame) {
     auto& p = *impl_;
     p.updates.beginFrame();
     p.redraw.beginFrame();
-    auto view = spectrumView(p.kind, p.rhythm ? p.rhythm->spectrum() : p.spectrum);
+    auto view =
+        p.kind == Kind::OrbitScore ? View{} : spectrumView(p.kind, p.rhythm ? p.rhythm->spectrum() : p.spectrum);
     view.motionSeconds = p.motionSeconds;
-    if (p.track) {
+    view.cycleStageColors = p.kind == Kind::StageLights && settings.at("cycle_colors").integer != 0;
+    if (p.kind == Kind::Prism) {
         p.track->updateClock(p.environment.snapshot().monotonic_ms);
     }
     return p.renderer.render(p.kind, view, frame, p.safe, p.rhythm ? &p.rhythm->frame() : nullptr, p.layoutRows,
-                             p.track ? &p.track->caption : nullptr)
+                             p.track ? &p.track->caption : nullptr, p.layoutCells)
                ? CD_OK
                : CD_ERROR_INTERNAL;
 }
@@ -284,6 +335,7 @@ void Instance::layoutChanged(const CdLayout& layout) {
         const auto n = layout.cell_count;
         impl_->layoutRows = n == 8 || n == 12 || n == 16 ? n / 4 : 0;
     }
+    impl_->layoutCells = layout.cell_count;
     const auto safe = layout.safe_content;
     impl_->safe = std::isfinite(safe.x) && std::isfinite(safe.y) && std::isfinite(safe.width) &&
                           std::isfinite(safe.height) && safe.width > 0 && safe.height > 0
@@ -308,7 +360,7 @@ void Instance::setPaused(bool paused) {
     p.lastAudio = 0;
     p.received = false;
     p.redraw.pause(paused);
-    if (!p.frozen()) {
+    if (!paused) {
         p.subscribe();
         p.schedule();
     }

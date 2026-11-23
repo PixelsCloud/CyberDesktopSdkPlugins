@@ -5,6 +5,7 @@ set(CD_PUBLIC_PLUGIN_FAMILIES
     air-quality-suite
     ambience-suite
     audio-waves
+    space-creature
     beat-machine
     brick-clock
     character-chat

@@ -11,11 +11,14 @@
 namespace musicspectrum {
 bool isRhythm(Kind kind) {
     return kind == Kind::Drum || kind == Kind::Flaps || kind == Kind::Pads || kind == Kind::Trail ||
-           kind == Kind::Topography || kind == Kind::Prism;
+           kind == Kind::Topography || kind == Kind::Prism || kind == Kind::StageLights || kind == Kind::NeonEars ||
+           kind == Kind::LightTunnel || kind == Kind::CarnivalOrb || kind == Kind::EchoPortal;
 }
 
 bool usesThirdColor(Kind kind) {
-    return kind == Kind::Prism || kind == Kind::Segmented || kind == Kind::Drum || kind == Kind::Pads ||
+    return kind == Kind::RoseCubes || kind == Kind::LightTunnel || kind == Kind::NeonEars ||
+           kind == Kind::PhotonString || kind == Kind::DotWave || kind == Kind::StageLights || kind == Kind::Mirror ||
+           kind == Kind::Prism || kind == Kind::Segmented || kind == Kind::Drum || kind == Kind::Pads ||
            kind == Kind::Trail;
 }
 
@@ -31,6 +34,16 @@ size_t bandCount(Kind kind) {
         case Kind::Zigzag:
         case Kind::AzureRing:
             return 48;
+        case Kind::EchoPortal:
+        case Kind::CarnivalOrb:
+        case Kind::OrbitScore:
+        case Kind::RoseCubes:
+        case Kind::PhotonString:
+        case Kind::NeonEars:
+        case Kind::DotWave:
+        case Kind::LightTunnel:
+        case Kind::StageLights:
+        case Kind::Mirror:
         case Kind::Topography:
             return 63;
         case Kind::Spiral:
@@ -56,6 +69,26 @@ double logicalWidth(Kind kind) {
 
 const char* pluginId(Kind kind) {
     switch (kind) {
+        case Kind::Mirror:
+            return "com.cyberdesktop.music.mirror-spectrum.4x2";
+        case Kind::StageLights:
+            return "com.cyberdesktop.music.stage-lights.4x2";
+        case Kind::LightTunnel:
+            return "com.cyberdesktop.music.light-tunnel.4x2";
+        case Kind::EchoPortal:
+            return "com.cyberdesktop.music.echo-portal.4x2";
+        case Kind::CarnivalOrb:
+            return "com.cyberdesktop.music.carnival-orb.4x2";
+        case Kind::OrbitScore:
+            return "com.cyberdesktop.music.orbit-score.4x2";
+        case Kind::RoseCubes:
+            return "com.cyberdesktop.music.rose-cubes.4x2";
+        case Kind::PhotonString:
+            return "com.cyberdesktop.music.photon-string.4x2";
+        case Kind::NeonEars:
+            return "com.cyberdesktop.music.neon-ears.4x2";
+        case Kind::DotWave:
+            return "com.cyberdesktop.music.dot-wave.4x2";
         case Kind::Bilateral:
             return "com.cyberdesktop.music.bilateral-spectrum.4x2";
         case Kind::Segmented:
@@ -90,6 +123,26 @@ const char* pluginId(Kind kind) {
 
 const char* packageFolder(Kind kind) {
     switch (kind) {
+        case Kind::Mirror:
+            return "mirror-4x2";
+        case Kind::StageLights:
+            return "stage-lights-4x2";
+        case Kind::LightTunnel:
+            return "light-tunnel-4x2";
+        case Kind::EchoPortal:
+            return "echo-portal-4x2";
+        case Kind::CarnivalOrb:
+            return "carnival-orb-4x2";
+        case Kind::OrbitScore:
+            return "orbit-score-4x2";
+        case Kind::RoseCubes:
+            return "rose-cubes-4x2";
+        case Kind::PhotonString:
+            return "photon-string-4x2";
+        case Kind::NeonEars:
+            return "neon-ears-4x2";
+        case Kind::DotWave:
+            return "dot-wave-4x2";
         case Kind::Bilateral:
             return "bilateral-4x2";
         case Kind::Segmented:
@@ -123,9 +176,11 @@ const char* packageFolder(Kind kind) {
 }
 
 Kind kindForId(const char* id) {
-    constexpr std::array kinds{Kind::Bilateral, Kind::Segmented, Kind::Crystal,    Kind::Square, Kind::Spiral,
-                               Kind::Zigzag,    Kind::Drum,      Kind::Flaps,      Kind::Pads,   Kind::Trail,
-                               Kind::Heart,     Kind::AzureRing, Kind::Topography, Kind::Prism};
+    constexpr std::array kinds{
+        Kind::Bilateral,  Kind::Segmented,   Kind::Crystal,   Kind::Square,      Kind::Spiral,      Kind::Zigzag,
+        Kind::Drum,       Kind::Flaps,       Kind::Pads,      Kind::Trail,       Kind::Heart,       Kind::AzureRing,
+        Kind::Topography, Kind::Prism,       Kind::Mirror,    Kind::StageLights, Kind::DotWave,     Kind::PhotonString,
+        Kind::NeonEars,   Kind::LightTunnel, Kind::RoseCubes, Kind::OrbitScore,  Kind::CarnivalOrb, Kind::EchoPortal};
     for (const auto kind : kinds) {
         if (id && std::string_view(id) == pluginId(kind)) {
             return kind;

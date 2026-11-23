@@ -46,13 +46,8 @@ struct alignas(16) WaveFrame {
 
 static_assert(sizeof(WaveFrame) % 16 == 0 && sizeof(WaveFrame) < 65536);
 
-float waveHash(unsigned value) {
-    value ^= value >> 16;
-    value *= 0x7feb352du;
-    value ^= value >> 15;
-    value *= 0x846ca68bu;
-    value ^= value >> 16;
-    return float(value & 0xffffffu) / 16777216.f;
+unsigned membraneSlices(unsigned sectors) {
+    return std::clamp(sectors / 4, 40u, 112u);
 }
 
 void require(bool ok, const char* message) {
@@ -74,7 +69,6 @@ struct AudioWaveRenderer::Impl {
     beatmachine::AudioMotion audio;
     std::array<float, 63> target{}, envelope{};
     std::array<float, kHistory> historyActivity{};
-    std::array<std::array<float3, 256>, kHistory> fitHulls{};
     float3 framingAim{}, cameraEye{}, cameraTarget{};
     unsigned width, height, head = 0, sectors = 256;
     float pixelScale = 1, lineWidth = .8f, exposure = 1.2f, fill = .96f, fittedDistance = 0;
@@ -83,6 +77,7 @@ struct AudioWaveRenderer::Impl {
     float gain = 1.8f, density = 1, radius = 1, glow = 1, amplitude = 1, propagation = 1, pulse = 0, retainedPulse = 0;
     float cameraSpeed = 1, actualYaw = .65f, actualPitch = .18f, actualDistance = 3.7f;
     float maximumRadius = 0;
+    float stroke = 0, bodyBass = 0, bodyMid = 0;
     float flyBlend = 0, flyProgress = 0, headBlend = 0, viewDistance = 0;
     bool light = false, camera = true, flythrough = true, flyReverse = false, beatSync = true, freshInput = false;
     QString style = "tunnel", cameraPath = "side";
@@ -91,7 +86,6 @@ struct AudioWaveRenderer::Impl {
     Impl(IRenderDevice* graphics, IDeviceContext* immediate, unsigned w, unsigned h);
     void update(double seconds);
     void createPipeline(unsigned index);
-    void refreshHull(unsigned row);
 };
 
 AudioWaveRenderer::Impl::Impl(IRenderDevice* graphics, IDeviceContext* immediate, unsigned w, unsigned h)
@@ -126,44 +120,8 @@ AudioWaveRenderer::Impl::Impl(IRenderDevice* graphics, IDeviceContext* immediate
     for (unsigned i = 0; i < 3; ++i) {
         createPipeline(i);
     }
-    for (unsigned row = 0; row < kHistory; ++row) {
-        refreshHull(row);
-    }
     frame.primary = {155.f / 255, 185.f / 255, 1, 1};
     frame.secondary = {120.f / 255, 114.f / 255, 232.f / 255, 1};
-}
-
-void AudioWaveRenderer::Impl::refreshHull(unsigned row) {
-    const auto signal = frame.envelopes[row];
-    const bool tunnel = style == "tunnel";
-    const float seed = waveHash(row + 11) * 6.28f;
-    const auto band = [&](unsigned i) {
-        return frame.spectrum[row][i / 4][i % 4];
-    };
-    for (unsigned i = 0; i < 256; ++i) {
-        float angle = float(i) * XM_2PI / 128;
-        if (i >= 128) {
-            // Include every FFT knot as well as uniform angular samples, so a
-            // narrow spectral spike does not inflate the whole enclosing disc.
-            const float knot = float(std::clamp(int((i - 128) % 64) + 1, 1, 62));
-            const float principal = std::acos(std::clamp(2 * (knot - 1) / 61 - 1, -1.f, 1.f));
-            const float targetAngle = (i - 128) / 64 ? XM_2PI - principal : principal;
-            angle = targetAngle;
-            for (unsigned step = 0; step < 5; ++step) {
-                const float mappingPhase = angle * 2 + waveHash(row) * 4;
-                angle -= (angle + .27f * std::sin(mappingPhase) - targetAngle) / (1 + .54f * std::cos(mappingPhase));
-            }
-        }
-        const float bin = (.5f + .5f * std::cos(angle + .27f * std::sin(angle * 2 + waveHash(row) * 4))) * 61 + 1;
-        const unsigned low = std::min(62u, unsigned(bin));
-        const float wave = band(low) + (band(std::min(62u, low + 1)) - band(low)) * (bin - low);
-        const float hullRadius = std::min(
-            1.48f, .028f + .38f * std::pow(signal.x, 1.4f) + .20f * std::pow(signal.z, 1.4f) + .12f * signal.w +
-                       (tunnel ? .25f : .48f) * std::pow(wave, 1.8f) * amplitude + .70f * signal.y + .018f * signal.z);
-        const float heading = angle + (tunnel ? .035f : .10f) * wave * std::sin(angle * 5 + seed);
-        const float uncertainty = hullRadius * (XM_PI / 128 * .6f);
-        fitHulls[row][i] = {hullRadius * std::cos(heading), hullRadius * std::sin(heading), uncertainty};
-    }
 }
 
 void AudioWaveRenderer::Impl::createPipeline(unsigned index) {
@@ -261,6 +219,14 @@ void AudioWaveRenderer::Impl::update(double seconds) {
     for (size_t i = 0; i < envelope.size(); ++i) {
         envelope[i] = stale || target[i] < .0015f ? 0 : float(-std::expm1(-double(target[i]) * gain * 5));
     }
+    const bool creature = style == "space-creature";
+    if (creature) {
+        // A kick builds a stroke and releases into a glide. A sustained bass note
+        // sets the body tension without triggering another stroke.
+        stroke += (pulse - stroke) * float(-std::expm1(-dt / (pulse > stroke ? .055 : .16)));
+        bodyBass += (float(sound.bass) - bodyBass) * float(-std::expm1(-dt / .16));
+        bodyMid += (float(sound.middle) - bodyMid) * float(-std::expm1(-dt / .22));
+    }
     historyClock += dt * propagation * kHistory / retentionSeconds;
     while (historyClock >= 1) {
         historyClock -= 1;
@@ -271,25 +237,37 @@ void AudioWaveRenderer::Impl::update(double seconds) {
         historyActivity[head] = *std::max_element(envelope.begin(), envelope.end());
         frame.envelopes[head] = {float(sound.bass), std::max(pulse, retainedPulse), float(sound.middle),
                                  float(sound.high)};
+        if (creature) {
+            frame.envelopes[head] = {bodyBass, stroke, bodyMid, 0};
+        }
         retainedPulse = 0;
-        refreshHull(head);
     }
     frame.music = {pulse, float(sound.bass), float(sound.middle), float(sound.high)};
+    if (creature) {
+        frame.music = {bodyBass, stroke, bodyMid, 0};
+    }
     maximumRadius = 0;
     for (const auto& row : frame.envelopes) {
         maximumRadius = std::max(maximumRadius, row.x * .30f + row.y * .40f);
     }
 }
 
-AudioWaveRenderer::AudioWaveRenderer(IRenderDevice* device, IDeviceContext* context, unsigned width, unsigned height)
-    : impl_(std::make_unique<Impl>(device, context, width, height)) {}
+AudioWaveRenderer::AudioWaveRenderer(IRenderDevice* device, IDeviceContext* context, unsigned width, unsigned height,
+                                     bool spaceCreature)
+    : impl_(std::make_unique<Impl>(device, context, width, height)) {
+    if (spaceCreature) {
+        impl_->style = "space-creature";
+    }
+}
 
 AudioWaveRenderer::~AudioWaveRenderer() = default;
 
 void AudioWaveRenderer::command(const QJsonObject& command) {
     const auto bytes = QJsonDocument(command).toJson(QJsonDocument::Compact);
     const auto checked = parseWorldCommand(bytes.constData(), uint32_t(bytes.size()));
-    require(checked.value("type") == "audio-waves", "Non-wave command sent to audio waves");
+    const bool creature = impl_->style == "space-creature";
+    require(checked.value("type") == (creature ? "space-creature" : "audio-waves"),
+            "Command targets a different music effect");
     auto& p = *impl_;
     const auto bands = checked.value("bands").toArray();
     for (unsigned i = 0; i < 63; ++i)
@@ -307,14 +285,9 @@ void AudioWaveRenderer::command(const QJsonObject& command) {
     p.fill = float(checked.value("fill").toDouble(.96));
     p.radius = float(checked.value("point_size").toDouble(1)) * std::sqrt(countScale);
     p.glow = float(checked.value("glow").toDouble(1));
-    const float nextAmplitude = float(checked.value("amplitude").toDouble(1));
-    const QString style = checked.value("style").toString("tunnel");
-    if (nextAmplitude != p.amplitude || style != p.style) {
-        p.amplitude = nextAmplitude;
-        p.style = style;
-        for (unsigned row = 0; row < kHistory; ++row) {
-            p.refreshHull(row);
-        }
+    p.amplitude = float(checked.value("amplitude").toDouble(1));
+    if (!creature) {
+        p.style = checked.value("style").toString("tunnel");
     }
     p.propagation = float(checked.value("propagation").toDouble(1));
     p.retentionSeconds = float(checked.value("retention_seconds").toDouble(5));
@@ -347,6 +320,7 @@ void AudioWaveRenderer::render(ITextureView* color, ITextureView* depth, double 
     float headShot = 0;
     const float aspect = float(p.width) / p.height;
     const bool tunnel = p.style == "tunnel", halo = p.style == "halo";
+    const bool creature = p.style == "space-creature";
     if (p.camera && realSeconds >= p.manualUntil) {
         p.phase += dt * .22 * p.cameraSpeed;
         const float t = float(std::clamp((realSeconds - p.manualUntil) / 1.5, 0., 1.));
@@ -374,19 +348,9 @@ void AudioWaveRenderer::render(ITextureView* color, ITextureView* depth, double 
     p.actualYaw = yaw;
     p.actualPitch = pitch;
     p.actualDistance = distance;
-    if (p.cameraPath == "side" && p.style == "tunnel") {
-        const bool portrait = aspect < 1;
-        float targetLength = std::clamp(2.7f + 1.4f * std::max(aspect, 1 / aspect), .8f, 14.f);
-        if (p.projectedAspect > .01f) {
-            // A panoramic view foreshortens the fading end of the visible beam.
-            const float longAspect = aspect + .42f * std::max(0.f, aspect - 1.7f);
-            const float correction = portrait ? p.projectedAspect / aspect : longAspect / p.projectedAspect;
-            targetLength = std::clamp(p.tunnelLength * std::sqrt(std::clamp(correction, .5f, 2.f)), .8f, 14.f);
-        }
-        p.tunnelLength += (targetLength - p.tunnelLength) * float(1 - std::exp(-dt / .35));
-    } else {
-        p.tunnelLength = 5.6f;
-    }
+    // Keep the emitter and flight path anchored when the spectrum changes.
+    p.tunnelLength =
+        tunnel && p.cameraPath == "side" ? std::clamp(aspect < 1 ? .64f / aspect : aspect, .8f, 14.f) : 5.6f;
     const float3 direction{std::sin(yaw) * std::cos(pitch), std::sin(pitch), std::cos(yaw) * std::cos(pitch)};
     const float3 rightBase{std::cos(yaw), 0, -std::sin(yaw)};
     const auto upBase = cross(direction, rightBase);
@@ -418,52 +382,28 @@ void AudioWaveRenderer::render(ITextureView* color, ITextureView* depth, double 
         top = std::max(top, z + y / tanY + guard * normalY);
         bottom = std::max(bottom, z - y / tanY + guard * normalY);
     };
-    for (unsigned ring = 0; ring < kHistory; ++ring) {
-        const float u = (ring + p.historyClock) / kHistory;
-        const unsigned row = (p.head + kHistory - ring) % kHistory;
-        const auto signal = p.frame.envelopes[row];
-        const float scatter = tunnel ? .012f : .05f;
-        const float t = std::clamp((u - .84f) / .16f, 0.f, 1.f);
-        // Match the shader's narrow carrier and wider travelling wavefronts.
-        const float crest = std::max(signal.y, .62f * std::pow(std::cos(row * XM_PI / 16), 8.f));
-        const float carrier = .34f + .66f * crest;
-        const float growth = (1 - std::exp(-u * 7)) * (.52f + .48f * u) * (1 - .24f * t * t * (3 - 2 * t)) * carrier;
-        const float tilt = u * .9f + .14f * std::sin(float(seconds) * .3f) * signal.z;
-        const float cosine = std::cos(u * XM_PI * 6), sine = std::sin(u * XM_PI * 6);
-        const float turn = .075f * std::sin(float(seconds) * .5f + u * 8) * signal.z;
-        const float turnCos = std::cos(turn), turnSin = std::sin(turn), tiltCos = std::cos(tilt),
-                    tiltSin = std::sin(tilt);
-        const float vortexX = .7f * std::sin(u * XM_2PI);
-        for (unsigned sample = 0; sample < p.fitHulls[row].size(); ++sample) {
-            const auto cached = p.fitHulls[row][sample];
-            const float3 h{cached.x * turnCos - cached.y * turnSin, cached.x * turnSin + cached.y * turnCos, cached.z};
-            float3 point;
-            float guard = scatter;
-            if (tunnel) {
-                point = {-p.tunnelLength * .5f + p.tunnelLength * u, h.x * growth, h.y * growth};
-                guard += h.z * growth + .055f * p.historyActivity[row];
-            } else if (halo) {
-                const float radius = std::sqrt(h.x * h.x + h.y * h.y);
-                const float scale = (1 + .32f / radius) * (1 - .42f * u);
-                const float y = h.y * scale, z = (u - .5f) * .7f;
-                point = {h.x * scale, y * tiltCos - z * tiltSin, y * tiltSin + z * tiltCos};
-                guard += h.z * scale;
-            } else {
-                point = {vortexX + .55f * (h.x * cosine - h.y * sine), -1.9f + 3.8f * u,
-                         .55f * (h.x * sine + h.y * cosine)};
-                guard += h.z * .55f;
+    // Frame the nominal stage. Only the shader follows the live wavefronts.
+    // A sphere around each section bounds the radial displacement in every view.
+    constexpr unsigned sections = 8;
+    for (unsigned section = 0; section <= sections; ++section) {
+        const float u = float(section) / sections;
+        if (tunnel) {
+            include({p.tunnelLength * (u - .5f), 0, 0}, .012f + .12f * u);
+        } else if (creature) {
+            include({(u - .5f) * 4.8f, .18f, 0}, .95f);
+        } else if (halo) {
+            const float tilt = u * .9f;
+            const float z = (u - .5f) * .7f;
+            for (unsigned sector = 0; sector < 16; ++sector) {
+                const float angle = sector * XM_2PI / 16;
+                const float radius = .78f * (1 - .42f * u);
+                const float y = radius * std::sin(angle);
+                include({radius * std::cos(angle), y * std::cos(tilt) - z * std::sin(tilt),
+                         y * std::sin(tilt) + z * std::cos(tilt)},
+                        .025f);
             }
-            include(point, guard);
-            if (sample < 128 && sample % 16 == 0) {
-                const unsigned id = row * 8 + sample / 16;
-                const float jitter = waveHash(id + 17);
-                if (jitter >= (tunnel ? .78f : .45f) && (!tunnel || sample != 0)) {
-                    const float3 shift{waveHash(id + 41) - .5f, waveHash(id + 71) - .5f, waveHash(id + 91) - .5f};
-                    const float size = tunnel ? .09f + .08f * crest : .10f + signal.y * .16f;
-                    const float rim = tunnel ? 1 + .35f * jitter : 1.f;
-                    include(float3{point.x, point.y * rim, point.z * rim} + shift * size, guard - scatter);
-                }
-            }
+        } else {
+            include({.7f * std::sin(u * XM_2PI), -1.9f + 3.8f * u, 0}, .30f);
         }
     }
     p.projectedAspect = (maxX - minX) / std::max(.01f, maxY - minY);
@@ -504,7 +444,7 @@ void AudioWaveRenderer::render(ITextureView* color, ITextureView* depth, double 
     const float cycle = float(std::fmod(tour, 1.));
     const float arrival = tunnel ? smooth((cycle - .89f) / .019f) : smooth((cycle - .18f) / .16f);
     const float departure = tunnel ? smooth((cycle - .951f) / .025f) : smooth((cycle - .78f) / .16f);
-    const float visit = p.flythrough ? automaticBlend * arrival * (1 - departure) : 0;
+    const float visit = p.flythrough && !creature ? automaticBlend * arrival * (1 - departure) : 0;
     if (visit > .001f) {
         p.flyProgress = std::clamp(tunnel ? (cycle - .909f) / .042f : (cycle - .28f) / .54f, 0.f, 1.f);
         p.flyReverse = (static_cast<std::uint64_t>(tour) & 1) != 0;
@@ -517,20 +457,18 @@ void AudioWaveRenderer::render(ITextureView* color, ITextureView* depth, double 
         const float travel = -.12f + 1.24f * p.flyProgress;
         const float u = p.flyReverse ? 1 - travel : travel;
         const float heading = p.flyReverse ? -1.f : 1.f;
-        const float wobble = float(p.phase);
         const float turn =
             XM_PI * (halo ? smooth((p.flyProgress - .30f) / .36f) : smooth((p.flyProgress - .58f) / .27f));
         float3 nearEye, nearTarget, nearUp{0, 1, 0};
         if (tunnel) {
-            nearEye = {-p.tunnelLength * .5f + p.tunnelLength * u, .10f * std::sin(wobble * 1.2f),
-                       .14f * std::cos(wobble * .9f)};
+            nearEye = {p.tunnelLength * (u - .5f), 0, 0};
             nearTarget = nearEye + float3{p.tunnelLength * .20f * heading * std::cos(turn), -.04f,
                                           p.tunnelLength * .20f * std::sin(turn) - .07f};
         } else if (halo) {
-            nearEye = {.08f * std::sin(wobble), .06f * std::cos(wobble * 1.4f), 2.2f - 4.4f * u};
+            nearEye = {0, 0, 2.2f - 4.4f * u};
             nearTarget = nearEye + float3{.8f * std::sin(turn), -.02f, -.8f * heading * std::cos(turn)};
         } else {
-            nearEye = {.7f * std::sin(u * XM_2PI), -2.4f + 4.8f * u, .05f * std::cos(wobble)};
+            nearEye = {.7f * std::sin(u * XM_2PI), -2.4f + 4.8f * u, 0};
             nearTarget = nearEye + float3{.02f, .8f * heading * std::cos(turn), .8f * std::sin(turn)};
             nearUp = {0, -heading * std::sin(turn), std::cos(turn)};
         }
@@ -552,6 +490,7 @@ void AudioWaveRenderer::render(ITextureView* color, ITextureView* depth, double 
     p.frame.viewport = {float(p.width), float(p.height), p.pixelScale, float(p.historyClock)};
     p.frame.parameters = {float(seconds),
                           p.style == "halo"     ? 1.f
+                          : creature            ? 3.f
                           : p.style == "vortex" ? 2.f
                                                 : 0.f,
                           float(p.head), float(p.sectors)};
@@ -571,14 +510,16 @@ void AudioWaveRenderer::render(ITextureView* color, ITextureView* depth, double 
     p.context->CommitShaderResources(p.bindings[0], RESOURCE_STATE_TRANSITION_MODE_TRANSITION);
     const std::array<unsigned, 6> counts{
         kHistory * p.sectors, kHistory * p.sectors / 2, (kHistory - 1) * 16, 1, kHistory * 8, 1};
-    for (unsigned pass = 0; pass < counts.size(); ++pass) {
+    const unsigned creatureSlices = membraneSlices(p.sectors);
+    const unsigned geometryPasses = creature ? 1u : unsigned(counts.size());
+    for (unsigned pass = 0; pass < geometryPasses; ++pass) {
         {
             MapHelper<float4> mapped(p.context, p.drawConstants, MAP_WRITE, MAP_FLAG_DISCARD);
-            *mapped = {float(pass), 0, 0, 0};
+            *mapped = {float(pass), float(creatureSlices), 0, 0};
         }
         DrawAttribs draw;
         draw.NumVertices = 6;
-        draw.NumInstances = counts[pass];
+        draw.NumInstances = creature ? 3 * creatureSlices : counts[pass];
         draw.Flags = DRAW_FLAG_VERIFY_ALL;
         p.context->Draw(draw);
     }
@@ -618,7 +559,7 @@ void AudioWaveRenderer::render(ITextureView* color, ITextureView* depth, double 
     draw.NumVertices = 3;
     draw.Flags = DRAW_FLAG_VERIFY_ALL;
     p.context->Draw(draw);
-    p.uploads = sizeof(WaveFrame) + 8 * sizeof(float4);
+    p.uploads = sizeof(WaveFrame) + (geometryPasses + 2) * sizeof(float4);
 }
 
 std::array<float, 3> AudioWaveRenderer::beginManualCamera() {
@@ -632,7 +573,8 @@ QJsonObject AudioWaveRenderer::information() const {
     const auto& p = *impl_;
     return {{"version", 1},
             {"style", p.style},
-            {"particles", int(kHistory * p.sectors / 2)},
+            {"particles", p.style == "space-creature" ? 0 : int(kHistory * p.sectors / 2)},
+            {"membranes", p.style == "space-creature" ? int(3 * membraneSlices(p.sectors)) : 0},
             {"pointSize", p.radius},
             {"historyRows", int(kHistory)},
             {"historySeconds", p.retentionSeconds / p.propagation},
@@ -642,6 +584,7 @@ QJsonObject AudioWaveRenderer::information() const {
             {"bass", p.audio.signal().bass},
             {"beatCount", double(p.beats)},
             {"beatPulse", p.pulse},
+            {"swimStroke", p.stroke},
             {"waveExpansion", p.maximumRadius},
             {"cameraMotion", p.camera},
             {"cameraPath", p.cameraPath},

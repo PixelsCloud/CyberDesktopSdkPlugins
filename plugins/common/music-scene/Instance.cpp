@@ -1,4 +1,4 @@
-#include "plugins/audio-waves/Instance.h"
+#include "plugins/common/music-scene/Instance.h"
 
 #include <sdk/Canvas.h>
 #include <sdk/Environment.h>
@@ -15,9 +15,10 @@
 #include <cstdlib>
 #include <nlohmann/json.hpp>
 #include <string>
+#include <string_view>
 #include <utility>
 
-namespace cd::audiowaves {
+namespace cd::musicscene {
 namespace {
 constexpr auto kKeys = std::to_array<const char*>({"playing",
                                                    "music_reactive",
@@ -58,6 +59,7 @@ struct Instance::Impl {
     cdsdk::Scene3DWorld world;
     cdsdk::Canvas canvas;
     cdsdk::Environment environment;
+    const bool creature;
     unsigned sampleRate = 48000, traceRemaining = 0;
     uint64_t audioPackets = 0, traceAt = 0;
     uint32_t audioStatus = CD_DATA_LOADING;
@@ -71,7 +73,12 @@ struct Instance::Impl {
     cdsdk::AudioWatch watch;
     cdsdk::AudioStatusWatch status;
 
-    explicit Impl(const CdCreateContext& context) : create(context), scene(context), world(context) {
+    explicit Impl(const CdCreateContext& context)
+        : create(context),
+          scene(context),
+          world(context),
+          creature(context.plugin_id &&
+                   std::string_view(context.plugin_id) == "com.cyberdesktop.music.space-creature") {
         canvas.bindGpu(context);
         environment.bind(context);
         std::array<char, 4> flag{};
@@ -117,13 +124,15 @@ Instance::Instance(const CdCreateContext& context)
                {"yaw", CD_SETTING_NUMBER, 0, .65, {}, -1000, 1000},
                {"pitch", CD_SETTING_NUMBER, 0, .18, {}, -1, 1},
                {"distance", CD_SETTING_NUMBER, 0, 3.7, {}, 3.7, 8},
-               {"style", CD_SETTING_CHOICE, 0, 0, "tunnel", 0, 0, {"tunnel", "halo", "vortex"}},
                {"beat_sync", CD_SETTING_TOGGLE, 1},
                {"camera_motion", CD_SETTING_TOGGLE, 1},
                {"camera_flythrough", CD_SETTING_TOGGLE, 1},
                {"camera_speed", CD_SETTING_NUMBER, 0, 1, {}, .25, 2},
                {"scene_drag", CD_SETTING_CHOICE, 0, 0, "shift", 0, 0, {"shift", "always"}}},
       impl_(std::make_unique<Impl>(context)) {
+    if (!impl_->creature) {
+        settings.define({{"style", CD_SETTING_CHOICE, 0, 0, "tunnel", 0, 0, {"tunnel", "halo", "vortex"}}});
+    }
     configure(settings);
     subscribe();
 }
@@ -134,12 +143,13 @@ Instance::~Instance() {
 
 CdResult Instance::configure(const cdsdk::Settings& values) {
     if (!impl_->scene.available() || !impl_->world.available() ||
-        !(impl_->world.capabilities().flags & CD_SCENE3D_WORLD_AUDIO_WAVES)) {
+        !(impl_->world.capabilities().flags &
+          (impl_->creature ? CD_SCENE3D_WORLD_SPACE_CREATURE : CD_SCENE3D_WORLD_AUDIO_WAVES))) {
         return CD_ERROR_UNSUPPORTED;
     }
     CdScene3DOptions options{};
     options.struct_size = sizeof(options);
-    options.asset_path = "builtin:audio-waves";
+    options.asset_path = impl_->creature ? "builtin:space-creature" : "builtin:audio-waves";
     options.flags = CD_SCENE3D_ANIMATE;
     if (values.at("interactive").integer) {
         options.flags |= CD_SCENE3D_INTERACTIVE;
@@ -175,17 +185,19 @@ void Instance::submit() {
     for (float value : impl_->bands) {
         bands.push_back(std::round(value * 10000) / 10000);
     }
-    nlohmann::json packet{{"type", "audio-waves"},
+    nlohmann::json packet{{"type", impl_->creature ? "space-creature" : "audio-waves"},
                           {"bands", bands},
                           {"sample_rate", impl_->sampleRate},
                           {"pixel_scale", impl_->pixelRatio},
                           {"footprint_cells", impl_->footprintCells},
-                          {"style", settings.at("style").text},
                           {"camera_path", settings.at("camera_path").text},
                           {"light", settings.at("theme").text == "light"}};
     for (const auto* key : {"gain", "density", "point_size", "glow", "amplitude", "propagation", "camera_speed",
                             "line_width", "exposure", "retention_seconds"}) {
         packet[key] = settings.at(key).number;
+    }
+    if (!impl_->creature) {
+        packet["style"] = settings.at("style").text;
     }
     packet["fill"] = settings.at("fill").number / 100;
     for (const auto* key : {"beat_sync", "camera_motion", "camera_flythrough", "flow_gradient", "random_palette"}) {
@@ -352,8 +364,10 @@ CdResult Instance::render(const CdFrame& frame) {
             text.size = 13;
             text.align = cybercanvas::TextAlign::Center;
             text.wrap = true;
-            const auto label = status.state == CD_SCENE3D_FAILED ? L"音浪加载失败\n" + cdsdk::fontWide(status.message)
-                                                                 : std::wstring(L"正在准备三维音浪…");
+            const std::wstring name = impl_->creature ? L"太空生物" : L"三维音浪";
+            const auto label = status.state == CD_SCENE3D_FAILED
+                                   ? name + L"加载失败\n" + cdsdk::fontWide(status.message)
+                                   : L"正在准备" + name + L"…";
             draw.text(label, text, {12, area.height * .3, std::max(1., area.width - 24), area.height * .4}, 0xBECDDCFF);
         });
     return CD_OK;
@@ -367,6 +381,9 @@ std::vector<uint8_t> Instance::saveState() {
     nlohmann::json state{{"version", 1}};
     const auto camera = impl_->scene.snapshot();
     for (const auto* key : kKeys) {
+        if (impl_->creature && std::string_view(key) == "style") {
+            continue;
+        }
         const auto& value = settings.at(key);
         state[key] = {{"type", value.type}, {"integer", value.integer}, {"number", value.number}, {"text", value.text}};
     }
@@ -395,14 +412,20 @@ CdResult Instance::restoreState(std::span<const uint8_t> bytes) {
     texts.reserve(kKeys.size());
     values.reserve(kKeys.size());
     for (const auto* key : kKeys) {
+        if (impl_->creature && std::string_view(key) == "style") {
+            continue;
+        }
         if (!state.contains(key)) {
             continue;
         }
         const auto& item = state.at(key);
         texts.push_back(item.value("text", std::string{}));
+        if (std::string_view(key) == "style" && texts.back() == "space-creature") {
+            texts.back() = "tunnel";
+        }
         values.push_back({sizeof(CdSettingValue), item.at("type").get<uint32_t>(), key,
                           item.value("integer", int64_t{}), item.value("number", 0.), texts.back().c_str()});
     }
     return applySettings(values.data(), uint32_t(values.size()));
 }
-}  // namespace cd::audiowaves
+}  // namespace cd::musicscene
