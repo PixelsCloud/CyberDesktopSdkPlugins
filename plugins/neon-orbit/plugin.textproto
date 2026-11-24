@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.music.neon-orbit.4x2"
 name: "霓虹星环 4×2"
 version: "0.3.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

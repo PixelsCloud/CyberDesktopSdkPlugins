@@ -1,6 +1,6 @@
 # Shared component starter
 
-This standalone C++20 project uses the installed CyberDesktop SDK. Build with
+This standalone C++20 project uses the installed CyberDesk SDK. Build with
 `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=<sdk>`
 and `cmake --build build --parallel 8` in an MSVC x64 developer terminal.
 

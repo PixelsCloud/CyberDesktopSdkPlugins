@@ -1,7 +1,7 @@
 id: "org.cyberdesktop.sdk.input-stats"
 name: "SDK input-stats"
 version: "1.1.0"
-author: "CyberDesktop SDK"
+author: "CyberDesk SDK"
 abi_version: 1
 entry: "plugin.dll"
 content_padding: 4

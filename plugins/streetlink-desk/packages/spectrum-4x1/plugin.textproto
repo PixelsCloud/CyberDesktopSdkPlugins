@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.streetlink.spectrum.4x1"
 name: "STREETLINK · 声压遥测条"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

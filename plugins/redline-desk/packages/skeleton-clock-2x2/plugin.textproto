@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.redline.skeleton.clock.2x2"
 name: "RedLine · 镂空精密机械钟 2×2"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 description: "RedLine 镂空机芯造型、冷银刻度与实时指针，按系统时间走时。"

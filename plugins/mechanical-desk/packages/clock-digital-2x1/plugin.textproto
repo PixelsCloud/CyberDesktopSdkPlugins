@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.mechanicaldesk.clock.digital.2x1"
 name: "机械数字时钟 2×1"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 content_padding: 0

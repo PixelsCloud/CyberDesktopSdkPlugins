@@ -10,7 +10,7 @@ RedLine · 赤色协议
 构建复用 build/relwithdebinfo，最多 10 核、10 个并行作业；专项证据位于 Testing/redline-desk。
 
 构建与专项验证：scripts/build-redline.ps1 -Jobs 10；仅编译加 -CompileOnly。
-CDPKG 输出：build/relwithdebinfo/redline-packages。作为内置主题运行时，需要主 EXE 同级的 cyberdesktop_redline_runtime.dll。
+CDPKG 输出：build/relwithdebinfo/redline-packages。作为内置主题运行时，需要主 EXE 同级的 cyber_redline_runtime.dll。
 正式发布由 scripts/build-all.ps1 统一合并至 build/dist。
 素材通过内置 imagegen 生成，来源与提示词在 materials/import.json 和 materials/clean-dials.prompt.txt；assets 内保存完整原生 PNG，构建不依赖生成服务。
 物理实现边界：擒纵轮按实际中点事件步进；双风扇为限扭矩电机驱动的刚体；鼓面为短行程弹性刚体代理。

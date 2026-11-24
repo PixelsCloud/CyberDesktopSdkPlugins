@@ -6,7 +6,7 @@ CdResult CD_CALL create(const CdCreateContext* context, CdInstanceApi* output, u
     if (!context || !context->plugin_directory) {
         return CD_ERROR_ARGUMENT;
     }
-    static cdplugin::RuntimeLibrary runtime(context->plugin_directory, L"cyberdesktop_mecha_runtime.dll");
+    static cdplugin::RuntimeLibrary runtime(context->plugin_directory, L"cyber_mecha_runtime.dll");
     const auto factory = reinterpret_cast<decltype(&cd_mecha_create)>(runtime.symbol("cd_mecha_create"));
     return factory ? factory(CD_MECHA_FAMILY, CD_MECHA_SOURCE, CD_MECHA_KIND, CD_MECHA_ROWS, CD_MECHA_COLUMNS, context,
                              output, size)

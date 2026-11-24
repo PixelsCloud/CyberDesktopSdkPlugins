@@ -190,7 +190,7 @@ try {
     }
     Verify-Core $build 'installed-build'
     Copy-Item "$source/LICENSE" "$kit/LICENSE"
-    @("CyberDesktop SDK $sdkVersion - Windows x64 /MT", '', 'Start with share/cyberdesktop-sdk/docs/QUICKSTART.zh-CN.md or share/cyberdesktop-sdk/README.md.', 'The bin tools, include headers and lib/cmake package need no Qt/protobuf install.', 'This developer kit does not contain the application or Studio.', 'SDK code is MIT. Third-party licenses are in share/cyberdesktop-sdk/third_party.') | Set-Content "$kit/README.txt" -Encoding utf8
+    @("CyberDesk SDK $sdkVersion - Windows x64 /MT", '', 'Start with share/cyberdesktop-sdk/docs/QUICKSTART.zh-CN.md or share/cyberdesktop-sdk/README.md.', 'The bin tools, include headers and lib/cmake package need no Qt/protobuf install.', 'This developer kit does not contain the application or Studio.', 'SDK code is MIT. Third-party licenses are in share/cyberdesktop-sdk/third_party.') | Set-Content "$kit/README.txt" -Encoding utf8
     function Inventory([string]$Root) {
         $absolute = (Resolve-Path $Root).Path
         @(Get-ChildItem -LiteralPath $absolute -Recurse -File | Sort-Object FullName | ForEach-Object {

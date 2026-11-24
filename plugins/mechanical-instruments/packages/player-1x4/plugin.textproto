@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.music.player.mechanical.1x4"
 name: "机械音乐控制 4×1"
 version: "1.0.3"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 content_padding: 0

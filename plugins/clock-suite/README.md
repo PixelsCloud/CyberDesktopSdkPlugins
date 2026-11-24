@@ -1,4 +1,4 @@
-# CyberDesktop Clock 1.0.0
+# CyberDesk Clock 1.0.0
 
 数字钟和模拟钟各三款独立插件：1×2、1×4、2×2，另有翻页卡片时钟 2×2、1×4、2×4，共九款。尺寸按宽×高展示，4×1 占一行四列。所有插件使用 SDK 1 的 C ABI 和 protobuf 单文件包，Windows x64、MSVC `/MT`，不依赖 Qt 或动态 VC 运行库。
 

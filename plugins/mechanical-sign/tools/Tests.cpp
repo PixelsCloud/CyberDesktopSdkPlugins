@@ -29,7 +29,7 @@ void settle(Model& model) {
 void textTests() {
     check(cdsdk::systemDependency("ICU.dll") && !cdsdk::systemDependency("icuuc78.dll"),
           "only the Windows ICU name is recognized; private Unicode runtimes remain packaged dependencies");
-    check(pages("CyberDesktop").size() == 1 && pages("CyberDesktop")[0][11] == L"p",
+    check(pages("ABCDEFGHIJKL").size() == 1 && pages("ABCDEFGHIJKL")[0][11] == L"L",
           "twelve-letter sign fits one page");
     check(pages("ABCDEFGHIJKL\r\nNext").size() == 2 && pages("ABCDEFGHIJKL\r\nNext")[1][0] == L"N",
           "Windows newline starts one page without an extra blank page");
@@ -57,9 +57,9 @@ void modelTests() {
     model.advance(.05);
     check(model.progress(0) > 0 && model.progress(1) == 0, "flaps start in staggered order");
     settle(model);
-    check(!model.active() && model.after() == pages("CyberDesktop").front() && model.power() == 0,
+    check(!model.active() && model.after() == pages("CyberDesk").front() && model.power() == 0,
           "startup lands on final text and stops the motor");
-    model.text(pages("CybeRDesktop"), true);
+    model.text(pages("CybeRDesk"), true);
     check(model.progress(0) == 1 && model.progress(4) == 0 && model.duration() < .8,
           "editing moves only changed flaps");
     settle(model);

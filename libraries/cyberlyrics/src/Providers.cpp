@@ -26,7 +26,7 @@ QJsonDocument request(const std::string& url, const cpr::Parameters& parameters,
     cpr::Session session;
     session.SetUrl(cpr::Url{url});
     session.SetParameters(parameters);
-    session.SetHeader(cpr::Header{{"User-Agent", "CyberLyrics/0.1 (CyberDesktop)"}, {"Accept", "application/json"}});
+    session.SetHeader(cpr::Header{{"User-Agent", "CyberLyrics/0.1 (CyberDesk)"}, {"Accept", "application/json"}});
     session.SetRedirect(cpr::Redirect{false});
     session.SetConnectTimeout(cpr::ConnectTimeout{2000});
     session.SetTimeout(cpr::Timeout{int(std::min<int64_t>(5000, remaining))});

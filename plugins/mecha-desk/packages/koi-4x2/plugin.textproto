@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.mecha.koi.4x2"
 name: "机甲 · 锦鲤池"
 version: "1.0.0"
-author: "CyberDesktop / argonaut (procedural fish)"
+author: "CyberDesk / argonaut (procedural fish)"
 abi_version: 1
 entry: "plugin.dll"
 content_padding: 0

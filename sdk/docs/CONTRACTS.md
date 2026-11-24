@@ -70,7 +70,7 @@ then releases callback-module ownership for a safe entry-DLL reload.
 | Layer | Version | Compatibility rule |
 | --- | --- | --- |
 | CyberCanvas | 1.2.0 | Source APIs remain compatible within 1.x. Rebuild C++ users with one matching set of headers and static libraries; do not mix libraries from different kits. |
-| CyberDesktop SDK | 1.4.0 | `release.json` supplies the SDK package, CMake and generated `<sdk/Version.h>` version. Tools print the same value. |
+| CyberDesk SDK | 1.4.0 | `release.json` supplies the SDK package, CMake and generated `<sdk/Version.h>` version. Tools print the same value. |
 | Plugin C ABI | 1 | Existing prefixes remain unchanged: host 56 bytes, extended service host 88, instance 88, frame 40 and input 40 on x64. C11 packing assertions are part of verification. |
 | Protobuf package | 1 | One typed `.cdpkg`, embedded files, sizes and SHA-256. It is not the old ZIP format. |
 | Optional host services | 1 | Discover each service separately and validate its table size/version. Unknown services return unsupported and never authorize reading beyond the provided prefix. |

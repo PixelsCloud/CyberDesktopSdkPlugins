@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.rss.2x4"
 name: "RSS 资讯 4×2"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

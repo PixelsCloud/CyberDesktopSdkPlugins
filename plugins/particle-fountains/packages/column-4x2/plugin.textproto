@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.particles.fountain-column.4x2"
 name: "细束喷泉 4×2"
 version: "1.7.1"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

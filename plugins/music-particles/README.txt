@@ -1,4 +1,4 @@
-CyberDesktop music particles — default light, dark and color themes — 1.0.0
+CyberDesk music particles — default light, dark and color themes — 1.0.0
 
 Beat marbles: 4×2 cells, 88 colliding round bodies, six lower paddles and three
 evenly spaced four-blade windmills. Each windmill follows its own paired frequency

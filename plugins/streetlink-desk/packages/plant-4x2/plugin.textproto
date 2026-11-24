@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.streetlink.plant.4x2"
 name: "STREETLINK · 生物循环工作台"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.todo.2x4"
 name: "待办清单 4×2"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

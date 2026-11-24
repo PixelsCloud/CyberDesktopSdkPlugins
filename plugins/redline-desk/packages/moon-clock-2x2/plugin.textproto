@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.redline.moon.clock.2x2"
 name: "RedLine · 机械月相表 2×2"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 description: "RedLine 月相表，冷银指针与实时日期，月相跟随系统日期变化。"

@@ -1,4 +1,4 @@
-圆形点阵时钟 4×1 / CyberDesktop C ABI 1, Windows x64 /MT
+圆形点阵时钟 4×1 / CyberDesk C ABI 1, Windows x64 /MT
 
 Light, dark and colorful themes share crisp, proportional dot geometry.
 4×1 uses wider 5×7 hour/minute digits and smaller 3×7 seconds at the right.
@@ -10,7 +10,7 @@ Disable Seconds physics in settings for a fully still display.
 Hidden clocks stop animation; resuming does not replay missed ticks.
 
 Local / UTC / fixed offset time zones, 12/24-hour format, date and weekday.
-Includes CyberDesktop SDK and Box2D MIT license notices.
+Includes CyberDesk SDK and Box2D MIT license notices.
 
 The one-second clock timer stays independent of the temporary animation timer.
 

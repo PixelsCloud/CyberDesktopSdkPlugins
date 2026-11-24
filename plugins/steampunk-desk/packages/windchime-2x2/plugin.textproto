@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.steamdesk.windchime.2x2"
 name: "蒸汽朋克风铃 2×2"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 description: "CyberDesktop 蒸汽工坊；做旧黄铜、铜管、铸铁与搪瓷，保留实时服务和原有物理交互。"

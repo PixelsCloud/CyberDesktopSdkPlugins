@@ -73,7 +73,7 @@ Pixels使用`plugins/common/tools/ExportPixelImages.py`，根据受限宿主追�
 
 新增 `Motion`、`Physics2D` / `PhysicsScene`、`Effects`、`Text`、`AnimatedImages`、`Vector`、
 `Particles`、`PhysicsParticles`、`Fluid`、`Charts`、`Noise` 组件。`Layout` 的 Scene 支持子树变换、命中/裁剪同步和显式图层缓存。
-引擎仍独立于 Qt 和 CyberDesktop；宿主负责时钟、输入、主题、实际 DPI 和局部重绘调度。
+引擎仍独立于 Qt 和 CyberDesk；宿主负责时钟、输入、主题、实际 DPI 和局部重绘调度。
 
 物理使用 Box2D 3.1.1；SVG/Lottie 使用裁剪后的 ThorVG 1.0.6；GIF/PNG 解码使用 WIC。
 Godot 仅供架构参考，不是构建或运行依赖。`CYBERCANVAS_BUILD_PHYSICS`、

@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.deepwhale.clock.marble.4x2"
 name: "Deep鲸滚珠轨道时钟 4×2"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 description: "独立Deep鲸风外观，瓷白、海蓝玻璃与暖金外观；设置仅影响当前组件。"

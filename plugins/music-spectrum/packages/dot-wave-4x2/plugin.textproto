@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.music.dot-wave.4x2"
 name: "点阵声浪"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

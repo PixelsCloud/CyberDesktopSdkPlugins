@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.physics.windchime.mechanical.2x2"
 name: "机械风铃 2×2"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 capabilities: BACKGROUND_COMPUTE

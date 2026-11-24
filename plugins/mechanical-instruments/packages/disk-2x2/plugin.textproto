@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.disk.mechanical.2x2"
 name: "机械磁盘 2×2"
 version: "1.0.4"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 content_padding: 0

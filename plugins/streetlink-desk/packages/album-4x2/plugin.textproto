@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.streetlink.album.4x2"
 name: "STREETLINK · 记忆取景器"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

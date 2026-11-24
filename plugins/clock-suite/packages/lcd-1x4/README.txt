@@ -1,4 +1,4 @@
-电子时钟 1x4 / CyberDesktop C ABI 1, Windows x64 /MT
+电子时钟 1x4 / CyberDesk C ABI 1, Windows x64 /MT
 
 Static seven-segment LCD or square LED matrix digits, adjustable glow strength,
 background and colors. Date/weekday use shared selectable external fonts.

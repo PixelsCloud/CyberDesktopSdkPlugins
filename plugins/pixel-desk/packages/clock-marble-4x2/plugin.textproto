@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.pixeldesk.clock.marble.4x2"
 name: "像素滚珠轨道时钟 4×2"
 version: "1.1.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 description: "独立像素风外观，奶油白与薄荷绿机框；设置仅影响当前组件。"

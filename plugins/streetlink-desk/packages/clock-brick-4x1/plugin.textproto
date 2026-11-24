@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.streetlink.clock.brick.4x1"
 name: "STREETLINK · 激光蚀刻时序墙"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

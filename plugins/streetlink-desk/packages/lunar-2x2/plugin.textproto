@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.streetlink.lunar.2x2"
 name: "STREETLINK · 城市日期柱"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

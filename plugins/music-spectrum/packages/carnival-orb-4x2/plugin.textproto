@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.music.carnival-orb.4x2"
 name: "幻彩旋星"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

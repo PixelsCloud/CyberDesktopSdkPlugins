@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.news.reader.2x4"
 name: "资讯阅读 / Daily reader 4×2"
 version: "1.0.6"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

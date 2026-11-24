@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.music.particle-bounce.4x2"
 name: "节拍弹珠 4×2"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

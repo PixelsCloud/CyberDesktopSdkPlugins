@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.audio.waves"
 name: "音浪 · 3D 粒子频谱"
 version: "0.4.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 preview: "preview.png"

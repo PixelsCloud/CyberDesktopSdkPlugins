@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.scene3d.fountain"
 name: "澜 · 3D 音乐喷泉"
 version: "0.4.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 preview: "preview.png"

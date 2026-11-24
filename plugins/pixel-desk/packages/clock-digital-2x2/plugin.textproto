@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.pixeldesk.clock.digital.2x2"
 name: "像素数字时钟 2×2"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 content_padding: 0

@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.music.spectrum.1x8"
 name: "音乐频谱 8×1"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

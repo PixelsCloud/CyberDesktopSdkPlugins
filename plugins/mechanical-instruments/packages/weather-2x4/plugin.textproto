@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.weather.mechanical.2x4"
 name: "机械天气 4×2"
 version: "1.0.4"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 content_padding: 0

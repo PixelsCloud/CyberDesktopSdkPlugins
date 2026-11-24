@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.character-chat"
 name: "虚拟人物聊天"
 version: "0.1.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

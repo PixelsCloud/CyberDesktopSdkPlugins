@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.streetlink.player.2x2"
 name: "STREETLINK · 便携音频终端"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

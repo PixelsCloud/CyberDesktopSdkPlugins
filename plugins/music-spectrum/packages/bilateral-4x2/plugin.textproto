@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.music.bilateral-spectrum.4x2"
 name: "双向频谱"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

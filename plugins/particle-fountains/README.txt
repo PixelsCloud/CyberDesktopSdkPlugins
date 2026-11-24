@@ -1,4 +1,4 @@
-CyberDesktop multi-nozzle musical fountains — 1.11.4
+CyberDesk multi-nozzle musical fountains — 1.11.4
 
 Cluster, Weave and Chase are available at 4×2 and 8×2; Radiant is available at 4×2:
 - Cluster / 花簇喷泉: six rotating petals around a tall central flower core.

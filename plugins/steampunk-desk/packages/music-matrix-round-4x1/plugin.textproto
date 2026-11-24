@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.steamdesk.music.matrix.round.4x1"
 name: "蒸汽朋克圆点阵频谱 4×1"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

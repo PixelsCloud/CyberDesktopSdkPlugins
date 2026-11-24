@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.redline.split.flap.4x1"
 name: "RedLine · 机械翻牌招牌 4×1"
 version: "1.0.0"
-author: "CYBERDESKTOP"
+author: "CYBERDESK"
 abi_version: 1
 entry: "plugin.dll"
 description: "RedLine 逐格翻牌招牌，支持自定义中英文、分页与点击触发。"
@@ -27,7 +27,7 @@ settings_page {
         type: TEXT
         text_editor: MULTILINE
         max_length: 512
-        text_default: "CYBERDESKTOP"
+        text_default: "CYBERDESK"
         localized {
             key: "en"
             value { label: "Sign text" }

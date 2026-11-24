@@ -13,8 +13,10 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iostream>
 #include <map>
+#include <numeric>
 #include <optional>
 #include <set>
 #include <span>
@@ -574,6 +576,58 @@ void stageColorCycle() {
         }
         check(samples[0] && samples[1] && samples[2], "both banks and their floor reflections are visible");
     }
+}
+
+void stageFormations(const std::filesystem::path& output) {
+    Renderer renderer;
+    auto style = appearance(Kind::StageLights, "dark");
+    style.background = style.shadow = false;
+    renderer.configure(style);
+    auto view = preview(Kind::StageLights);
+    auto rhythm = rhythmPreview(Kind::StageLights);
+    std::vector<uint8_t> pixels(320 * 200 * 4);
+    const CdFrame frame{sizeof(frame), 320, 200, 1280, pixels.size(), pixels.data(), 1};
+    const auto captureMask = [&pixels] {
+        std::vector<uint8_t> mask;
+        for (int y = 12; y < 153; ++y) {
+            for (int x = 12; x < 308; ++x) {
+                mask.push_back(pixels[(320 * y + x) * 4 + 3] >= 40);
+            }
+        }
+        return mask;
+    };
+    const auto difference = [](const auto& a, const auto& b) {
+        return std::inner_product(a.begin(), a.end(), b.begin(), 0, std::plus{}, std::not_equal_to{});
+    };
+    std::vector<std::vector<uint8_t>> silhouettes;
+    for (int cue = 0; cue < 32; ++cue) {
+        rhythm.stagePhase = cue + .25;
+        view.motionSeconds = .65;
+        check(renderer.render(Kind::StageLights, view, frame, {}, &rhythm), "render each settled stage formation");
+        auto mask = captureMask();
+        check(std::count(mask.begin(), mask.end(), 1) > 150, "each formation lights a visible part of the stage");
+        for (const auto& earlier : silhouettes) {
+            check(difference(mask, earlier) > 150, "each settled stage formation has a distinct silhouette");
+        }
+        if (cue < 2) {
+            view.motionSeconds = 3.4;
+            check(renderer.render(Kind::StageLights, view, frame, {}, &rhythm), "render the sweep inside a held cue");
+            check(difference(mask, captureMask()) > 1500, "a held silhouette sweeps with the same audio levels");
+
+            const std::string name = cue == 0 ? "stage-heart" : "stage-butterfly";
+            style.background = true;
+            renderer.configure(style);
+            check(renderer.render(Kind::StageLights, view, frame, {}, &rhythm), "render beams crossing the stage");
+            check(renderer.save((output / (name + "-sweep.png")).wstring(), frame), "save the held cue sweep");
+            view.motionSeconds = .65;
+            check(renderer.render(Kind::StageLights, view, frame, {}, &rhythm), "render formation on its stage");
+            check(renderer.save((output / (name + ".png")).wstring(), frame), "save hero formation preview");
+            style.background = false;
+            renderer.configure(style);
+        }
+        silhouettes.push_back(std::move(mask));
+    }
+    std::cout << "Verified " << silhouettes.size() << " different stage formations.\n";
 }
 
 void rendering(const std::filesystem::path& output, std::optional<Kind> selectedKind = {}) {
@@ -1306,6 +1360,10 @@ int wmain(int argc, wchar_t** argv) {
                 wideLayouts(path, kind);
                 gpuRendering(path, kind);
             }
+            return 0;
+        }
+        if (argc == 3 && std::wstring(argv[2]) == L"--stage-formations") {
+            stageFormations(output);
             return 0;
         }
         if (argc == 3 && (std::wstring(argv[2]) == L"--stage-only" || std::wstring(argv[2]) == L"--dot-wave-only")) {

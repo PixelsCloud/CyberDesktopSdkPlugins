@@ -75,7 +75,7 @@ void installService() {
     wil::unique_schandle manager(OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CREATE_SERVICE));
     winrt::check_bool(manager != nullptr);
     wil::unique_schandle service(CreateServiceW(
-        manager.get(), kServiceName, L"CyberDesktop Native Glass", SERVICE_ALL_ACCESS, SERVICE_WIN32_OWN_PROCESS,
+        manager.get(), kServiceName, L"CyberDesk Native Glass", SERVICE_ALL_ACCESS, SERVICE_WIN32_OWN_PROCESS,
         SERVICE_AUTO_START, SERVICE_ERROR_NORMAL, command.c_str(), nullptr, nullptr, L"RpcSs\0\0", nullptr, nullptr));
     if (!service && GetLastError() == ERROR_SERVICE_EXISTS) {
         service = serviceHandle(SERVICE_ALL_ACCESS);

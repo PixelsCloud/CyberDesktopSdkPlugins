@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.deepwhale.analog.2x1"
 name: "Deep鲸 · 基础模拟钟"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 content_padding: 0

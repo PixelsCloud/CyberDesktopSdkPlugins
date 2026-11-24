@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.neon.sign"
 name: "像素霓虹招牌"
 version: "1.2.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 preview: "preview.png"

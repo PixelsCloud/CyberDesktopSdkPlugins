@@ -11,7 +11,7 @@ target_include_directories(cd_mechanical_desk_runtime PRIVATE "${CMAKE_CURRENT_S
 target_link_libraries(cd_mechanical_desk_runtime PRIVATE cd_clock_core cd_productivity_core cd_widget_core cd_koi_core
   cd_ambience_core cd_physics_toys_core cd_brick_clock_core nlohmann_json::nlohmann_json)
 target_compile_options(cd_mechanical_desk_runtime PRIVATE /utf-8 /W4)
-set_target_properties(cd_mechanical_desk_runtime PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}" OUTPUT_NAME cyberdesktop_mechanical_desk_runtime
+set_target_properties(cd_mechanical_desk_runtime PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}" OUTPUT_NAME cyber_mechanical_desk_runtime
   MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
 
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/catalog.json" catalog)
@@ -41,7 +41,7 @@ foreach(index RANGE 0 ${last})
   cd_asset_target(${target}_stage
     COMMAND ${CMAKE_COMMAND} -E make_directory "${input}/licenses"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:${target}>" "${input}/plugin.dll"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:cd_mechanical_desk_runtime>" "${input}/cyberdesktop_mechanical_desk_runtime.dll"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:cd_mechanical_desk_runtime>" "${input}/cyber_mechanical_desk_runtime.dll"
     COMMAND $<TARGET_FILE:cd_plugin_package_tool> descriptor "${CMAKE_CURRENT_SOURCE_DIR}/packages/${folder}/plugin.textproto" "${input}/descriptor.pb"
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/assets/${folder}" "${input}/assets"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/README.txt" "${input}/README.txt"

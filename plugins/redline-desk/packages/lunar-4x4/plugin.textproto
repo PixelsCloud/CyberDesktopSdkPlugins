@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.redline.lunar.4x4"
 name: "RedLine · 机械农历 4×4"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 content_padding: 0

@@ -32,7 +32,7 @@ add_dependencies(cd_deep_whale_runtime cd_deep_whale_shared_fonts)
 target_compile_definitions(cd_deep_whale_runtime PRIVATE CD_DEEP_RUNTIME_BUILD)
 target_link_libraries(cd_deep_whale_runtime PRIVATE cd_physics_toys_core cd_koi_core cd_ambience_core cd_beat_machine_core cd_brick_clock_core cd_mechanical_sign_core cd_mechanical_hourglass_core cd_clock_core cd_precision_clocks_core cd_mechanical_calendar_core cd_lunar_core cd_weather_core cd_air_core cd_monitor_core cd_productivity_core cd_widget_core cd_mechanical_pixels_core nlohmann_json::nlohmann_json)
 target_compile_options(cd_deep_whale_runtime PRIVATE /utf-8 /W4)
-set_target_properties(cd_deep_whale_runtime PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}" OUTPUT_NAME cyberdesktop_deep_whale_runtime
+set_target_properties(cd_deep_whale_runtime PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}" OUTPUT_NAME cyber_deep_whale_runtime
   MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/catalog.json" catalog)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS catalog.json)

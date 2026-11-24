@@ -5,7 +5,7 @@
 
 namespace mechanicalsign {
 Instance::Instance(const CdCreateContext& context)
-    : settings{{"text", CD_SETTING_TEXT, 0, 0, "CyberDesktop", 0, 512},
+    : settings{{"text", CD_SETTING_TEXT, 0, 0, "CyberDesk", 0, 512},
                {"interval", CD_SETTING_INTEGER, 5, 0, {}, 0, 60},
                {"speed", CD_SETTING_NUMBER, 0, 1, {}, .35, 2},
                {"animation", CD_SETTING_TOGGLE, 1},

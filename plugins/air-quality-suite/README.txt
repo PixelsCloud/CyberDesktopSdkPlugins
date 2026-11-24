@@ -1,4 +1,4 @@
-CyberDesktop Air Quality 1.0.0 — Windows x64 /MT, C ABI 1
+CyberDesk Air Quality 1.0.0 — Windows x64 /MT, C ABI 1
 
 空气质量 1×2 / 1×4 / 2×4，支持长方形格子、简体中文 / English、独立字体与深浅配色。
 默认自动 IP 定位，查询附近监测站，不回退到北京。可搜索城市 / 站点、指定坐标或站点 ID。

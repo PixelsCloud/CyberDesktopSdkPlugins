@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.clock.marble.6x2"
 name: "滚珠轨道时钟 6×2"
 version: "1.2.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 description: "每秒一颗滚珠沿轨道折返，整分钟开启翻板回收。真实 Box2D 碰撞、可拖动滚珠，时分秒独立准确显示。"

@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.music.rhythm-drum.2x2"
 name: "鼓面脉冲 2×2"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

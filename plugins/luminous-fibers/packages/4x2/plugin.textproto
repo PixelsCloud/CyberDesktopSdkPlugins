@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.music.luminous-fibers.4x2"
 name: "流萤纤维"
 version: "1.2.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 description: "252根鲜明纤维随机绑定63个固定频段，频段峰值推动各自曲线短促加速生长；顶端渐隐再生，静音停留。"

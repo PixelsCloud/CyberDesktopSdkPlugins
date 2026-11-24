@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.deepwhale.skeleton.clock.2x2"
 name: "Deep鲸 · 镂空机械表 2×2"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 description: "镂空机芯、齿轮联动、4 Hz 摆轮与游丝，按系统时间准确走时。"

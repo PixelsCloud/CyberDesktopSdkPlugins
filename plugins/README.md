@@ -1,4 +1,4 @@
-# CyberDesktop SDK and official plugins
+# CyberDesk SDK and official plugins
 
 The public entry supports all **33 active plugin families / 599 plugin IDs**. Select all,
 a family, or individual IDs; the CMake dependency graph selects required shared code.

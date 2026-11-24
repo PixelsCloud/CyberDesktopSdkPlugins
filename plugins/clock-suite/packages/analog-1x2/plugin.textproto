@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.clock.analog.1x2"
 name: "模拟时钟 2×1"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

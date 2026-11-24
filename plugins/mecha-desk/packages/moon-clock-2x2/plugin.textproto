@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.mecha.moon.clock.2x2"
 name: "机甲 · 极地月相精密钟"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 description: "暖白盘、玫瑰金柳叶指针和实时天文月相，经典正装表风格。"

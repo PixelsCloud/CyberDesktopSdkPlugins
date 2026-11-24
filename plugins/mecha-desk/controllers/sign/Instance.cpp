@@ -5,14 +5,14 @@
 
 namespace aeris_sign {
 Instance::Instance(const CdCreateContext& context)
-    : settings{{"text", CD_SETTING_TEXT, 0, 0, "CYBERDESKTOP", 0, 512},
+    : settings{{"text", CD_SETTING_TEXT, 0, 0, "CYBERDESK", 0, 512},
                {"interval", CD_SETTING_INTEGER, 5, 0, {}, 0, 60},
                {"speed", CD_SETTING_NUMBER, 0, 1, {}, .35, 2},
                {"animation", CD_SETTING_TOGGLE, 1},
                {"reduced_motion", CD_SETTING_TOGGLE, 0},
                {"background", CD_SETTING_TOGGLE, 1}},
       renderer_(context) {
-    model_.text(pages("CYBERDESKTOP"), false);
+    model_.text(pages("CYBERDESK"), false);
     canvas_.bindGpu(context);
     environment_.bind(context);
     interaction_.bind(context);

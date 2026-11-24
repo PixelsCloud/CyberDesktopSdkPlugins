@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.streetlink.koi.4x2"
 name: "STREETLINK · 城市水生态舱"
 version: "1.0.0"
-author: "CyberDesktop / argonaut (procedural fish)"
+author: "CyberDesk / argonaut (procedural fish)"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

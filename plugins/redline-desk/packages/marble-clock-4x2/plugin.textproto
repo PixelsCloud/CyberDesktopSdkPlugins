@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.redline.marble.clock.4x2"
 name: "RedLine · 擒纵摆锤时钟 4×2"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 description: "RedLine 擒纵摆锤时钟，独立 Box2D 摆动机构，读数跟随系统时间。"

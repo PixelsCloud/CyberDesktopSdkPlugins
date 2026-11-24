@@ -21,7 +21,7 @@ int wmain(int argc, wchar_t** wide) {
             return 0;
         }
         if (argc < 3) {
-            std::cout << "CyberDesktop SDK " << cdsdk::version
+            std::cout << "CyberDesk SDK " << cdsdk::version
                       << " (C ABI 1, protobuf package 1)\n"
                          "cd-sdk inspect PACKAGE|DIRECTORY\ncd-sdk validate PACKAGE\ncd-sdk "
                          "descriptor TEXT_PROTO OUTPUT_PB\n"

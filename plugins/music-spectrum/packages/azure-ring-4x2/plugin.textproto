@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.music.azure-ring.4x2"
 name: "蓝晶声环 4×2"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

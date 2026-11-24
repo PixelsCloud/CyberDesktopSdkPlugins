@@ -30,7 +30,7 @@ D:/CyberDesktopSDK/bin/cd-sdk.exe validate hello.cdpkg
 
 DLL、图标、图片、字体、配置等资源都放在 `build/plugins/com.example.hello` 内。私有依赖 DLL 放包根目录；资源可用子目录。静态、延迟加载依赖自动检查，代码里 `LoadLibrary` 等动态加载的私有 DLL 需额外在 descriptor 的 `dependencies` 声明为 EMBEDDED。不同插件的私有 DLL 使用带插件前缀的名称，以免 Windows 模块名称冲突。Windows 自带 DLL 不入包；MSVC 可再发行运行库不是系统自带依赖，采用 /MT 可以避免依赖它们。
 
-发布只交付一个 `.cdpkg`，无需在旁边附 manifest、DLL 或 assets 目录。在 CyberDesktop 设置中导入；更新前停用插件或退出桌面，仍被加载的 DLL 不会被覆盖。用户实例状态由宿主单独保存，插件包只保存只读资源。
+发布只交付一个 `.cdpkg`，无需在旁边附 manifest、DLL 或 assets 目录。在 CyberDesk 设置中导入；更新前停用插件或退出桌面，仍被加载的 DLL 不会被覆盖。用户实例状态由宿主单独保存，插件包只保存只读资源。
 
 预览按 P 暂停、L 切换布局、S 打开实例设置页；可指定 `--layout ID`、`--dpr 2`、`--screenshot preview.bmp`。预览使用 mock CPU/GPU/音频数据，材质和桌面集成使用官方 Studio。原生插件是本机代码，校验工具检查包完整性，不验证发布者身份，也不构成执行沙箱。
 

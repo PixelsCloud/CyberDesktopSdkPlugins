@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.streetlink.clock.analog.4x1"
 name: "STREETLINK · 矢量城市授时条"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

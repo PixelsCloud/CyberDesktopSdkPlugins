@@ -1,7 +1,7 @@
 id: "org.cyberdesktop.sdk.rendering-gallery"
 name: "Canvas Lab"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 capabilities: SYSTEM_INFO

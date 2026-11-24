@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.notes.1x4"
 name: "便签 4×1"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

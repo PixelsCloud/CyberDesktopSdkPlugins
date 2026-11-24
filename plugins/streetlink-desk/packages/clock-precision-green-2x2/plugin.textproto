@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.streetlink.clock.precision.green.2x2"
 name: "STREETLINK · 深潜同步仪"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

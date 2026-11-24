@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.live2d"
 name: "Live2D 互动角色"
 version: "1.3.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

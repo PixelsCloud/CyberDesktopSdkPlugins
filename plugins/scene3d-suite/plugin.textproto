@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.scene3d.orbit"
 name: "ORBIT · 3D 场景"
 version: "1.1.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 description: "真实 PBR 三维轨道摆件，实时光照、阴影、几何拾取与动画。支持本地 GLB / glTF。"

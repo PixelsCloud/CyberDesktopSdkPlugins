@@ -739,7 +739,7 @@ int wmain(int argc, wchar_t** argv) {
                "[--services mock|none] [--mock FILE.json] [--time UNIX_MS] [--utc-offset MINUTES] [--layout ID]\n"
                "[--screenshot OUTPUT.png|bmp] [--frames N] [--state FILE.pb] [--overlay] [--diagnostics OUTPUT.json]\n"
                "[--scenario normal|loading|empty|error] [--export-dir DIRECTORY]\n"
-               "[--watch-ms N] [--replay FILE.json]\nLive services: install the package in CyberDesktop or use Plugin "
+               "[--watch-ms N] [--replay FILE.json]\nLive services: install the package in CyberDesk or use Plugin "
                "Studio.\n";
         return 2;
     }

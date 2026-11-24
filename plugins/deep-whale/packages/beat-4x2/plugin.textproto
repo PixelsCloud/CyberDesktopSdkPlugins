@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.deepwhale.beat.4x2"
 name: "Deep鲸 · 潮汐共振舱 · 轻奏 4×2"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

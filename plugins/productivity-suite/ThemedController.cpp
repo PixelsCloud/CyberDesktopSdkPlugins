@@ -450,7 +450,7 @@ bool copy(Instance& self, const std::string& text) {
     // EmptyClipboard with a null owner prevents SetClipboardData from succeeding.
     // A message-only window gives this instance an owner without visible UI.
     if (!self.clipboardOwner) {
-        self.clipboardOwner = CreateWindowExW(0, L"STATIC", L"CyberDesktop note clipboard", 0, 0, 0, 0, 0, HWND_MESSAGE,
+        self.clipboardOwner = CreateWindowExW(0, L"STATIC", L"CyberDesk note clipboard", 0, 0, 0, 0, 0, HWND_MESSAGE,
                                               nullptr, GetModuleHandleW(nullptr), nullptr);
     }
     if (!self.clipboardOwner || !OpenClipboard(self.clipboardOwner)) {

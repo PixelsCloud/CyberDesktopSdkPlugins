@@ -1,4 +1,4 @@
-CyberDesktop News Suite 1.0.0
+CyberDesk News Suite 1.0.0
 
 资讯阅读 / Daily reader — 2×4, 4×4
 11 built-in public RSS/Atom sources: BBC World, The Guardian, The Verge,
@@ -32,7 +32,7 @@ Default refresh: reader 20 minutes, GitHub 30 minutes; configurable 5–180 minu
 
 Build: ./build-news.ps1 -Jobs 10
 Public preview uses deterministic SDK data. Live acquisition belongs to the host.
-Requires Windows x64 MSVC /MT, exported CyberDesktop SDK and static vcpkg
+Requires Windows x64 MSVC /MT, exported CyberDesk SDK and static vcpkg
 curl and nlohmann-json 3.12. HTTP, XML and HTML parsing are host responsibilities.
 The public dependency libraries/content-model supplies only URL/text helpers.
 Bundled third-party license texts are in licenses/.

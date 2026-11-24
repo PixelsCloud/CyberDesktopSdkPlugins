@@ -38,7 +38,7 @@ bool signGlyph(cybercanvas::Canvas& canvas, std::wstring_view text, cybercanvas:
     unsigned left = 5, right = 0;
     // Capitals and normal lowercase letters share baseline row six. The two
     // extra rows belong to descenders; shrinking p/y into seven rows would lift
-    // their bowls above the other lowercase letters in CyberDesktop.
+    // their bowls above the other lowercase letters in CyberDesk.
     const std::array<uint8_t, 9>* descender = nullptr;
     constexpr std::array<uint8_t, 9> g{0, 0, 15, 17, 17, 17, 15, 1, 14};
     constexpr std::array<uint8_t, 9> j{4, 0, 12, 4, 4, 4, 4, 20, 8};

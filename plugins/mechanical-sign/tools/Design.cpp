@@ -44,7 +44,7 @@ int wmain(int argc, wchar_t** argv) try {
         } else if (frame == 180) {
             model.text(pages("机械翻牌，欢迎回家"), true);
         } else if (frame == 270) {
-            model.text(pages("CyberDesktop"), true);
+            model.text(pages("CyberDesk"), true);
         }
         model.advance(1. / 30);
         if (argc > 3) {

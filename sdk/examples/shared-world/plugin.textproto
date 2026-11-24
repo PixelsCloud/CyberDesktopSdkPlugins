@@ -1,7 +1,7 @@
 id: "org.cyberdesktop.sdk.shared-world"
 name: "Shared World · 3D"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 description: "One camera/depth/shadow scene with independent objects; optional real Jolt 3D collision."

@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.mecha.dive.clock.2x2"
 name: "机甲 · 极地潜航精密钟"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 description: "翡翠绿放射纹表盘、立体指针与实时日期，支持流畅及机械微步走秒。"

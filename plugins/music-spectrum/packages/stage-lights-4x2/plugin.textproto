@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.music.stage-lights.4x2"
 name: "镜阵舞台灯"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

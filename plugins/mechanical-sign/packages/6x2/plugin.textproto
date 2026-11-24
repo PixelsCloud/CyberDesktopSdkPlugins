@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.sign.mechanical.6x2"
 name: "机械翻牌招牌 4×1"
 version: "1.1.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 description: "逐格翻牌、黄铜齿轮和同步凸轮，支持自定义中英文、分页与点击触发。"
@@ -27,7 +27,7 @@ settings_page {
         type: TEXT
         text_editor: MULTILINE
         max_length: 512
-        text_default: "CyberDesktop"
+        text_default: "CyberDesk"
         localized {
             key: "en"
             value { label: "Sign text" }

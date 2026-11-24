@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.redline.spectrum.4x1"
 name: "RedLine · 机械柱状频谱 4×1"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.album.2x4"
 name: "相册 4×2"
 version: "1.1.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

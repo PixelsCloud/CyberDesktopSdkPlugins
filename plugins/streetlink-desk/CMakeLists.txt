@@ -20,7 +20,7 @@ target_compile_definitions(cd_streetlink_runtime PRIVATE CD_STREETLINK_RUNTIME_B
 target_compile_options(cd_streetlink_runtime PRIVATE /utf-8 /W4)
 target_link_libraries(cd_streetlink_runtime PRIVATE cd_streetlink_rendering cd_artwork_rendering cd_beat_machine_core nlohmann_json::nlohmann_json)
 add_dependencies(cd_streetlink_runtime cd_mecha_shared_assets)
-set_target_properties(cd_streetlink_runtime PROPERTIES OUTPUT_NAME cyberdesktop_streetlink_runtime
+set_target_properties(cd_streetlink_runtime PROPERTIES OUTPUT_NAME cyber_streetlink_runtime
   RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
   MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
 
@@ -43,11 +43,11 @@ foreach(index RANGE 0 ${last})
   target_compile_definitions(${target} PRIVATE CD_PLUGIN_BUILD CD_STREETLINK_ID="${id}")
   if(nativeClock OR nativePhysics)
     target_compile_definitions(${target} PRIVATE CD_STREETLINK_NATIVE_CLOCK=1
-      CD_STREETLINK_RUNTIME_NAME=L"cyberdesktop_streetlink_runtime.dll" CD_STREETLINK_FACTORY="cd_streetlink_create")
+      CD_STREETLINK_RUNTIME_NAME=L"cyber_streetlink_runtime.dll" CD_STREETLINK_FACTORY="cd_streetlink_create")
   else()
     add_dependencies(${target} cd_mecha_runtime)
     target_compile_definitions(${target} PRIVATE CD_STREETLINK_NATIVE_CLOCK=0
-      CD_STREETLINK_RUNTIME_NAME=L"cyberdesktop_mecha_runtime.dll" CD_STREETLINK_FACTORY="cd_artwork_create"
+      CD_STREETLINK_RUNTIME_NAME=L"cyber_mecha_runtime.dll" CD_STREETLINK_FACTORY="cd_artwork_create"
       CD_STREETLINK_FAMILY="${family}" CD_STREETLINK_SOURCE="${sourceId}" CD_STREETLINK_KIND=${kind}
       CD_STREETLINK_ROWS=${rows} CD_STREETLINK_COLUMNS=${columns})
   endif()

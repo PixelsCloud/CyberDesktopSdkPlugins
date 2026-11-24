@@ -387,9 +387,9 @@ int wmain(int argc, wchar_t** argv) try {
     std::filesystem::create_directories(output / "rendered");
     std::vector<Module> runtimes;
     std::vector<std::unique_ptr<Fixture>> held;
-    for (const auto* name : {L"cyberdesktop_mechanical_desk_runtime.dll", L"cyberdesktop_deep_whale_runtime.dll",
-                             L"cyberdesktop_mecha_runtime.dll", L"cyberdesktop_redline_runtime.dll",
-                             L"cyberdesktop_streetlink_runtime.dll"}) {
+    for (const auto* name :
+         {L"cyber_mechanical_desk_runtime.dll", L"cyber_deep_whale_runtime.dll", L"cyber_mecha_runtime.dll",
+          L"cyber_redline_runtime.dll", L"cyber_streetlink_runtime.dll"}) {
         if (std::filesystem::exists(dist / name)) {
             Module loaded(LoadLibraryExW((dist / name).c_str(), nullptr,
                                          LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS));

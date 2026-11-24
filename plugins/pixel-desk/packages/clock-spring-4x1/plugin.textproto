@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.pixeldesk.clock.spring.4x1"
 name: "像素弹簧数字时钟 4×1"
 version: "1.1.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 capabilities: BACKGROUND_COMPUTE

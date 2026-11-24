@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.deepwhale.music.round.8x1"
 name: "Deep鲸 · 圆点阵频谱 8×1"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

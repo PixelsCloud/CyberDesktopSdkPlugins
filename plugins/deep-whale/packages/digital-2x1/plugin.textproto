@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.deepwhale.digital.2x1"
 name: "Deep鲸 · 数字时钟"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 content_padding: 0

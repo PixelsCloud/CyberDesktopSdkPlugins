@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.pixeldesk.air.4x2"
 name: "像素空气质量 4×2"
 version: "1.1.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 content_padding: 0

@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.airquality.mechanical.1x2"
 name: "机械空气质量 2×1"
 version: "1.0.1"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 content_padding: 0

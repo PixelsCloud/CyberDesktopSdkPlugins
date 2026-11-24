@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.particles.fountain-chase.8x2"
 name: "逐浪喷泉 8×2"
 version: "1.11.4"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

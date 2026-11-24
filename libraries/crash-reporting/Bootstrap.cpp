@@ -8,7 +8,7 @@ struct Bootstrap {
         try {
             cybercrash::processReporter();
         } catch (...) {
-            OutputDebugStringW(L"CyberDesktop: crash reporting initialization failed\n");
+            OutputDebugStringW(L"CyberDesk: crash reporting initialization failed\n");
         }
     }
 };

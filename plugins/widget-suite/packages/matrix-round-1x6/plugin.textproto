@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.music.matrix.round.1x6"
 name: "圆点阵频谱 6×1"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

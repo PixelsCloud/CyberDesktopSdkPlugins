@@ -10,6 +10,8 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <initializer_list>
+#include <iterator>
 #include <memory>
 #include <numbers>
 #include <span>
@@ -37,18 +39,229 @@ enum class Formation {
     Scallops,
     TwinIris,
     Arch,
-    FallingWave
+    FallingWave,
+    Heart,
+    Butterfly,
+    Star,
+    Diamond,
+    Crown,
+    Shield,
+    Hourglass,
+    Arrow,
+    Mountains,
+    Tulip,
+    Lotus,
+    Clover,
+    Flame,
+    Teardrop,
+    Eye,
+    Cat,
+    Rabbit,
+    Owl,
+    Bat,
+    Snowflake,
+    BowTie
 };
 
-constexpr std::array kShow{Formation::Halo,     Formation::Ribbon,       Formation::TwinSpirals, Formation::Wings,
-                           Formation::Rosette,  Formation::CrossedBanks, Formation::FigureEight, Formation::Scallops,
-                           Formation::TwinIris, Formation::Arch,         Formation::FallingWave};
+constexpr std::array kShow{
+    Formation::Heart,       Formation::Butterfly,   Formation::Arch,      Formation::Star,      Formation::Diamond,
+    Formation::Ribbon,      Formation::Crown,       Formation::Shield,    Formation::TwinIris,  Formation::Hourglass,
+    Formation::Arrow,       Formation::Wings,       Formation::Mountains, Formation::Tulip,     Formation::Rosette,
+    Formation::Lotus,       Formation::Clover,      Formation::Scallops,  Formation::Flame,     Formation::Teardrop,
+    Formation::TwinSpirals, Formation::Eye,         Formation::Cat,       Formation::Halo,      Formation::Rabbit,
+    Formation::Owl,         Formation::FallingWave, Formation::Bat,       Formation::Snowflake, Formation::FigureEight,
+    Formation::BowTie,      Formation::CrossedBanks};
+
+struct Point {
+    double x, y;
+};
+
+struct Contour {
+    std::array<Point, 17> points{};
+    size_t count;
+
+    constexpr Contour(std::initializer_list<Point> knots) : count(knots.size()) {
+        std::copy(knots.begin(), knots.end(), points.begin());
+    }
+};
+
+// Each open chain traces the left half of a silhouette in order. The existing
+// right bank mirrors it, closing shapes whose endpoints lie on the axis.
+constexpr Contour kContours[] = {
+    {{0, -.48},
+     {-.18, -.77},
+     {-.38, -.91},
+     {-.60, -.91},
+     {-.80, -.77},
+     {-.90, -.53},
+     {-.87, -.27},
+     {-.67, .08},
+     {-.40, .46},
+     {-.16, .75},
+     {0, .92}},  // Heart
+    {{0, -.34},
+     {-.26, -.70},
+     {-.56, -.93},
+     {-.92, -.88},
+     {-1, -.50},
+     {-.64, -.12},
+     {-.36, -.04},
+     {-.68, .10},
+     {-.88, .34},
+     {-.77, .72},
+     {-.49, .83},
+     {-.21, .53},
+     {0, .30}},                                                                                // Butterfly
+    {{0, -.99}, {-.24, -.31}, {-.95, -.30}, {-.42, .15}, {-.64, .84}, {0, .43}},               // Star
+    {{0, -.95}, {-.46, -.48}, {-.94, 0}, {-.46, .48}, {0, .95}},                               // Diamond
+    {{0, -.95}, {-.32, -.27}, {-.94, -.72}, {-.76, .62}, {-.69, .77}, {0, .77}},               // Crown
+    {{0, -.76}, {-.70, -.91}, {-.88, -.56}, {-.82, .03}, {-.64, .48}, {-.38, .76}, {0, .95}},  // Shield
+    {{0, -.89},
+     {-.75, -.89},
+     {-.62, -.56},
+     {-.38, -.30},
+     {-.14, 0},
+     {-.38, .30},
+     {-.62, .56},
+     {-.75, .89},
+     {0, .89}},                                                      // Hourglass
+    {{0, -.99}, {-.84, -.19}, {-.38, -.19}, {-.38, .85}, {0, .85}},  // Arrow
+    {{0, -.98}, {-.41, -.21}, {-.59, -.54}, {-1, .61}, {0, .61}},    // Mountains
+    {{0, -.86}, {-.29, -.55}, {-.68, -.77}, {-.63, -.17}, {-.46, .29}, {-.14, .47}, {-.12, .95}, {0, .95}},  // Tulip
+    {{0, -.80},
+     {-.32, -.38},
+     {-.32, -.07},
+     {-.59, -.41},
+     {-.94, -.31},
+     {-.81, .01},
+     {-.64, .15},
+     {-1, .29},
+     {-.81, .56},
+     {-.51, .66},
+     {0, .65}},  // Lotus
+    {{0, -.55},
+     {-.14, -.84},
+     {-.38, -.92},
+     {-.56, -.74},
+     {-.53, -.38},
+     {-.31, -.11},
+     {-.64, -.36},
+     {-.91, -.21},
+     {-.96, .11},
+     {-.81, .39},
+     {-.55, .50},
+     {-.21, .29},
+     {0, .81}},  // Clover
+    {{0, -.99},
+     {-.19, -.48},
+     {-.48, -.24},
+     {-.48, -.55},
+     {-.73, -.10},
+     {-.75, .28},
+     {-.61, .60},
+     {-.37, .78},
+     {0, .83}},                                                                                              // Flame
+    {{0, -.96}, {-.27, -.51}, {-.52, -.08}, {-.67, .30}, {-.60, .63}, {-.33, .85}, {0, .92}},                // Teardrop
+    {{0, -.51}, {-.38, -.44}, {-.71, -.26}, {-1, 0}, {-.71, .26}, {-.38, .44}, {0, .51}},                    // Eye
+    {{0, -.42}, {-.42, -.44}, {-.80, -.88}, {-.85, -.25}, {-.93, .02}, {-.77, .44}, {-.43, .66}, {0, .71}},  // Cat
+    {{0, -.22},
+     {-.14, -.26},
+     {-.19, -.77},
+     {-.33, -.99},
+     {-.52, -.91},
+     {-.55, -.66},
+     {-.44, -.20},
+     {-.63, .10},
+     {-.62, .48},
+     {-.40, .72},
+     {0, .77}},                                                                                               // Rabbit
+    {{0, -.57}, {-.34, -.66}, {-.68, -.84}, {-.62, -.41}, {-.81, -.05}, {-.70, .47}, {-.45, .78}, {0, .89}},  // Owl
+    {{0, -.38},
+     {-.17, -.39},
+     {-.26, -.77},
+     {-.38, -.39},
+     {-.66, -.68},
+     {-1, -.65},
+     {-.85, .28},
+     {-.65, .10},
+     {-.46, .40},
+     {-.31, .25},
+     {0, .66}},  // Bat
+    {{0, -.98},
+     {-.14, -.64},
+     {-.32, -.73},
+     {-.29, -.47},
+     {-.18, -.22},
+     {-.60, -.49},
+     {-.90, -.39},
+     {-.69, -.17},
+     {-1, 0},
+     {-.69, .17},
+     {-.90, .39},
+     {-.60, .49},
+     {-.18, .22},
+     {-.29, .47},
+     {-.32, .73},
+     {-.14, .64},
+     {0, .98}},                                             // Snowflake
+    {{0, 0}, {-.93, -.65}, {-.77, 0}, {-.93, .65}, {0, 0}}  // Bow tie
+};
+static_assert(std::size(kContours) ==
+              static_cast<size_t>(Formation::BowTie) - static_cast<size_t>(Formation::Heart) + 1);
+static_assert(kShow.size() == static_cast<size_t>(Formation::BowTie) + 1);
+
+std::span<const Point> contour(Formation cue) {
+    if (cue < Formation::Heart) {
+        return {};
+    }
+    const auto& points = kContours[static_cast<size_t>(cue) - static_cast<size_t>(Formation::Heart)];
+    return std::span(points.points).first(points.count);
+}
+
+Point interpolate(Point a, Point b, double t) {
+    return {std::lerp(a.x, b.x, t), std::lerp(a.y, b.y, t)};
+}
+
+Point roundedPoint(std::span<const Point> points, double u) {
+    const double position = std::clamp(u, 0., 1.) * (points.size() - 1);
+    const size_t edge = std::min(size_t(position), points.size() - 2);
+    const double t = position - edge;
+    constexpr double trim = .34;
+    if (t >= trim && t <= 1 - trim) {
+        return interpolate(points[edge], points[edge + 1], t);
+    }
+
+    // Replace each tip with a quadratic tangent to its two incident edges.
+    // The reflected neighbors round the joins between the lighting banks too.
+    const size_t knot = t < trim ? edge : edge + 1;
+    const Point point = points[knot];
+    const Point previous = knot > 0 ? points[knot - 1] : Point{-points[1].x, points[1].y};
+    const Point next = knot + 1 < points.size() ? points[knot + 1] : Point{-points[knot - 1].x, points[knot - 1].y};
+    const Point in = interpolate(point, previous, trim);
+    const Point out = interpolate(point, next, trim);
+    const double curve = (position - knot + trim) / (2 * trim);
+    return interpolate(interpolate(in, point, curve), interpolate(point, out, curve), curve);
+}
 
 struct Aim {
     double x, y, angle, reach;
 };
 
-Aim formation(Formation cue, double u, double time, size_t pairs) {
+Aim formation(Formation cue, std::span<const Point> points, double u, double time, size_t pairs) {
+    if (!points.empty()) {
+        // A wave travels along each chain while the longer beams sweep through
+        // the middle, making a held cue move without losing its silhouette.
+        const double flow = 2 * kPi * u - 1.55 * time;
+        const double wave = std::sin(flow);
+        const auto point = roundedPoint(points, u + .07 * wave * std::sin(kPi * u));
+        const double sway = std::sin(time * (cue == Formation::Butterfly ? 1.8 : .73));
+        const double x = point.x * (1 + .055 * sway + .065 * wave);
+        const double y = point.y + (.04 - .09 * point.x) * std::sin(flow + .9);
+        const double sweep = .5 - .5 * std::cos(.91 * time - (u - .5));
+        const double bend = .47 * wave + .19 * std::sin(2 * flow + .3);
+        return {160 + 108 * x, 84 + 56 * y, std::atan2(y, x - .12) + 2.65 * sweep + bend,
+                .24 + .40 * sweep + .055 * wave};
+    }
     // Offset the samples by half a fixture on closed loops so seams never double up.
     const double sample = (u * (pairs - 1) + .5) / pairs;
     const double theta = kPi * (.5 + sample);
@@ -102,8 +315,9 @@ Aim formation(Formation cue, double u, double time, size_t pairs) {
             const double a = 2 * kPi * u + .73 * time;
             return {77 + 39 * std::sin(a), 27 + 114 * u, .40 + .89 * std::cos(a), .85};
         }
+        default:
+            return {};
     }
-    return {};
 }
 
 std::shared_ptr<const cybercanvas::ImageData> lightTexture(bool ground) {
@@ -169,6 +383,8 @@ void StageLights::draw(cdsdk::Canvas& canvas, const View& view, const RhythmFram
     const size_t cue = size_t(std::fmod(phase, double(kShow.size())));
     const double tween = std::clamp((phase - std::floor(phase) - .64) / .36, 0., 1.);
     const double blend = tween * tween * (3 - 2 * tween);
+    const auto current = kShow[cue], next = kShow[(cue + 1) % kShow.size()];
+    const auto outline = contour(current), nextOutline = contour(next);
     const double bass = rhythm ? rhythm->pulse[0] : 0;
     const double snare = rhythm ? rhythm->pulse[1] : 0;
     const double treble = rhythm ? rhythm->pulse[2] : 0;
@@ -177,8 +393,8 @@ void StageLights::draw(cdsdk::Canvas& canvas, const View& view, const RhythmFram
     auto beams = std::span(storage).first(pairs * 2);
     for (size_t i = 0; i < pairs; ++i) {
         const double u = double(i) / (pairs - 1);
-        const auto a = formation(kShow[cue], u, view.motionSeconds, pairs);
-        const auto b = blend > 0 ? formation(kShow[(cue + 1) % kShow.size()], u, view.motionSeconds, pairs) : a;
+        const auto a = formation(current, outline, u, view.motionSeconds, pairs);
+        const auto b = blend > 0 ? formation(next, nextOutline, u, view.motionSeconds, pairs) : a;
         double level = 0;
         for (size_t band = i * view.count / pairs; band < (i + 1) * view.count / pairs; ++band) {
             level = std::max(level, double(view.levels[band]));

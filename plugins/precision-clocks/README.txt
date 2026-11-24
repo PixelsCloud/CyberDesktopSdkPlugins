@@ -25,4 +25,4 @@ PNG 素材按三张已确认设计拆分，来源、哈希见各包 assets/prove
 缺失素材时仍提供程序绘制的可读表盘。图片、概念图、测试和演示不作为额外运行入口发布。
 专项构建验证：scripts/build-precision-clocks.ps1 -Jobs 10，可加 -Frames 导出实际绘制帧。
 统一发布：scripts/build-all.ps1 -Jobs 10；唯一运行目录 build/dist。
-随包包含 CyberDesktop SDK MIT、sxtwl BSD-3-Clause 许可。
+随包包含 CyberDesk SDK MIT、sxtwl BSD-3-Clause 许可。

@@ -6,7 +6,7 @@ CdResult CD_CALL create(const CdCreateContext* context, CdInstanceApi* output, u
     if (!context || !context->plugin_directory) {
         return CD_ERROR_ARGUMENT;
     }
-    static cdplugin::RuntimeLibrary runtime(context->plugin_directory, L"cyberdesktop_redline_runtime.dll");
+    static cdplugin::RuntimeLibrary runtime(context->plugin_directory, L"cyber_redline_runtime.dll");
     const auto factory = reinterpret_cast<decltype(&cd_redline_create)>(runtime.symbol("cd_redline_create"));
     return factory ? factory(CD_REDLINE_FAMILY, CD_REDLINE_SOURCE, CD_REDLINE_KIND, CD_REDLINE_ROWS, CD_REDLINE_COLUMNS,
                              context, output, size)

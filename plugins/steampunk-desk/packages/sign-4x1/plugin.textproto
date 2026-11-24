@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.steamdesk.sign.4x1"
 name: "蒸汽朋克翻牌招牌 4×1"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 description: "CyberDesktop 蒸汽工坊；做旧黄铜、铜管、铸铁与搪瓷，保留实时服务和原有物理交互。"
@@ -27,7 +27,7 @@ settings_page {
         type: TEXT
         text_editor: MULTILINE
         max_length: 512
-        text_default: "CyberDesktop"
+        text_default: "CyberDesk"
         localized {
             key: "en"
             value { label: "Sign text" }

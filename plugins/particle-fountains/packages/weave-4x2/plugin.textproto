@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.particles.fountain-weave.4x2"
 name: "交织喷泉 4×2"
 version: "1.11.4"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

@@ -64,7 +64,7 @@ The drawing coordinate system is logical pixels. Call `Canvas::frame()`/`render(
 & "$sdk/bin/cd-sdk.exe" inspect 'first-card.cdpkg'
 ```
 
-Import the single `.cdpkg` through CyberDesktop plugin settings. The host verifies package hashes and ABI, extracts declared files, loads the native DLL, and stores per-instance settings/state separately. Keep `plugin.textproto` authoritative in development; generated `descriptor.pb` is rebuilt by CMake. Bump the plugin version when distributing updates, and retain an earlier package and state backup before replacing a deployed version.
+Import the single `.cdpkg` through CyberDesk plugin settings. The host verifies package hashes and ABI, extracts declared files, loads the native DLL, and stores per-instance settings/state separately. Keep `plugin.textproto` authoritative in development; generated `descriptor.pb` is rebuilt by CMake. Bump the plugin version when distributing updates, and retain an earlier package and state backup before replacing a deployed version.
 
 The installed **Canvas Workbench** example adds retained layout, asynchronous PNG resources, Lucide icons, buttons, sliders, keyboard/accessibility, diagnostics and state-restoring hot reload. Its **Component example** setting switches between the original canvas and the four new cards. Each page retains its own model; inactive pages release timers and keyboard registration. Workbench state format 2 includes the four card states and still reads format 1. The cards use exactly the same source as the generator presets. Preview hosts without the optional Lucide service use text fallbacks; the desktop host supplies the real icons.
 

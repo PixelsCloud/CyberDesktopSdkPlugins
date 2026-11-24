@@ -1,4 +1,4 @@
-CyberDesktop Steamworks / 蒸汽工坊
+CyberDesk Steamworks / 蒸汽工坊
 
 完整实现已批准的 45 个规格，统一标签为“蒸汽朋克”，使用独立插件身份与实例设置。
 涵盖点阵时钟、弹簧时钟、滚珠轨道时钟、三款精密表、月历与农历、天气与空气质量、
@@ -26,7 +26,7 @@ CyberDesktop Steamworks / 蒸汽工坊
 风铃使用独立月亮、钟、星与三个挂件、真实连接与拖动；沙漏玻璃和实时砂粒分层。
 保留所有实时读数、数据不可用状态、暂停恢复、媒体按钮、进度条拖动与局部更新。
 
-运行依赖：共享美术规格使用与主 EXE 同级的 cyberdesktop_mecha_runtime.dll 和 assets/fonts/Aeris。
+运行依赖：共享美术规格使用与主 EXE 同级的 cyber_mecha_runtime.dll 和 assets/fonts/Aeris。
 各插件资源、注册、预览与许可证在独立插件目录中，原始概念稿与生成提示词仅保留本地 .design。
 新资源导出：tools/PrepareSuite.py --design-root <本地设计目录> --report <编译目录固定报告>。
 前六款母图导出：tools/PrepareNativeAssets.py --masters <本地母图目录> --report <固定报告>。

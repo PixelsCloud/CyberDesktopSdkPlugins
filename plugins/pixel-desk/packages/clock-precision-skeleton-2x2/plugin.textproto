@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.pixeldesk.clock.precision.skeleton.2x2"
 name: "像素镂空钟 2×2"
 version: "1.1.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 description: "独立像素风外观，奶油白与薄荷绿机框；设置仅影响当前组件。"

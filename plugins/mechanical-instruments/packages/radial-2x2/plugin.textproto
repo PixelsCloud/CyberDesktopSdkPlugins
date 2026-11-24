@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.music.radial.mechanical.2x2"
 name: "机械环形频谱 2×2"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

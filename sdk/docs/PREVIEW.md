@@ -22,7 +22,7 @@ can discard alpha. Encoding is excluded from plugin drawing statistics.
 
 The default is explicitly **mock** data, silent simulated ambient audio, and host-driven timers. `--services none`
 disables data capabilities; required unavailable services fail at creation. For real system/media/weather services,
-install a built package in CyberDesktop or open it in Plugin Studio. The standalone preview does not provide the
+install a built package in CyberDesk or open it in Plugin Studio. The standalone preview does not provide the
 application's live services. Plugin-private network/file access remains its responsibility; mock mode is not a sandbox.
 
 `--mock FILE.json` accepts numeric `cpuPercent`/`gpuPercent` (0–100), `temperature` (−100–100), `humidity` (0–100),
@@ -125,7 +125,7 @@ slot is refreshed. Close an existing preview before restarting its controller. T
 
 `cyberdesktop_add_plugin(... ASSETS art.png subfolder/data.json)` stages changed assets without recompiling the DLL.
 `examples/Workbench.cpp` demonstrates images, keyboard, animation, settings and versioned state. The technical PNG
-fixture is original CyberDesktop artwork, under the SDK MIT license. `tests/PreviewIntegration.ps1` verifies real
+fixture is original CyberDesk artwork, under the SDK MIT license. `tests/PreviewIntegration.ps1` verifies real
 process restart and resource corruption recovery.
 
 ## Plugin catalog images

@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.clock.precision.dress.2x2"
 name: "玫瑰金月相表 2×2"
 version: "1.0.1"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 description: "暖白盘、玫瑰金柳叶指针和实时天文月相，经典正装表风格。"

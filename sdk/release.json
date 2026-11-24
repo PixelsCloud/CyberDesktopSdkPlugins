@@ -18,7 +18,7 @@
     "abseil": "20260107.1#3",
     "utf8Range": "6.33.4",
     "vcpkgBaseline": "b216ddff25a1f432870e6c340ce79357049ef86e",
-    "minimumHost": "CyberDesktop data services build 2026-10-14, C ABI 1, 88-byte query_service extension",
+    "minimumHost": "CyberDesk data services build 2026-10-14, C ABI 1, 88-byte query_service extension",
     "maximumPackageMiB": 256,
     "maximumFileMiB": 64,
     "serviceVersion": 1,

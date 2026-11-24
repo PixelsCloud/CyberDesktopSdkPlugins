@@ -12,7 +12,7 @@
 系统校时跳变直接更新数字；午夜正常进位会重刻所有变化数位。
 静态墙面按实际 DPI 缓存，字形与碎屑路径复用，仅申请所属插件的局部刷新。
 
-本插件基于 CyberDesktop SDK / CyberCanvas / Box2D，许可随包附带。
+本插件基于 CyberDesk SDK / CyberCanvas / Box2D，许可随包附带。
 
 使用：在主程序的“桌面控件”中搜索“砖刻时钟”，添加到桌面。
 专项构建与验证：PowerShell 7 执行 scripts/build-brick-clock.ps1 -Jobs 10。

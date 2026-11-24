@@ -75,7 +75,7 @@ std::vector<Page> pages(std::string_view text) {
 }
 
 Model::Model() {
-    text(pages("CyberDesktop"), true);
+    text(pages("CyberDesk"), true);
 }
 
 void Model::text(std::vector<Page> value, bool animate) {

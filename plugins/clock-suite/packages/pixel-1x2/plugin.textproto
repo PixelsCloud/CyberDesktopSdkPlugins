@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.clock.pixel.1x2"
 name: "像素时钟 2×1"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

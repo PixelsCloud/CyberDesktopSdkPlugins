@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.music.space-creature"
 name: "太空生物"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 preview: "preview.png"

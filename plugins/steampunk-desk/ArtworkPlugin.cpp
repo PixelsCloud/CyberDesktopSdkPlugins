@@ -18,7 +18,7 @@ CdResult CD_CALL create(const CdCreateContext* context, CdInstanceApi* output, u
                                                                            CD_STEAM_DESK_ID, "1.0.0");
     return result == CD_OK ? api.create(context, output, size) : result;
 #else
-    static cdplugin::RuntimeLibrary runtime(context->plugin_directory, L"cyberdesktop_mecha_runtime.dll");
+    static cdplugin::RuntimeLibrary runtime(context->plugin_directory, L"cyber_mecha_runtime.dll");
     const auto factory = reinterpret_cast<decltype(&cd_artwork_create)>(runtime.symbol("cd_artwork_create"));
     return factory ? factory(CD_STEAM_FAMILY, CD_STEAM_SOURCE, CD_STEAM_KIND, CD_STEAM_ROWS, CD_STEAM_COLUMNS, context,
                              output, size)

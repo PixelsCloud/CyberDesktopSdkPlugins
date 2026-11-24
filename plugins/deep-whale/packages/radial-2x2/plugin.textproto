@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.deepwhale.radial.2x2"
 name: "Deep鲸 · 环形频谱 2×2"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

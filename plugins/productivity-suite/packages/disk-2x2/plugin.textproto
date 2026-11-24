@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.disk.2x2"
 name: "磁盘空间 2×2"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

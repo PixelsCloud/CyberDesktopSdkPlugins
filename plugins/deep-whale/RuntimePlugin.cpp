@@ -6,7 +6,7 @@ CdResult CD_CALL create(const CdCreateContext* context, CdInstanceApi* output, u
     if (!context || !context->plugin_directory) {
         return CD_ERROR_ARGUMENT;
     }
-    static cdplugin::RuntimeLibrary runtime(context->plugin_directory, L"cyberdesktop_deep_whale_runtime.dll");
+    static cdplugin::RuntimeLibrary runtime(context->plugin_directory, L"cyber_deep_whale_runtime.dll");
     const auto factory = reinterpret_cast<decltype(&cd_deep_whale_create)>(runtime.symbol("cd_deep_whale_create"));
     return factory ? factory(CD_DEEP_FAMILY, CD_DEEP_SOURCE, CD_DEEP_KIND, CD_DEEP_ROWS, CD_DEEP_COLUMNS, context,
                              output, size)

@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.music.spectrum.mechanical.1x4"
 name: "机械柱状频谱 4×1"
 version: "1.0.4"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

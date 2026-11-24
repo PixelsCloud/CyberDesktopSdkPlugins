@@ -1,7 +1,7 @@
 id: "org.cyberdesktop.sdk.physics-sandbox"
 name: "Gravity Sandbox"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 description: "Drag, drop and stack colorful balls, or suspend one from a spring. Fixed-step Box2D physics, pause, reduced motion and debugging."

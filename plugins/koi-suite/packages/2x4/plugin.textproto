@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.koi.2x4"
 name: "锦鲤池 4×2"
 version: "1.1.8"
-author: "CyberDesktop / argonaut (procedural fish)"
+author: "CyberDesk / argonaut (procedural fish)"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

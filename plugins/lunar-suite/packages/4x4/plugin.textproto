@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.calendar.lunar.4x4"
 name: "农历 4×4"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

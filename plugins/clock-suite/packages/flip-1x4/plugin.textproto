@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.clock.flip.1x4"
 name: "翻页卡片时钟 4×1"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

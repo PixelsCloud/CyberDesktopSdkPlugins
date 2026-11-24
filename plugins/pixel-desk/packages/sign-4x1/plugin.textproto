@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.pixeldesk.sign.4x1"
 name: "像素翻牌招牌 4×1"
 version: "1.1.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 description: "十二格独立翻牌，支持自定义文字、完整字符分页和点击切换。"
@@ -27,7 +27,7 @@ settings_page {
         type: TEXT
         text_editor: MULTILINE
         max_length: 512
-        text_default: "CyberDesktop"
+        text_default: "CyberDesk"
         localized {
             key: "en"
             value { label: "Sign text" }

@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.particles.fountain-blossom.4x2"
 name: "旋转花冠 4×2"
 version: "1.7.1"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

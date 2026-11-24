@@ -1,4 +1,4 @@
-CyberDesktop Physics Toys 1.2.0
+CyberDesk Physics Toys 1.2.0
 
 Wind chime: cartoon moon, bell and star with articulated tails. Drag a charm;
 double-click to pluck. Gentle wind is optional. This version has no audio.

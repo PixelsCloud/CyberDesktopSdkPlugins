@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.mechanicaldesk.clock.flip.4x2"
 name: "机械翻页卡片时钟 4×2"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 content_padding: 0

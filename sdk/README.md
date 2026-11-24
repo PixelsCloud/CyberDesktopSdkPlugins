@@ -1,4 +1,4 @@
-# CyberDesktop SDK 1.4.0
+# CyberDesk SDK 1.4.0
 
 Native Windows x64 plugins, CyberCanvas 1.2 and C ABI 1. Plugins use protobuf `.cdpkg` archives;
 shared theme runtimes/fonts/atlases are delivered with the declared public distribution. See [plugin builds](../plugins/README.md).

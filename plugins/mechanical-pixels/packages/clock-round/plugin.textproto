@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.clock.mechanical.pixel.round.4x1"
 name: "机械圆点阵时钟 4×1"
 version: "1.0.1"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 content_padding: 0

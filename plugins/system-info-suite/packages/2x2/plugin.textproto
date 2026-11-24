@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.systeminfo.2x2"
 name: "系统监控 2×2"
 version: "1.1.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

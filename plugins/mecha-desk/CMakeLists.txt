@@ -15,7 +15,7 @@ target_link_libraries(cd_mecha_runtime PRIVATE
   cd_mechanical_calendar_core cd_mechanical_hourglass_core cd_mechanical_sign_core
   cd_clock_core cd_koi_core cd_ambience_core cd_brick_clock_core cd_widget_core cd_weather_core cd_air_core cd_lunar_core cd_productivity_core cd_monitor_core
   nlohmann_json::nlohmann_json)
-set_target_properties(cd_mecha_runtime PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}" OUTPUT_NAME cyberdesktop_mecha_runtime
+set_target_properties(cd_mecha_runtime PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}" OUTPUT_NAME cyber_mecha_runtime
   MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
 
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/catalog.json" catalog)

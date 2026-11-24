@@ -1,4 +1,4 @@
-CyberDesktop Weather 1.0.1 — Windows x64 /MT, C ABI 1
+CyberDesk Weather 1.0.1 — Windows x64 /MT, C ABI 1
 
 天气 2×1 / 4×1 / 4×2（列×行）。当前温度、天气状态和预报；大尺寸额外显示体感、湿度和风速。
 “机械天气”为独立插件，可在控件列表搜索“机械”后添加。

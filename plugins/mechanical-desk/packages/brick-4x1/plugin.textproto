@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.mechanicaldesk.brick.4x1"
 name: "机械砖刻时钟 4×1"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 description: "精密机械独立组件；拉丝钢与黄铜结构，设置仅影响当前实例。"

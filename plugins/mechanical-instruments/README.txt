@@ -1,4 +1,4 @@
-CyberDesktop 独立机械仪表插件 — Windows x64 /MT / C ABI 1
+CyberDesk 独立机械仪表插件 — Windows x64 /MT / C ABI 1
 
 在桌面控件列表中直接添加“机械系统监控”“机械网速”“机械磁盘”“机械番茄钟”
 “机械天气”或“机械音乐控制”。每个尺寸为独立插件，拥有独立 ID、模块、描述、预览和 .cdpkg。

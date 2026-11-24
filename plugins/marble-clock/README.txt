@@ -26,5 +26,5 @@
 专项验证：PowerShell 7 执行 scripts/build-marble-clock.ps1 -Jobs 10，可加 -Performance。
 统一发布：scripts/build-all.ps1 -Jobs 10，唯一运行目录 build/dist。
 
-基于 CyberDesktop SDK / CyberCanvas / Box2D，相关 MIT 许可随包附带。
+基于 CyberDesk SDK / CyberCanvas / Box2D，相关 MIT 许可随包附带。
 PNG 素材来源与哈希见 assets/NOTICE.txt、assets/provenance.json；素材不会改变滚珠碰撞形状和轨道几何。

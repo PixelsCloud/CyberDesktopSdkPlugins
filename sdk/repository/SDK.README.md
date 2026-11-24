@@ -1,4 +1,4 @@
-# CyberDesktop SDK source
+# CyberDesk SDK source
 
 This SDK-only export retains `sdk/`, its public shared libraries and declared
 resources. Private application code, user data and plugin implementations are not

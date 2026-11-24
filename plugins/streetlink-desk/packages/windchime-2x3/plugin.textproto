@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.streetlink.windchime.2x3"
 name: "STREETLINK · 磁浮共振立柱"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 capabilities: BACKGROUND_COMPUTE

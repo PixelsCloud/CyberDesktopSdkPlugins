@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.mecha.brick.4x1"
 name: "机甲 · 砖刻时钟"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 description: "扁平砖墙上的凹雕时分秒。只重刻变化的数字，Box2D 砖屑随重力下落、碰撞和堆积。双击重播雕刻。"

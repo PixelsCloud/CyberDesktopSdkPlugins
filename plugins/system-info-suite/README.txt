@@ -1,4 +1,4 @@
-CyberDesktop System Info 1.1.0 · Windows x64 /MT
+CyberDesk System Info 1.1.0 · Windows x64 /MT
 
 默认系统监控保留 4×1、2×2（宽×高）；2×1 已退役。机械及其他主题的系统监控独立保留。
 4×1 横排显示 CPU、内存、GPU、CPU 温度；2×2 按同样顺序分成两行两列。

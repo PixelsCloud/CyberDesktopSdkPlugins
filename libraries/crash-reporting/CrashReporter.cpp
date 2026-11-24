@@ -98,7 +98,7 @@ void retainNewest(const std::filesystem::path& directory, bool alreadyLocked = f
             }
         }
     } catch (...) {
-        OutputDebugStringW(L"CyberDesktop crash retention failed; dump preserved\n");
+        OutputDebugStringW(L"CyberDesk crash retention failed; dump preserved\n");
     }
 }
 

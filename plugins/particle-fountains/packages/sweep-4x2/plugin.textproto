@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.particles.fountain-sweep.4x2"
 name: "摇摆水束 4×2"
 version: "1.7.1"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

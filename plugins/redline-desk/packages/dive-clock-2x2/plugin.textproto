@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.redline.dive.clock.2x2"
 name: "RedLine · 机械潜水表 2×2"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 description: "RedLine 潜水表，朱红表圈与实时日期，支持流畅及机械微步走秒。"

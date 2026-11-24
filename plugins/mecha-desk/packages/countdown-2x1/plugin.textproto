@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.mecha.countdown.2x1"
 name: "机甲 · 倒数日"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 content_padding: 0

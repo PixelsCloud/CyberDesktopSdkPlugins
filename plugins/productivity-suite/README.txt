@@ -1,8 +1,8 @@
-CyberDesktop Productivity 1.0 — Windows x64 /MT, C ABI 1
+CyberDesk Productivity 1.0 — Windows x64 /MT, C ABI 1
 
 12 fixed rectangular layouts: timer, tasks, countdown, network, disk, notes, RSS.
 Each instance has independent bilingual settings and external selectable fonts.
-Install the self-contained .cdpkg through CyberDesktop's plugin settings.
+Install the self-contained .cdpkg through CyberDesk's plugin settings.
 
 Mechanical network, storage and focus timers are separate plugins supplied by
 plugins/mechanical-instruments, with their own IDs, modules, previews and packages.

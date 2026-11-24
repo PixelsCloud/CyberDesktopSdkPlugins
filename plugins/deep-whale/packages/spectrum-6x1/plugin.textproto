@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.deepwhale.spectrum.6x1"
 name: "Deep鲸 · 柱状频谱"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

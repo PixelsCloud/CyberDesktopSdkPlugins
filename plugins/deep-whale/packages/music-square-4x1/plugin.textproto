@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.deepwhale.music.square.4x1"
 name: "Deep鲸 · 方点阵频谱 4×1"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

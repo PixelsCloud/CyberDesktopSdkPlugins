@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.mecha.monitor.4x1"
 name: "机甲 · 系统监控 4×1"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 content_padding: 0

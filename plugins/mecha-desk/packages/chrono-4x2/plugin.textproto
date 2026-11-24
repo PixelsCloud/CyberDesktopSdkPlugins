@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.mecha.chrono.4x2"
 name: "机甲 · 白隼胸甲计时核心"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 content_padding: 0

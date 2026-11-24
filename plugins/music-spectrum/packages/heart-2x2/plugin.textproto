@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.music.heart-spectrum.2x2"
 name: "心弦回旋 2×2"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 layouts {

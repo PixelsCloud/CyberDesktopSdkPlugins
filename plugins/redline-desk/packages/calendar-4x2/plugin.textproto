@@ -1,7 +1,7 @@
 id: "com.cyberdesktop.redline.calendar.4x2"
 name: "RedLine · 机械月历 4×2"
 version: "1.0.0"
-author: "CyberDesktop"
+author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 content_padding: 0
