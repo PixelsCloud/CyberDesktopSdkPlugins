@@ -45,28 +45,39 @@ bool Canvas::render(Spec, const cdsdk::Settings& settings, const Spectrum& spect
         frame, safe,
         [&](auto& canvas) {
             const auto area = skin_->region("plot");
-            const unsigned count = skin_->columns() * 8 - 1;
+            constexpr unsigned rodsPerColumn = 10;
+            const unsigned count = skin_->columns() * rodsPerColumn - 1;
             D2D1_MATRIX_3X2_F transform{};
             canvas.target->GetTransform(&transform);
             const double pitch = area.width / count, diameter = std::min(pitch * .65, area.height * .16);
             const double pixelAspect = transform._22 / transform._11;
             const double ballWidth = diameter * pixelAspect;
+            const double bottom = area.y + area.height;
+            const double travel = area.height - diameter;
+            const double bandStep = double(Spectrum::count - 1) / (count - 1);
+            const bool showPeaks = settings.at("peaks").integer != 0;
+            // Every column shares the same two sprites and decode sizes.
+            cybercanvas::Rect rodBounds{0, area.y + diameter, pitch * .34, travel};
+            cybercanvas::Rect ballBounds{0, 0, ballWidth, diameter};
+            const auto rod = skin_->preparePart(canvas, "rod", rodBounds);
+            const auto ball = showPeaks ? skin_->preparePart(canvas, "ball", ballBounds) : nullptr;
             for (unsigned i = 0; i < count; ++i) {
-                const double p = double(i) * (Spectrum::count - 1) / (count - 1);
+                const double p = i * bandStep;
                 const double level = std::clamp(double(spectrum.sample(p)), 0., 1.);
-                const double peak = std::clamp(double(spectrum.sample(p, true)), 0., 1.);
                 const double x = area.x + (i + .5) * pitch;
-                const double bottom = area.y + area.height;
-                const double h = std::max(2., (area.height - diameter) * level);
-                canvas.clipped({x - pitch / 2, bottom - h, pitch, h}, [&] {
-                    skin_->part(canvas, "rod",
-                                {x - pitch * .17, area.y + diameter, pitch * .34, area.height - diameter});
-                });
+                if (rod) {
+                    const double h = std::max(2., travel * level);
+                    rodBounds.x = x - rodBounds.width / 2;
+                    canvas.clipped({x - pitch / 2, bottom - h, pitch, h}, [&] {
+                        canvas.image(*rod, rodBounds, {.fit = cybercanvas::ImageFit::Stretch, .clip = false});
+                    });
+                }
                 canvas.box(x - pitch * .26, bottom - 3, pitch * .52, 6, 1, mechanicaldesk::kBrass);
-                if (settings.at("peaks").integer) {
-                    skin_->part(
-                        canvas, "ball",
-                        {x - ballWidth / 2, bottom - diameter - (area.height - diameter) * peak, ballWidth, diameter});
+                if (ball) {
+                    const double peak = std::clamp(double(spectrum.sample(p, true)), 0., 1.);
+                    ballBounds.x = x - ballWidth / 2;
+                    ballBounds.y = bottom - diameter - travel * peak;
+                    canvas.image(*ball, ballBounds, {.fit = cybercanvas::ImageFit::Stretch, .clip = false});
                 }
             }
         },

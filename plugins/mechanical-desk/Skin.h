@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <memory>
 #include <set>
 
 namespace mechanicaldesk {
@@ -50,6 +51,7 @@ public:
     bool save(const std::filesystem::path& path, const CdFrame& frame);
     void backdrop(Canvas& canvas);
     void backdrop(Canvas& canvas, double scale);
+    std::shared_ptr<const cybercanvas::ImageData> preparePart(Canvas& canvas, std::string_view name, Rect& destination);
     void part(Canvas& canvas, std::string_view name, Rect destination = {});
     void sprite(Canvas& canvas, std::string_view name, Rect area, double fraction = 1);
     void label(Canvas& canvas, const std::wstring& value, Rect area, double size, uint32_t color = kIvory,

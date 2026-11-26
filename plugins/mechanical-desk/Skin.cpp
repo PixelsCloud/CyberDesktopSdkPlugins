@@ -181,16 +181,21 @@ void Skin::request(Canvas& canvas, const std::string& name, const Part& part, Re
     images_.poll();
 }
 
-void Skin::part(Canvas& canvas, std::string_view name, Rect destination) {
+std::shared_ptr<const cybercanvas::ImageData> Skin::preparePart(Canvas& canvas, std::string_view name,
+                                                                Rect& destination) {
     const auto found = parts_.find(name);
     if (found == parts_.end()) {
-        return;
+        return {};
     }
     if (destination.width <= 0 || destination.height <= 0) {
         destination = found->second.destination;
     }
     request(canvas, found->first, found->second, destination);
-    if (const auto image = images_.get(found->first).image) {
+    return images_.get(found->first).image;
+}
+
+void Skin::part(Canvas& canvas, std::string_view name, Rect destination) {
+    if (const auto image = preparePart(canvas, name, destination)) {
         if (name == "body") {
             canvas.imageAligned(*image, destination, {.fit = cybercanvas::ImageFit::Stretch, .clip = false});
         } else {
