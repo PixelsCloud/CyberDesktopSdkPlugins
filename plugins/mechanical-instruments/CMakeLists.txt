@@ -54,6 +54,9 @@ foreach(index RANGE 0 ${last})
      (family STREQUAL "network" AND columns EQUAL 4))
     set(art_family "${folder}")
   endif()
+  if(family STREQUAL "spectrum")
+    set(art_family "spectrum-1x4")
+  endif()
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../${suite}/licenses")
     list(APPEND extra COMMAND ${CMAKE_COMMAND} -E copy_directory
       "${CMAKE_CURRENT_SOURCE_DIR}/../${suite}/licenses" "${input}/licenses")
@@ -78,8 +81,12 @@ foreach(index RANGE 0 ${last})
         "${input}/assets/mechanical")
     if(family STREQUAL "player")
       list(APPEND extra COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${CMAKE_CURRENT_SOURCE_DIR}/assets/player/arm.png"
+        "${CMAKE_CURRENT_SOURCE_DIR}/assets/player/seek.png"
         "${CMAKE_CURRENT_SOURCE_DIR}/assets/player/vinyl.png" "${input}/assets/mechanical")
+      if(rows EQUAL 2 AND columns EQUAL 4)
+        list(APPEND extra COMMAND ${CMAKE_COMMAND} -E copy_if_different
+          "${CMAKE_CURRENT_SOURCE_DIR}/assets/player/arm.png" "${input}/assets/mechanical")
+      endif()
     endif()
     if(family STREQUAL "album")
       list(APPEND extra COMMAND ${CMAKE_COMMAND} -E copy_if_different

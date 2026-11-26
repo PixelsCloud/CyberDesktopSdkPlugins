@@ -57,10 +57,11 @@ void modelTests() {
     model.advance(.05);
     check(model.progress(0) > 0 && model.progress(1) == 0, "flaps start in staggered order");
     settle(model);
-    check(!model.active() && model.after() == pages("CyberDesk").front() && model.power() == 0,
+    check(!model.active() && model.after() == pages("CYBERDESKTOP").front() && model.power() == 0,
           "startup lands on final text and stops the motor");
-    model.text(pages("CybeRDesk"), true);
-    check(model.progress(0) == 1 && model.progress(4) == 0 && model.duration() < .8,
+    check(pages("CyberDesk").front() == model.after(), "saved legacy brand names use the new display name");
+    model.text(pages("CYBERdESKTOP"), true);
+    check(model.progress(0) == 1 && model.progress(5) == 0 && model.duration() < .8,
           "editing moves only changed flaps");
     settle(model);
     model.request();

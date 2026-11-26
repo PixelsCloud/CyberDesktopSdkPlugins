@@ -1,5 +1,23 @@
 [
   {
+    "id": "com.cyberdesktop.mechanicaldesk.spectrum.4x1",
+    "folder": "spectrum-4x1",
+    "name": "机械细杆频谱 4×1",
+    "family": "spectrum",
+    "kind": "spectrum",
+    "columns": 4,
+    "rows": 1,
+    "version": "1.0.0",
+    "source": "plugins/widget-suite/packages/spectrum-1x4/plugin.textproto",
+    "sourceId": "com.cyberdesktop.spectrum",
+    "board": 9,
+    "slot": 4,
+    "tags": [
+      "机械",
+      "精密机械"
+    ]
+  },
+  {
     "id": "com.cyberdesktop.mechanicaldesk.spectrum.6x1",
     "folder": "spectrum-6x1",
     "name": "机械柱状频谱 6×1",

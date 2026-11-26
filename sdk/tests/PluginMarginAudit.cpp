@@ -46,9 +46,19 @@ void require(bool value, const std::string& message) {
 class Accelerated {
 public:
     Accelerated() {
+        rebuild();
+    }
+
+    void rebuild() {
+        cybercanvas::ComPtr<ID3D11Device> device;
+        cybercanvas::ComPtr<ID3D11DeviceContext> context;
         cybercanvas::require(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr,
                                                D3D11_CREATE_DEVICE_BGRA_SUPPORT, nullptr, 0, D3D11_SDK_VERSION,
-                                               device_.GetAddressOf(), nullptr, context_.GetAddressOf()));
+                                               device.GetAddressOf(), nullptr, context.GetAddressOf()));
+        surface_.reset();
+        staging_.Reset();
+        device_ = std::move(device);
+        context_ = std::move(context);
     }
 
     bool render(cdsdk::NativeInstance& instance, unsigned width, unsigned height, double dpi,
@@ -301,6 +311,13 @@ Json audit(const Json& entry, const std::filesystem::path& dist, const std::file
                 std::this_thread::sleep_for(std::chrono::milliseconds(5));
             }
             require(settled, "Image layers did not settle; failed=" + std::to_string(failures));
+            if (accelerated && entry.value("rebuildGpu", false)) {
+                // Keep the plugin instance and its caches while recreating the host device.
+                accelerated->rebuild();
+                require(accelerated->render(instance, pixelWidth, pixelHeight, dpi, pixels) &&
+                            margins(pixels, pixelWidth, pixelHeight, 128).is_object(),
+                        "Plugin did not render after the GPU device was rebuilt");
+            }
             Json capture{{"cellWidth", cell}, {"cellHeight", cell * 5 / 4}, {"width", width}, {"height", height}};
             capture["dpi"] = dpi;
             capture["backend"] = accelerated ? "hardware-gpu" : "cpu";

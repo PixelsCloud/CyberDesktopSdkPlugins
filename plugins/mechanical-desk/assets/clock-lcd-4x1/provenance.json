@@ -1,11 +1,12 @@
 {
   "tool": "built-in imagegen",
-  "nativePixelsUnmodified": true,
-  "designSource": "design/mechanical-desk-suite/supplement-12.art.png",
+  "nativePixelsUnmodified": false,
+  "designSource": ".design/mechanical-desk-suite/wide-instrument-refresh/clock-lcd-4x1.png",
+  "sourceSha256": "0d003feacdc42a112610ae9008100dfa6e60c783a905f7b4c35a396be296a7e1",
   "materials": [
     {
       "file": "body.png",
-      "sha256": "192e66749fa094775a2079f59002092c212d847e34c9e2b516992cb811f990c4"
+      "sha256": "6b933bc58b74a3027503a055c8c94a51f490e1d06a8e1c458f2ad73972427628"
     }
   ]
 }

@@ -119,21 +119,6 @@ settings_page {
         }
     }
     fields {
-        id: "date"
-        label: "显示日期"
-        type: TOGGLE
-        section: "信息"
-        bool_default: false
-        localized {
-            key: "en"
-            value { label: "Show date" description: "Affects only this instance." section: "Information" }
-        }
-        localized {
-            key: "zh-TW"
-            value { label: "顯示日期" section: "資訊" }
-        }
-    }
-    fields {
         id: "weekday"
         label: "显示星期"
         type: TOGGLE
@@ -146,39 +131,6 @@ settings_page {
         localized {
             key: "zh-TW"
             value { label: "顯示星期" section: "資訊" }
-        }
-    }
-    fields {
-        id: "date_format"
-        label: "日期格式"
-        type: CHOICE
-        section: "信息"
-        choices {
-            value: "auto"
-            label: "随空间自动调整"
-            localized_labels { key: "en" value: "Automatic" }
-            localized_labels { key: "zh-TW" value: "隨空間自動調整" }
-        }
-        choices {
-            value: "short"
-            label: "月 / 日"
-            localized_labels { key: "en" value: "Month / day" }
-            localized_labels { key: "zh-TW" value: "月 / 日" }
-        }
-        choices {
-            value: "long"
-            label: "年月日"
-            localized_labels { key: "en" value: "Year / month / day" }
-            localized_labels { key: "zh-TW" value: "年月日" }
-        }
-        text_default: "auto"
-        localized {
-            key: "en"
-            value { label: "Date format" description: "Affects only this instance." section: "Information" }
-        }
-        localized {
-            key: "zh-TW"
-            value { label: "日期格式" section: "資訊" }
         }
     }
     fields {

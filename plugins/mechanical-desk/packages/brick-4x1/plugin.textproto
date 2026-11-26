@@ -18,7 +18,7 @@ layouts {
 footprint_rules { min_cells: 4 max_cells: 4 max_columns: 4 max_rows: 1 }
 settings_page {
     title: "砖刻时钟"
-    description: "24 小时时分秒。数字变化时局部凿刻，砖屑落到下沿后淡出。隐藏时暂停，恢复时直接校准当前时间。"
+    description: "显示 24 小时时分秒和本地日期。变化的数字先碎裂，再刻出新数字，碎屑落入下方托槽。隐藏时暂停。"
 
     fields {
         id: "animate"
@@ -57,7 +57,7 @@ settings_page {
         key: "en"
         value {
             title: "Brick-carved Clock"
-            description: "A 24-hour carved brick clock. Only changed digits are carved. Box2D chips fall and settle on the ledge. Double-click to replay."
+            description: "Shows local time and date. Changed digits break apart before the new digits are carved. Debris falls into the tray. Double-click to replay."
         }
     }
 }

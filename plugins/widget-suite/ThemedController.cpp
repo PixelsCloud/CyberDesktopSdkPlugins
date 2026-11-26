@@ -486,15 +486,18 @@ void CD_CALL tick(void* pointer, uint64_t) noexcept {
             }
             self.redraw();
         } else if (self.spec.kind == Kind::Player) {
-            const int64_t position = int64_t(mediaPosition(self.media, now));
+            const double position = mediaPosition(self.media, now);
+            const auto wholeSeconds = int64_t(position);
             const bool spinning =
                 self.media.status == CD_MEDIA_PLAYING && !self.media.source.empty() && recordMotion(self);
             if (spinning) {
                 self.media.recordDegrees = std::fmod(self.media.recordDegrees + seconds * 18, 360.0);
-                advanceTonearm(self.media, seconds, mediaPosition(self.media, now));
+                if (self.spec.mechanical && self.spec.rows == 2 && self.spec.columns == 4) {
+                    advanceTonearm(self.media, seconds, position);
+                }
             }
-            if (spinning || (self.settings.at("show_progress").integer && position != self.shownPosition)) {
-                self.shownPosition = position;
+            if (spinning || (self.settings.at("show_progress").integer && wholeSeconds != self.shownPosition)) {
+                self.shownPosition = wholeSeconds;
                 self.redraw();
             }
             playerTimer(self);

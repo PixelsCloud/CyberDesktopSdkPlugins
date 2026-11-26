@@ -1,11 +1,12 @@
 {
   "tool": "built-in imagegen",
-  "nativePixelsUnmodified": true,
-  "designSource": "design/mechanical-desk-suite/supplement-11.art.png",
+  "nativePixelsUnmodified": false,
+  "designSource": ".design/mechanical-desk-suite/wide-instrument-refresh/clock-flip-4x2.png",
+  "sourceSha256": "183e16c453f9c42bd842914f017ff91c9cc537bfa93e38f5f5949c95e320a248",
   "materials": [
     {
       "file": "body.png",
-      "sha256": "e16ae4840ce7b05b3136ef89d498ab8247e54748b446278acc7fa1e33e132621"
+      "sha256": "9180b3422e514814b99425ed276cbe7b0876f3a0b148a3f3dc24b8ffa7cfde23"
     }
   ]
 }

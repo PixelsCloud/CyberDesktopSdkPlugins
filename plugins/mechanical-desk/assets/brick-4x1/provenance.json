@@ -1,11 +1,11 @@
 {
   "tool": "built-in imagegen",
-  "nativePixelsUnmodified": true,
-  "designSource": "design/mechanical-desk-suite/supplement-12.art.png",
+  "nativePixelsUnmodified": false,
+  "designSource": "Original brushed-steel brick clock enclosure, 2026-11-25",
   "materials": [
     {
       "file": "body.png",
-      "sha256": "192e66749fa094775a2079f59002092c212d847e34c9e2b516992cb811f990c4"
+      "sha256": "3e9ce4d6f3a2ee1d679e8996a7b1a1546d558f5c3352ba2d81e50ad75e65c2b0"
     }
   ]
 }

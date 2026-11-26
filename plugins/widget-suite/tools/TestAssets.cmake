@@ -12,7 +12,7 @@ foreach(size 1x4 2x2 2x4)
         COMMAND ${CMAKE_COMMAND} -E make_directory "${destination}"
         COMMAND ${CMAKE_COMMAND} -E copy_directory "${widget_test_art}/${folder}" "${destination}"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${widget_test_art}/player/arm.png" "${widget_test_art}/player/vinyl.png" "${destination}")
+            "${widget_test_art}/player/seek.png" "${widget_test_art}/player/vinyl.png" "${destination}")
 endforeach()
 set(destination "$<TARGET_FILE_DIR:cd_widget_tests>/plugins/com.cyberdesktop.album.mechanical.2x4/assets/mechanical")
 list(APPEND widget_test_recipes

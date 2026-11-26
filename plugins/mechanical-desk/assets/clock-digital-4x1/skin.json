@@ -4,20 +4,31 @@
   "columns": 4,
   "rows": 1,
   "imageSize": [
-    1536,
-    1024
+    896,
+    243
   ],
   "crop": [
-    27,
-    281,
-    539,
-    174
+    0,
+    0,
+    896,
+    243
   ],
   "inset": 6.25,
-  "regions": {},
-  "originalArtwork": "supplement-11.art.png",
-  "originalSha256": "e16ae4840ce7b05b3136ef89d498ab8247e54748b446278acc7fa1e33e132621",
-  "board": 11,
-  "slot": 1,
-  "nativePixelsUnmodified": true
+  "regions": {
+    "time": [
+      118,
+      73,
+      376,
+      88
+    ],
+    "date": [
+      519,
+      73,
+      255,
+      88
+    ]
+  },
+  "originalArtwork": "clock-digital-4x1.png",
+  "originalSha256": "29a322ba1976e8028eac9338254feb6dbb22edfc15c53b6a738801338df8a490",
+  "nativePixelsUnmodified": false
 }

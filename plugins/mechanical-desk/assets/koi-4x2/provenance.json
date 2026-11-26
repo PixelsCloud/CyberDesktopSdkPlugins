@@ -9,7 +9,17 @@
     },
     {
       "file": "water.png",
-      "sha256": "06183276e1f229ef7bf35e22e1ed16dcad5716a3839f70f83d6dee08e7c16d73"
+      "sha256": "c32a4943c099d62609d53c53bd516c1e3712ccbd178314f6bd7427c67f9d24b4"
+    },
+    {
+      "file": "lotus-leaf.png",
+      "sha256": "b5499649c98b4cc1a93b4855580a4674ce2670e188269ebd44073162adb8ed73",
+      "tool": "built-in imagegen"
+    },
+    {
+      "file": "lotus-flower.png",
+      "sha256": "efa95155fe9c2ae3df1a25030409add2939ebe0b8cae71b37ee10a0449052620",
+      "tool": "built-in imagegen"
     }
   ]
 }

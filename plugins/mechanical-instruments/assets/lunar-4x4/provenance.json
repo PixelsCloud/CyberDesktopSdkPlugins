@@ -1,21 +1,22 @@
 {
-  "generator": "OpenAI image_gen",
-  "reference": "design/mechanical-lunar-calendar-concept.png",
-  "prompts": "design/mechanical-lunar-calendar-assets.prompt.txt",
+  "generator": "Built-in image_gen",
+  "original": "exec-2d8a6c9b-ea35-48f9-ae50-994e7605f3d7.png",
+  "designSource": ".design/mechanical-desk-suite/wide-instrument-refresh/lunar-4x4.png",
+  "artworkRegion": [
+    18,
+    9,
+    1118,
+    1375
+  ],
+  "sha256": "a114def469a6498186ffa81ff99f69a4c576f4fce9332ce0ed85f17b7657e661",
   "files": [
     {
       "file": "body.png",
-      "width": 1222,
-      "height": 1287,
-      "bounds": [
-        44,
-        23,
-        1178,
-        1261
-      ],
-      "bytes": 2151326,
-      "sha256": "bccb6a27cd6a4e801028e477eff541f3e2b31cf9fd3cc9ba09065719b52ed621",
-      "source": "exec-86260c64-3827-4b30-8227-ebe506d852f8.png"
+      "width": 928,
+      "height": 1152,
+      "bytes": 1228322,
+      "sha256": "a114def469a6498186ffa81ff99f69a4c576f4fce9332ce0ed85f17b7657e661"
     }
-  ]
+  ],
+  "purpose": "Flush brushed-steel housing with a taller date recess. Calendar content and controls are rendered live."
 }

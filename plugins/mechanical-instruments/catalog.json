@@ -245,6 +245,40 @@
     ]
   },
   {
+    "id": "com.cyberdesktop.music.spectrum.mechanical.1x6",
+    "name": "机械柱状频谱 6×1",
+    "folder": "spectrum-1x6",
+    "family": "spectrum",
+    "suite": "widget-suite",
+    "kind": 0,
+    "rows": 1,
+    "columns": 6,
+    "version": "1.0.4",
+    "tags": [
+      "机械",
+      "金属",
+      "频谱",
+      "音乐"
+    ]
+  },
+  {
+    "id": "com.cyberdesktop.music.spectrum.mechanical.1x8",
+    "name": "机械柱状频谱 8×1",
+    "folder": "spectrum-1x8",
+    "family": "spectrum",
+    "suite": "widget-suite",
+    "kind": 0,
+    "rows": 1,
+    "columns": 8,
+    "version": "1.0.4",
+    "tags": [
+      "机械",
+      "金属",
+      "频谱",
+      "音乐"
+    ]
+  },
+  {
     "id": "com.cyberdesktop.album.mechanical.2x4",
     "name": "机械相册 4×2",
     "folder": "album-2x4",

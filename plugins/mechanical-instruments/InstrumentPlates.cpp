@@ -1,5 +1,7 @@
 #include "plugins/mechanical-instruments/InstrumentPlates.h"
 
+#include <algorithm>
+
 namespace mechanicalart {
 InstrumentPlate monitorPlate(int rows, int columns) {
     if (rows == 2) {
@@ -27,7 +29,7 @@ InstrumentPlate networkPlate() {
 }
 
 Stage arrangePlate(const InstrumentPlate& plate, double width, double height) {
-    const double margin = std::min(width, height) * .045;
+    const double margin = std::max(6.5, std::min(width, height) * .045);
     const auto view = cybercanvas::sceneViewport(
         {margin, margin, std::max(1., width - 2 * margin), std::max(1., height - 2 * margin)},
         {plate.bounds.width, plate.bounds.height});
@@ -51,13 +53,13 @@ void instrumentScale(Canvas& canvas, DialFace face, bool zones, uint32_t accent,
         const double angle = 140 + 260 * fraction;
         const auto a = polar(face.center, face.radius * .94, angle);
         const auto b = polar(face.center, face.radius * (major ? .82 : .88), angle);
-        canvas.line(a.x, a.y, b.x, b.y, zones ? monitorZone(fraction) : accent, face.radius * (major ? .016 : .009));
+        canvas.line(a.x, a.y, b.x, b.y, zones ? monitorZone(fraction) : accent, face.radius * (major ? .041 : .026));
     }
     for (unsigned i : {0u, 1u}) {
-        const Point p{face.center.x + face.radius * (i ? .78 : -.78), face.center.y + face.radius * .2};
+        const Point p{face.center.x + face.radius * (i ? .74 : -.74), face.center.y + face.radius * .27};
         text(canvas, i ? maximum : L"0",
-             {p.x - face.radius * .22, p.y - face.radius * .13, face.radius * .44, face.radius * .26},
-             face.radius * .16);
+             {p.x - face.radius * .23, p.y - face.radius * .14, face.radius * .46, face.radius * .28},
+             face.radius * .23);
     }
 }
 

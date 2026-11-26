@@ -1,11 +1,12 @@
 {
   "tool": "built-in imagegen",
-  "nativePixelsUnmodified": true,
-  "designSource": "design/mechanical-desk-suite/supplement-11.art.png",
+  "nativePixelsUnmodified": false,
+  "designSource": ".design/mechanical-desk-suite/wide-instrument-refresh/clock-digital-4x1.png",
+  "sourceSha256": "29a322ba1976e8028eac9338254feb6dbb22edfc15c53b6a738801338df8a490",
   "materials": [
     {
       "file": "body.png",
-      "sha256": "e16ae4840ce7b05b3136ef89d498ab8247e54748b446278acc7fa1e33e132621"
+      "sha256": "5d3ed2b80b72684cc119e8d78eed45429e494f4d80eb644053467286abfa4adc"
     }
   ]
 }

@@ -5,7 +5,7 @@
 
 namespace mechanicalsign {
 Instance::Instance(const CdCreateContext& context)
-    : settings{{"text", CD_SETTING_TEXT, 0, 0, "CyberDesk", 0, 512},
+    : settings{{"text", CD_SETTING_TEXT, 0, 0, "CYBERDESKTOP", 0, 512},
                {"interval", CD_SETTING_INTEGER, 5, 0, {}, 0, 60},
                {"speed", CD_SETTING_NUMBER, 0, 1, {}, .35, 2},
                {"animation", CD_SETTING_TOGGLE, 1},
@@ -89,7 +89,7 @@ void Instance::trigger() {
 }
 
 void Instance::arrange() {
-    const double margin = std::min(safe_.width, safe_.height) * .045;
+    const double margin = std::max(6.5, std::min(safe_.width, safe_.height) * .045);
     scale_ = std::min((safe_.width - 2 * margin) / 2107, (safe_.height - 2 * margin) / 459);
     origin_ = {safe_.x + (safe_.width - 2107 * scale_) / 2 - 31 * scale_,
                safe_.y + (safe_.height - 459 * scale_) / 2 - 138 * scale_};

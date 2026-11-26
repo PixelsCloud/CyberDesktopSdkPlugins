@@ -4,20 +4,55 @@
   "columns": 4,
   "rows": 2,
   "imageSize": [
-    1536,
-    1024
+    896,
+    524
   ],
   "crop": [
-    389,
-    570,
-    712,
-    309
+    0,
+    0,
+    896,
+    524
   ],
   "inset": 6.25,
-  "regions": {},
-  "originalArtwork": "supplement-11.art.png",
-  "originalSha256": "e16ae4840ce7b05b3136ef89d498ab8247e54748b446278acc7fa1e33e132621",
-  "board": 11,
-  "slot": 5,
-  "nativePixelsUnmodified": true
+  "regions": {
+    "card0": [
+      148,
+      112,
+      96,
+      242
+    ],
+    "card1": [
+      264,
+      112,
+      95,
+      242
+    ],
+    "card2": [
+      378,
+      112,
+      96,
+      242
+    ],
+    "card3": [
+      493,
+      112,
+      96,
+      242
+    ],
+    "card4": [
+      607,
+      112,
+      96,
+      242
+    ],
+    "card5": [
+      721,
+      112,
+      96,
+      242
+    ]
+  },
+  "originalArtwork": "clock-flip-4x2.png",
+  "originalSha256": "183e16c453f9c42bd842914f017ff91c9cc537bfa93e38f5f5949c95e320a248",
+  "nativePixelsUnmodified": false
 }

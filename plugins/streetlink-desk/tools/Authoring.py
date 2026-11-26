@@ -622,7 +622,7 @@ def registration(entry, artwork, reference):
     if order == 20:
         result["defaults"]["primary"] = "cpu"
     if order == 42:
-        result["defaults"]["text"] = "STREETLINK"
+        result["defaults"]["text"] = "CYBERDESKTOP"
     if order in (18, 19):
         result["regions"]["gauge3"] = rect([0.89, 0.22, 0.10, 0.53] if order == 18 else [0.90, 0.26, 0.07, 0.43])
     if order == 23:

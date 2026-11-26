@@ -7,19 +7,6 @@
 #include "plugins/widget-suite/Widget.h"
 
 namespace widgetplugin {
-TonearmPose tonearmPose(double progress) {
-    constexpr cybercanvas::Point pivot{553, 130}, originalContact{411, 389};
-    const double fraction = std::isfinite(progress) ? std::clamp(progress, 0., 1.) : 0;
-    const double rotation = std::lerp(-1.5, 1.5, fraction);
-    const double radians = rotation * std::numbers::pi / 180;
-    const double dx = originalContact.x - pivot.x, dy = originalContact.y - pivot.y;
-    return {pivot,
-            {pivot.x + dx * std::cos(radians) - dy * std::sin(radians),
-             pivot.y + dx * std::sin(radians) + dy * std::cos(radians)},
-            std::hypot(dx, dy),
-            rotation};
-}
-
 void advanceTonearm(Media& media, double seconds, double position) {
     if (media.status != CD_MEDIA_PLAYING || media.source.empty() || !std::isfinite(seconds) || seconds <= 0) {
         return;
@@ -38,53 +25,7 @@ PlayerLayout arrangePlayer(Spec spec, float width, float height) {
     PlayerLayout layout;
     const double w = std::max(32.f, width), h = std::max(32.f, height);
     if (spec.mechanical) {
-        const auto stage = playerArtworkStage(spec, w, h);
-        const auto rect = [&](cybercanvas::Rect r) {
-            const auto box = stage.map(r);
-            return CdRect{box.x, box.y, box.width, box.height};
-        };
-        const auto pivot = [&](double x, double y) {
-            const auto point = rect({x, y, 0, 0});
-            return cybercanvas::Point{point.x, point.y};
-        };
-        if (spec.rows == 1) {
-            layout.cover = rect({54, 28, 264, 264});
-            layout.tonearmPivot = pivot(364, 49);
-            layout.title = rect({425, 87, 480, 45});
-            layout.timeline = rect({345, 261, 579, 11});
-            for (unsigned i = 0; i < 3; ++i) {
-                constexpr double centers[]{473.3, 656.3, 843.7};
-                layout.buttons[i] = rect({centers[i] - 45, 150, 90, 90});
-            }
-            layout.titleSize = float(std::clamp(32 * stage.scale, 9.5, 16.));
-            layout.detailSize = float(std::clamp(21 * stage.scale, 6., 9.5));
-            return layout;
-        }
-        if (spec.columns == 2) {
-            layout.cover = rect({202, 81.6, 556, 556});
-            layout.tonearmPivot = pivot(832, 136);
-            layout.title = rect({203, 753, 594, 72});
-            layout.timeline = rect({160, 1087, 680, 9});
-            for (unsigned i = 0; i < 3; ++i) {
-                constexpr double centers[]{258.9, 496.9, 735.7};
-                layout.buttons[i] = rect({centers[i] - 82, 887, 164, 164});
-            }
-            layout.titleSize = float(std::clamp(46 * stage.scale, 9.5, 17.));
-            layout.detailSize = float(std::clamp(42 * stage.scale, 8., 12.));
-            return layout;
-        }
-        layout.cover = rect({78, 99, 402, 402});
-        layout.tonearmPivot = pivot(553, 130);
-        layout.title = rect({558, 228, 334, 65});
-        layout.timeline = rect({448, 459, 455, 12});
-        layout.elapsed = rect({441, 479, 115, 36});
-        layout.duration = rect({799, 479, 115, 36});
-        layout.titleSize = float(std::clamp(43 * stage.scale, 10., 18.));
-        layout.detailSize = float(std::clamp(32 * stage.scale, 9., 13.));
-        for (unsigned i = 0; i < 3; ++i) {
-            layout.buttons[i] = rect(mechanicalart::playerButton(i));
-        }
-        return layout;
+        return arrangeMechanicalPlayer(spec, w, h);
     }
     double buttonSize = 0, centerX = 0, centerY = 0;
     if (spec.rows == 1) {

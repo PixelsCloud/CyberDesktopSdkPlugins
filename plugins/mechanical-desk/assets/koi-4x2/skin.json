@@ -15,29 +15,12 @@
   ],
   "inset": 6.25,
   "regions": {
+    "impeller": [1104, 671, 83, 83],
     "water": [
-      595,
-      550,
-      478,
-      316
-    ],
-    "lily0": [
-      879,
-      562,
-      166,
-      136
-    ],
-    "lily1": [
-      595,
-      621,
-      104,
-      129
-    ],
-    "lily2": [
-      883,
-      795,
-      81,
-      69
+      578,
+      542,
+      496,
+      330
     ]
   },
   "originalArtwork": "supplement-12.art.png",
@@ -54,40 +37,67 @@
         414
       ]
     },
+    "impeller": {
+      "source": [1101, 671, 83, 83]
+    },
+    "lotus-leaf": {
+      "file": "lotus-leaf.png",
+      "source": [
+        0,
+        0,
+        256,
+        256
+      ],
+      "destination": [
+        0,
+        0,
+        82,
+        82
+      ]
+    },
+    "lotus-flower": {
+      "file": "lotus-flower.png",
+      "source": [
+        0,
+        0,
+        256,
+        253
+      ],
+      "destination": [
+        0,
+        0,
+        82,
+        82
+      ]
+    },
+    "lotus-leaf-small": {
+      "file": "lotus-leaf.png",
+      "source": [
+        0,
+        0,
+        256,
+        256
+      ],
+      "destination": [
+        0,
+        0,
+        60,
+        60
+      ]
+    },
     "water": {
       "file": "water.png",
       "source": [
-        595,
-        550,
-        478,
-        316
-      ]
-    },
-    "lily0": {
-      "file": "water.png",
-      "source": [
-        879,
-        562,
-        166,
-        136
-      ]
-    },
-    "lily1": {
-      "file": "water.png",
-      "source": [
-        595,
-        621,
-        104,
-        129
-      ]
-    },
-    "lily2": {
-      "file": "water.png",
-      "source": [
-        883,
-        795,
-        81,
-        69
+        0,
+        0,
+        960,
+        640
+      ],
+      "destination": [
+        578,
+        542,
+        496,
+        330
       ]
     }
   }

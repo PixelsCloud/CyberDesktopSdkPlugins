@@ -28,6 +28,9 @@ double travel(double time, double duration) {
 }  // namespace
 
 std::vector<Page> pages(std::string_view text) {
+    if (text == "CyberDesk" || text == "CYBERDESK" || text == "CyberDesktop") {
+        text = "CYBERDESKTOP";
+    }
     if (text.size() > 512 || text.find('\0') != std::string_view::npos) {
         throw std::invalid_argument("Sign text is too long or contains a null");
     }
@@ -75,7 +78,7 @@ std::vector<Page> pages(std::string_view text) {
 }
 
 Model::Model() {
-    text(pages("CyberDesk"), true);
+    text(pages("CYBERDESKTOP"), true);
 }
 
 void Model::text(std::vector<Page> value, bool animate) {

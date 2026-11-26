@@ -4,20 +4,19 @@
   "columns": 4,
   "rows": 1,
   "imageSize": [
-    1536,
-    1024
+    1404,
+    468
   ],
   "crop": [
-    588,
-    238,
-    574,
-    194
+    5,
+    26,
+    1394,
+    416
   ],
   "inset": 6.25,
+  "stretchBand": [995, 26, 210, 416],
   "regions": {},
-  "originalArtwork": "supplement-12.art.png",
-  "originalSha256": "192e66749fa094775a2079f59002092c212d847e34c9e2b516992cb811f990c4",
-  "board": 12,
-  "slot": 2,
-  "nativePixelsUnmodified": true
+  "originalArtwork": "body.png",
+  "originalSha256": "3e9ce4d6f3a2ee1d679e8996a7b1a1546d558f5c3352ba2d81e50ad75e65c2b0",
+  "nativePixelsUnmodified": false
 }

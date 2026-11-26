@@ -31,5 +31,6 @@ private:
 };
 
 CdResult create(Spec, const CdCreateContext*, CdInstanceApi*, uint32_t);
+CdResult createHolidayCountdown(const CdCreateContext*, CdInstanceApi*, uint32_t);
 
 }  // namespace mechanicaldesk_productivity

@@ -55,32 +55,41 @@ std::wstring headerDigits(Date date) {
     return text;
 }
 
+namespace {
+constexpr double kWeekdayRowUnits = .72;
+}
+
 Geometry arrange(double width, double height, unsigned weeks) {
     Geometry g;
-    g.scale = std::max(.001, std::min((width - 4) / 1544, (height - 4) / 870));
-    const double x = (width - 1544 * g.scale) / 2 - 34 * g.scale;
-    const double y = (height - 870 * g.scale) / 2 - 30 * g.scale;
+    constexpr cybercanvas::Rect plate{22, 20, 1561, 935};
+    constexpr double inset = 6.25;
+    g.scale = std::max(.001, std::min((width - 2 * inset) / plate.width, (height - 2 * inset) / plate.height));
+    const double x = (width - plate.width * g.scale) / 2 - plate.x * g.scale;
+    const double y = (height - plate.height * g.scale) / 2 - plate.y * g.scale;
     const auto map = [&](cybercanvas::Rect r) {
         return cybercanvas::Rect{x + r.x * g.scale, y + r.y * g.scale, r.width * g.scale, r.height * g.scale};
     };
-    g.body = map({0, 0, 1600, 960});
-    g.grid = map({193, 311, 1225, 453});
+    g.body = map(plate);
+    g.grid = map({168, 285, 1263, 593});
     for (unsigned i = 0; i < 6; ++i) {
-        // Centers follow the actual empty wheel faces in the 1600x960 material
-        // coordinate space, including the narrower spacing after the year label.
-        constexpr double positions[]{260, 355, 450, 548, 767, 864};
-        g.wheels[i] = map({positions[i], 143, 64, 94});
+        constexpr double centers[]{283, 381, 480, 580, 814, 914};
+        g.wheels[i] = map({centers[i] - 35, 133, 70, 87});
     }
-    g.yearLabel = map({660, 142, 64, 98});
-    g.monthLabel = map({963, 142, 64, 98});
-    g.buttons = {map({1153, 146, 88, 88}), map({1295, 146, 88, 88})};
+    g.yearLabel = map({666, 133, 72, 87});
+    g.monthLabel = map({995, 133, 57, 87});
+    g.buttons = {map({1153, 134, 103, 87}), map({1291, 134, 101, 87})};
     g.columnWidth = g.grid.width / 7;
-    g.rowHeight = g.grid.height / (std::clamp(weeks, 4u, 6u) + 1);
+    g.rowHeight = g.grid.height / (std::clamp(weeks, 4u, 6u) + kWeekdayRowUnits);
     return g;
 }
 
 cybercanvas::Rect Geometry::cell(unsigned column, unsigned row) const {
-    return {grid.x + column * columnWidth, grid.y + row * rowHeight, columnWidth, rowHeight};
+    const double weekdayHeight = rowHeight * kWeekdayRowUnits;
+    const double x = grid.x + column * columnWidth;
+    if (row == 0) {
+        return {x, grid.y, columnWidth, weekdayHeight};
+    }
+    return {x, grid.y + weekdayHeight + (row - 1) * rowHeight, columnWidth, rowHeight};
 }
 
 unsigned buttonAt(const Geometry& geometry, cybercanvas::Point point) {

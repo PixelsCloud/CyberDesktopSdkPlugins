@@ -44,12 +44,13 @@ struct Fish {
     double link = 5, heading = 0, phase = 0, age = 0, depth = 0;
     double turnRate = 0, finPhase = 0, alarm = 0;
     double boundaryRecovery = 0;
-    int boundaryTurn = 0;
+    double boundaryPace = 1;
     double travelHeading = 0;
     bool entering = false, leaving = false;
     int entryEdge = 0;
     int pattern = 0;
     void resolve(Vec head);
+    void resolve(Vec head, double orientation);
     Vec edge(int joint, double offset, double extra = 0) const;
 };
 
@@ -152,7 +153,8 @@ private:
     double random(double low, double high);
     Vec destination(double margin);
     bool fits(const Fish& fish) const;
-    void moveWithinBoundary(Fish& fish, Vec next, double turn);
+    void chooseBankTurn(Fish& fish);
+    void moveWithinBoundary(Fish& fish, double heading, double distance) const;
     void step(double seconds, double speed);
     void reenter(Fish& fish, int exitEdge);
     void nextBlessing();

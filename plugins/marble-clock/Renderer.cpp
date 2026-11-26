@@ -11,6 +11,7 @@ using cybercanvas::Canvas;
 using cybercanvas::ImageData;
 using cybercanvas::Rect;
 constexpr double kDegrees = 180 / std::numbers::pi;
+constexpr Point kCounterCenter{174, 99};
 
 void capsule(Canvas& c, Point a, Point b, double radius, uint32_t fill) {
     c.line(a.x, a.y, b.x, b.y, fill, radius * 2);
@@ -18,14 +19,20 @@ void capsule(Canvas& c, Point a, Point b, double radius, uint32_t fill) {
     c.oval(b.x, b.y, radius, radius, fill);
 }
 
-void label(Canvas& c, const std::wstring& value, Rect area, double size, uint32_t ink,
-           cybercanvas::TextAlign align = cybercanvas::TextAlign::Start, bool bold = false) {
+void drawSecondCounter(Canvas& c, unsigned second) {
+    const auto value = (second < 10 ? L"0" : L"") + std::to_wstring(second);
+    const Rect area{kCounterCenter.x - 17, kCounterCenter.y - 13, 34, 26};
     cybercanvas::TextStyle style;
     style.family = L"Microsoft YaHei";
-    style.size = size;
-    style.bold = bold;
-    style.align = align;
-    c.text(value, style, area, ink);
+    style.size = 19;
+    style.bold = true;
+    style.align = cybercanvas::TextAlign::Center;
+    style.vertical = cybercanvas::VerticalAlign::Center;
+    style.tabularFigures = true;
+    const auto fitted = c.fitTextInk(value, style, area);
+    c.ink(0xf0e6cbff);
+    c.target->DrawTextLayout(D2D1::Point2F(float(fitted.origin.x), float(fitted.origin.y)), fitted.layout.Get(),
+                             c.brush.Get());
 }
 
 void metalBox(Canvas& c, Rect r, double radius, bool brass = false) {
@@ -307,14 +314,14 @@ void Renderer::stationary(Canvas& c, const Geometry& shape, Appearance appearanc
     c.box(94, 108, 18, 14, 3, 0x0a0f11ff);
     capsule(c, {shape.pivot + 52, 265}, {shape.pivot + 106, 295}, 8, 0x101718ff);
     capsule(c, {shape.pivot + 52, 263}, {shape.pivot + 106, 293}, 5, 0x778082ff);
-    c.oval(174, 99, 24, 24, 0x080c0eff);
-    c.oval(174, 99, 23, 23, 0xc2ab75ff, 2);
-    c.oval(174, 99, 20, 20, 0x5d696aff, .8);
+    c.oval(kCounterCenter.x, kCounterCenter.y, 24, 24, 0x080c0eff);
+    c.oval(kCounterCenter.x, kCounterCenter.y, 23, 23, 0xc2ab75ff, 2);
+    c.oval(kCounterCenter.x, kCounterCenter.y, 20, 20, 0x5d696aff, .8);
     for (unsigned tick = 0; tick < 30; ++tick) {
         const double angle = tick * std::numbers::pi / 15;
         const double inner = tick % 5 ? 20.5 : 19;
-        c.line(174 + inner * std::cos(angle), 99 + inner * std::sin(angle), 174 + 22 * std::cos(angle),
-               99 + 22 * std::sin(angle), 0xc2ab75ff, .65);
+        c.line(kCounterCenter.x + inner * std::cos(angle), kCounterCenter.y + inner * std::sin(angle),
+               kCounterCenter.x + 22 * std::cos(angle), kCounterCenter.y + 22 * std::sin(angle), 0xc2ab75ff, .65);
     }
 
     // A narrow exposed return leaves the refined lower case edge readable.
@@ -385,8 +392,7 @@ void Renderer::draw(Canvas& c, const Model& model, Appearance appearance, double
     c.oval(shape.pivot, kFloorY, 10, 10, 0x2d3538ff);
     c.oval(shape.pivot, kFloorY, 10, 10, 0xd3c79eff, 2);
     bolt(c, {shape.pivot, kFloorY}, 4.7);
-    label(c, (model.second() < 10 ? L"0" : L"") + std::to_wstring(model.second()), {153, 79, 42, 27}, 19, 0xf0e6cbff,
-          cybercanvas::TextAlign::Center, true);
+    drawSecondCounter(c, model.second());
     clockDigits(c, model);
     const bool opening = model.phase() == Phase::Opening || model.phase() == Phase::Draining;
     c.box(shape.width - 96, 333, 4, 11, 1.5, opening ? 0xf0c774ff : 0x71634bff);

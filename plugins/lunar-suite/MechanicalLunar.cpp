@@ -1,29 +1,33 @@
 #include "plugins/lunar-suite/MechanicalLunar.h"
 
+#include <algorithm>
+#include <array>
+
 namespace lunarplugin {
 MechanicalLunarLayout mechanicalLunarLayout(Spec spec, double width, double height) {
     MechanicalLunarLayout result;
     if (spec.rows == 1) {
         result.source = {1774, 887};
-        result.visible = {80, 120, 1614, 703};
+        result.visible = {75, 116, 1625, 650};
     } else if (spec.rows == 2) {
         result.source = {1230, 1278};
-        result.visible = {26, 52, 1175, 1171};
+        result.visible = {24, 50, 1180, 1118};
         result.previous = {181, 184, 133, 123};
         result.next = {914, 184, 135, 123};
         result.header = {397, 183, 430, 125};
     } else {
-        result.source = {1222, 1287};
-        result.visible = {44, 23, 1134, 1238};
-        result.previous = {168, 136, 96, 101};
-        result.next = {961, 136, 97, 101};
-        result.header = {301, 129, 592, 122};
-        result.weeks = {142, 315, 936, 62};
-        result.dates = {142, 382, 936, 641};
-        result.footer = {270, 1075, 680, 55};
+        result.source = {1100, 1366};
+        result.visible = {0, 0, 1100, 1366};
+        result.previous = {122, 103, 83, 81};
+        result.next = {895, 103, 82, 81};
+        result.header = {254, 93, 565, 111};
+        result.weeks = {90, 249, 921, 66};
+        result.dates = {90, 323, 921, 873};
+        result.footer = {203, 1242, 694, 56};
     }
-    const auto view = cybercanvas::sceneViewport({width * .055, height * .045, width * .89, height * .91},
-                                                 {result.visible.width, result.visible.height});
+    constexpr double inset = 6.25;
+    const cybercanvas::Rect bounds{inset, inset, std::max(1., width - 2 * inset), std::max(1., height - 2 * inset)};
+    const auto view = cybercanvas::sceneViewport(bounds, {result.visible.width, result.visible.height});
     result.stage = {view.scale,
                     {view.origin.x - result.visible.x * view.scale, view.origin.y - result.visible.y * view.scale}};
     return result;
@@ -105,11 +109,11 @@ void drawMechanicalLunar(cybercanvas::Canvas& canvas, mechanicalart::Artwork& ar
                 canvas.gradientBox(layout.visible, 30, 0x7d898aff, 0x373f43ff);
             }
             if (spec.rows == 1) {
-                lunarTwoDigits(canvas, view.selected.month, view.previous.month, view, 428, 582, 283, 110, 100, 112);
-                lunarTwoDigits(canvas, view.selected.day, view.previous.day, view, 387, 616, 449, 164, 170, 194);
-                lunarText(canvas, date, {917, 322, 590, 145}, 116);
+                lunarTwoDigits(canvas, view.selected.month, view.previous.month, view, 428, 582, 270, 124, 124, 152);
+                lunarTwoDigits(canvas, view.selected.day, view.previous.day, view, 387, 616, 433, 185, 202, 254);
+                lunarText(canvas, date, {894, 301, 623, 187}, 155);
                 lunarText(canvas, special.empty() ? mechanicalWeekday(view.selected, english) : special,
-                          {950, 540, 535, 74}, 88, mechanicalart::kBrass);
+                          {936, 528, 563, 100}, 113, mechanicalart::kBrass);
                 return;
             }
             for (unsigned id : {1u, 2u}) {
@@ -125,35 +129,20 @@ void drawMechanicalLunar(cybercanvas::Canvas& canvas, mechanicalart::Artwork& ar
             if (spec.rows == 2) {
                 // The two drums have the same visible height. Share a font size and
                 // center visible glyph ink on each material window, not its highlight.
-                constexpr double headerSize = 78;
+                constexpr double headerSize = 98;
                 lunarRollerText(canvas, std::to_wstring(view.selected.year), std::to_wstring(view.previous.year),
-                                {404, 192, 192, 112}, headerSize, view);
+                                {394, 188, 212, 119}, headerSize, view);
                 const auto monthDigits = [](Date date) {
                     return (date.month < 10 ? L"0" : L"") + std::to_wstring(date.month);
                 };
-                lunarRollerText(canvas, monthDigits(view.selected), monthDigits(view.previous), {637, 192, 182, 112},
+                lunarRollerText(canvas, monthDigits(view.selected), monthDigits(view.previous), {627, 188, 202, 119},
                                 headerSize, view);
-                lunarTwoDigits(canvas, view.selected.day, view.previous.day, view, 456, 773, 406, 220, 235, 294);
-                lunarText(canvas, mechanicalWeekday(view.selected, english), {251, 734, 720, 51}, 61);
-                lunarText(canvas, date, {254, 847, 714, 82}, 92);
-                lunarText(canvas, special.empty() ? lunar.yearName : special, {355, 1002, 515, 59}, 66,
+                lunarTwoDigits(canvas, view.selected.day, view.previous.day, view, 456, 773, 392, 240, 263, 330);
+                lunarText(canvas, mechanicalWeekday(view.selected, english), {251, 721, 720, 77}, 83);
+                lunarText(canvas, date, {254, 829, 714, 121}, 122);
+                lunarText(canvas, special.empty() ? lunar.yearName : special, {355, 989, 515, 85}, 95,
                           mechanicalart::kBrass);
                 return;
-            }
-            // Move the complete month assembly, including its brass edges and drums.
-            // Reuse the housing's blank graphite strip to clear its previous position.
-            constexpr double monthOffset = 32;
-            if (body) {
-                const auto region = [&](cybercanvas::Rect source, cybercanvas::Point destination) {
-                    canvas.clipped({destination.x, destination.y, source.width, source.height}, [&] {
-                        canvas.image(*body,
-                                     {destination.x - source.x, destination.y - source.y, layout.source.width,
-                                      layout.source.height},
-                                     {.fit = cybercanvas::ImageFit::Stretch, .clip = false});
-                    });
-                };
-                region({866, 124, monthOffset, 130}, {670, 124});
-                region({670, 124, 194, 130}, {670 + monthOffset, 124});
             }
             const std::wstring header = std::to_wstring(view.selected.year) + (view.selected.month < 10 ? L"0" : L"") +
                                         std::to_wstring(view.selected.month);
@@ -161,9 +150,9 @@ void drawMechanicalLunar(cybercanvas::Canvas& canvas, mechanicalart::Artwork& ar
                                           (view.previous.month < 10 ? L"0" : L"") +
                                           std::to_wstring(view.previous.month);
             // Digit drums are not evenly spaced: the brass dividers are wider.
-            constexpr std::array<double, 6> centers{343.5, 417, 526.5, 630, 727 + monthOffset, 801 + monthOffset};
+            constexpr std::array<double, 6> centers{303, 380, 486, 589, 688, 764};
             for (size_t i = 0; i < centers.size(); ++i) {
-                lunarRollerText(canvas, header.substr(i, 1), previous.substr(i, 1), {centers[i] - 26, 140, 52, 95}, 70,
+                lunarRollerText(canvas, header.substr(i, 1), previous.substr(i, 1), {centers[i] - 27, 102, 54, 84}, 70,
                                 view);
             }
             const bool monday = settings.at("week_start").text == "monday";

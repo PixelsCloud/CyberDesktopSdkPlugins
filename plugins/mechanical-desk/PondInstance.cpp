@@ -41,6 +41,7 @@ void PondInstance::configure() {
                          1.0);
     scene_.setMouseBehavior(settings.at("mouse_behavior").text == "follow" ? koiplugin::MouseBehavior::Follow
                                                                            : koiplugin::MouseBehavior::Flee);
+    scene_.setBlessingsEnabled(settings.at("blessings").integer != 0);
 }
 
 CdResult PondInstance::schedule(const cdsdk::Settings& next) {

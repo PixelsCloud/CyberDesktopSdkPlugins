@@ -1,5 +1,11 @@
 #include "plugins/air-quality-suite/MechanicalView.h"
 
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <string>
+
 namespace airplugin {
 MechanicalPlate mechanicalPlate(Spec spec) {
     if (spec.rows == 2) {
@@ -26,24 +32,29 @@ double mechanicalAqiAngle(double value) {
 void mechanicalAirScale(cybercanvas::Canvas& canvas, cybercanvas::Point center, double radius, bool colored) {
     constexpr std::array<double, 7> angles{140, 190, 235, 280, 325, 365, 400};
     constexpr std::array<uint32_t, 6> colors{0x93cf72ff, 0xe5cc64ff, 0xde9b50ff, 0xd36d62ff, 0xb879a4ff, 0x99607bff};
-    for (unsigned i = 0; i <= 60; ++i) {
-        const double angle = 140 + 260. * i / 60;
-        size_t zone = 0;
-        while (zone + 1 < colors.size() && angle > angles[zone + 1]) {
-            ++zone;
-        }
-        const bool major = i % 10 == 0;
+    const auto tick = [&](double angle, uint32_t color, bool major) {
         const auto a = mechanicalart::polar(center, radius * .97, angle);
-        const auto b = mechanicalart::polar(center, radius * (major ? .84 : .91), angle);
-        canvas.line(a.x, a.y, b.x, b.y, colored ? colors[zone] : mechanicalart::kIvory,
-                    radius * (major ? .016 : .0105));
+        const auto b = mechanicalart::polar(center, radius * (major ? .81 : .89), angle);
+        canvas.line(a.x, a.y, b.x, b.y, color, radius * (major ? .041 : .027));
+    };
+    for (size_t zone = 0; zone < colors.size(); ++zone) {
+        const auto color = colored ? colors[zone] : mechanicalart::kIvory;
+        const double start = angles[zone], span = angles[zone + 1] - start;
+        for (unsigned i = 0; i < 6; ++i) {
+            tick(start + span * i / 6, color, i == 0);
+        }
     }
+    tick(angles.back(), colored ? colors.back() : mechanicalart::kIvory, true);
     if (colored) {
         for (unsigned value : {0u, 100u, 300u, 500u}) {
-            const auto point = mechanicalart::polar(center, radius * .74, mechanicalAqiAngle(value));
+            auto point = mechanicalart::polar(center, radius * .74, mechanicalAqiAngle(value));
+            if (value == 100) {
+                point.x -= radius * .08;
+                point.y -= radius * .075;
+            }
             mechanicalart::text(canvas, std::to_wstring(value),
-                                {point.x - radius * .19, point.y - radius * .1, radius * .38, radius * .2},
-                                radius * .135, mechanicalart::kIvory, false);
+                                {point.x - radius * .22, point.y - radius * .13, radius * .44, radius * .26},
+                                radius * .20);
         }
     }
 }
@@ -120,7 +131,8 @@ void drawMechanicalAir(cybercanvas::Canvas& canvas, mechanicalart::Artwork& artw
                        const std::wstring& city, double width, double height, bool english) {
     const auto plate = mechanicalPlate(spec);
     const wchar_t* indexLabel = data.cached ? (english ? L"AQI · Cached" : L"AQI · 缓存") : L"AQI";
-    const auto area = mechanicalart::physicsmaterials::sceneBounds(width, height);
+    constexpr double inset = 6.5;
+    const cybercanvas::Rect area{inset, inset, std::max(1., width - 2 * inset), std::max(1., height - 2 * inset)};
     const auto view = cybercanvas::sceneViewport(area, {plate.source.visible.width, plate.source.visible.height});
     const mechanicalart::Stage stage{
         view.scale,
@@ -149,7 +161,7 @@ void drawMechanicalAir(cybercanvas::Canvas& canvas, mechanicalart::Artwork& artw
             }
             if (i == 0) {
                 if (spec.rows == 1) {
-                    mechanicalart::text(canvas, city, {center.x - r * .62, center.y - r * .64, r * 1.24, r * .32},
+                    mechanicalart::text(canvas, city, {center.x - r * .62, center.y - r * .58, r * 1.24, r * .32},
                                         r * .24, mechanicalart::kIvory, false);
                 } else {
                     mechanicalart::text(canvas, city, {center.x - r * .52, center.y - r * .65, r * 1.04, r * .22},

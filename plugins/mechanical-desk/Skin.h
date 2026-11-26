@@ -22,6 +22,7 @@ inline constexpr uint32_t kIvory = 0xf4eddaff, kBrass = 0xdfbd73ff, kSteel = 0xc
 struct View {
     Point origin;
     double scale = 1;
+    double extension = 0;
 };
 
 // Regions are authored in native image coordinates; drawing and input share
@@ -45,7 +46,7 @@ public:
     Rect display(Rect local, CdRect safe) const;
     View view(CdRect safe) const;
     bool render(const CdFrame& frame, CdRect safe, const std::function<void(Canvas&)>& draw,
-                const std::function<void(Canvas&)>& overlay = {});
+                const std::function<void(Canvas&)>& overlay = {}, bool spreadWidth = false);
     bool save(const std::filesystem::path& path, const CdFrame& frame);
     void backdrop(Canvas& canvas);
     void backdrop(Canvas& canvas, double scale);
@@ -70,6 +71,7 @@ private:
 
     void load(const std::filesystem::path& assets);
     void request(Canvas& canvas, const std::string& name, const Part& part, Rect destination);
+    void stretchedBackdrop(Canvas& canvas, double extension);
     cdsdk::Canvas canvas_;
     cdsdk::WindowsFonts fonts_{canvas_.nativeTextFactory()};
     cdsdk::Images images_;
@@ -79,7 +81,7 @@ private:
     std::filesystem::path assets_;
     std::string folder_;
     unsigned columns_ = 1, rows_ = 1;
-    Rect crop_;
+    Rect crop_, stretchBand_;
     double inset_ = 6.25, scale_ = 1;
     std::map<std::string, Rect, std::less<>> regions_;
     std::map<std::string, Part, std::less<>> parts_;

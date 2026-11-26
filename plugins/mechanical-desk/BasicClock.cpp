@@ -1,11 +1,19 @@
 #include "plugins/mechanical-desk/BasicClock.h"
 
+#include <d2d1.h>
 #include <sdk/Language.h>
+#include <wrl/client.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <format>
 #include <numbers>
+#include <optional>
+#include <span>
+#include <stdexcept>
+#include <string>
+#include <string_view>
 
 #include "plugins/mechanical-desk/BasicClockLayouts.h"
 #include "plugins/mechanical-desk/Skin.h"
@@ -18,15 +26,6 @@ const BasicSpec& basicSpec(std::string_view id) {
         }
     }
     throw std::invalid_argument("Unknown mechanical clock identity");
-}
-
-const BasicSpec& basicFolder(std::string_view folder) {
-    for (const auto& spec : kBasicClocks) {
-        if (folder == spec.folder) {
-            return spec;
-        }
-    }
-    throw std::invalid_argument("Unknown mechanical clock layout");
 }
 
 cdsdk::Settings basicDefaults(const BasicSpec& spec) {
@@ -50,6 +49,102 @@ cdsdk::Settings basicDefaults(const BasicSpec& spec) {
 }
 
 namespace {
+struct ClockGear {
+    Point center;
+    double radius;
+    unsigned teeth;
+    int degreesPerSecond;
+    bool behindBridge;
+};
+
+std::span<const ClockGear> clockGears(const BasicSpec& spec) {
+    constexpr static ClockGear wide[]{{{1109, 269}, 56, 32, 8, true},
+                                      {{1190, 268}, 33, 20, -13, true},
+                                      {{1275, 268}, 43, 25, 10, true},
+                                      {{1418, 268}, 44, 27, -9, true}};
+    constexpr static ClockGear tall[]{{{248, 820}, 71, 32, 8, true}};
+    constexpr static ClockGear compact[]{{{733, 230}, 87, 36, 8, true}};
+    constexpr static ClockGear digital[]{{{717, 185}, 43, 27, 9, false}, {{755, 226}, 17, 15, -16, false}};
+    if (spec.kind == BasicKind::Analog) {
+        if (spec.columns == 4) {
+            return wide;
+        }
+        return spec.rows == 2 ? std::span<const ClockGear>{tall} : std::span<const ClockGear>{compact};
+    }
+    return spec.kind == BasicKind::Digital && spec.columns == 2 && spec.rows == 2 ? std::span<const ClockGear>{digital}
+                                                                                  : std::span<const ClockGear>{};
+}
+
+struct GearPaths {
+    cybercanvas::Path teeth;
+    cybercanvas::Path spokes;
+};
+
+GearPaths makeGearPaths(Canvas& canvas, unsigned teeth) {
+    GearPaths paths{canvas.path(), canvas.path()};
+    for (unsigned i = 0; i < teeth; ++i) {
+        const double a = i * 2 * std::numbers::pi / teeth;
+        const double x = std::cos(a), y = std::sin(a);
+        paths.teeth.moveTo({x * .87, y * .87}, false).lineTo({x * .98, y * .98});
+    }
+    for (unsigned i = 0; i < 5; ++i) {
+        const double a = i * 2 * std::numbers::pi / 5;
+        paths.spokes.moveTo({0, 0}, false).lineTo({std::cos(a) * .81, std::sin(a) * .81});
+    }
+    return paths;
+}
+
+void rotatingGear(Canvas& canvas, const ClockGear& gear, GearPaths& paths, double angle) {
+    const auto [center, radius, teeth, speed, bridge] = gear;
+    const auto paint = [&] {
+        canvas.saved([&] {
+            canvas.translate(center.x, center.y);
+            canvas.scale(radius, radius);
+            canvas.oval(0, 0, 1, 1, 0x242625ff);
+            canvas.rotate(angle * speed);
+            canvas.oval(0, 0, .84, .84, 0xac874aff, .14);
+            canvas.oval(0, 0, .87, .87, 0xe4c78fff, .035);
+            canvas.stroke(paths.teeth, 0xd5b779ff, {.width = .071});
+            canvas.stroke(paths.spokes, 0xb9955bff, {.width = .13});
+            canvas.stroke(paths.spokes, 0xe7c88aff, {.width = .045});
+            canvas.oval(0, 0, .27, .27, 0x72562fff);
+            canvas.oval(0, 0, .20, .20, 0xe6c284ff);
+            canvas.oval(0, 0, .115, .115, 0x593744ff);
+        });
+    };
+    if (!bridge) {
+        paint();
+        return;
+    }
+    // Preserve the metal bridge and bearings that are part of the clock casing.
+    for (double side : {-1., 1.}) {
+        canvas.clipped({center.x - radius, center.y + (side < 0 ? -radius : radius * .33), radius * 2, radius * .67},
+                       paint);
+    }
+}
+
+void clockTicks(Canvas& canvas, const BasicSpec& spec, double pixelScale) {
+    const auto center = spec.center;
+    const double r = spec.radius;
+    auto surface = canvas.path();
+    surface.moveTo({center.x + r, center.y})
+        .arcTo({center.x - r, center.y}, {r, r})
+        .arcTo({center.x + r, center.y}, {r, r})
+        .close();
+    canvas.masked(surface, [&] {
+        canvas.gradientBox({center.x - r, center.y - r, r * 2, r * 2}, 0, 0xf6eedbff, 0xe8dcbbff);
+    });
+    for (unsigned i = 0; i < 60; ++i) {
+        const double a = i * std::numbers::pi / 30;
+        const bool hour = i % 5 == 0;
+        const double outer = r * .85, inner = r * (hour ? .70 : .81);
+        const double x = std::sin(a), y = -std::cos(a);
+        canvas.line(spec.center.x + x * inner, spec.center.y + y * inner, spec.center.x + x * outer,
+                    spec.center.y + y * outer, hour ? kInk : 0x665943ff,
+                    std::max((hour ? 1.65 : .85) / pixelScale, r * (hour ? .030 : .015)));
+    }
+}
+
 void hand(Canvas& canvas, Point center, double angle, double radius, double width, uint32_t color) {
     const double a = (angle - 90) * std::numbers::pi / 180;
     canvas.line(center.x - std::cos(a) * radius * .12, center.y - std::sin(a) * radius * .12,
@@ -92,11 +187,101 @@ Rect inset(Rect area, double amount) {
     return {area.x + area.width * (1 - amount) / 2, area.y + area.height * (1 - amount) / 2, area.width * amount,
             area.height * amount};
 }
+
+bool tallFlip(const BasicSpec& spec) {
+    return spec.kind == BasicKind::Flip && spec.columns == 4 && spec.rows == 2;
+}
+
+bool wideReadout(const BasicSpec& spec) {
+    return (spec.kind == BasicKind::Digital || spec.kind == BasicKind::Lcd) && spec.columns == 4 && spec.rows == 1;
+}
+
+void flipCard(Canvas& canvas, Skin& skin, Rect card, clockplugin::FlipValue pair, bool units, double size,
+              uint32_t color, const std::wstring& family) {
+    const auto digit = [units](int value) {
+        return units ? value % 10 : value / 10;
+    };
+    const auto paint = [&](int number) {
+        const auto area = inset(card, .8 * size);
+        skin.label(canvas, std::wstring(1, wchar_t(L'0' + number)), area, area.height, color, true, family);
+    };
+    const int before = digit(pair.before), after = digit(pair.after);
+    if (before == after || pair.progress >= 1) {
+        paint(after);
+        return;
+    }
+
+    double progress = pair.progress;
+    if (pair.before % 10 != pair.after % 10 && pair.before / 10 != pair.after / 10) {
+        progress = std::clamp(2 * progress - (units ? 0 : 1), 0., 1.);
+    }
+    if (progress <= 0 || progress >= 1) {
+        paint(progress <= 0 ? before : after);
+        return;
+    }
+
+    const double half = card.height / 2;
+    const double middle = card.y + half;
+    canvas.clipped({card.x, card.y, card.width, half}, [&] {
+        paint(after);
+    });
+    canvas.clipped({card.x, middle, card.width, half}, [&] {
+        paint(before);
+    });
+
+    const auto motion = clockplugin::flipMotion(progress);
+    const double heightScale = std::cos(motion.angle);
+    if (heightScale > .001) {
+        canvas.clipped({card.x, motion.lower ? middle : card.y, card.width, half}, [&] {
+            canvas.saved([&] {
+                canvas.translate(0, middle);
+                canvas.scale(1, heightScale);
+                canvas.translate(0, -middle);
+                canvas.gradientBox(card, 0, 0x323432ff, 0x1b1e1eff);
+                paint(motion.lower ? after : before);
+            });
+        });
+    }
+}
+
+void wideClockFace(Canvas& canvas, Skin& skin, bool liquidCrystal, const clockplugin::Options& options,
+                   clockplugin::Time time, std::string_view value, uint32_t primary, uint32_t secondary,
+                   const std::wstring& family) {
+    const auto main = skin.region("time");
+    const auto date = skin.region("date");
+    const auto timeArea = inset(main, options.sizePercent / 100);
+    if (liquidCrystal) {
+        lcd(canvas, value, inset(timeArea, .89), primary);
+    } else {
+        skin.label(canvas, std::wstring(value.begin(), value.end()), timeArea, timeArea.height * 1.12, primary, true,
+                   family);
+    }
+
+    const double divider = (main.x + main.width + date.x) / 2;
+    canvas.line(divider, main.y + main.height * .16, divider, main.y + main.height * .84,
+                liquidCrystal ? 0x4b5e5488 : 0x9b805999, main.height * .014);
+    const auto day = std::format(L"{:04}-{:02}-{:02}", time.year, time.month, time.day);
+    const auto dateInk = liquidCrystal ? primary : secondary;
+    if (options.weekday) {
+        auto captionOptions = options;
+        captionOptions.date = false;
+        skin.label(canvas, day, {date.x, date.y, date.width, date.height * .59}, date.height * .64, dateInk, true,
+                   family);
+        skin.label(canvas, clockplugin::dateCaption(time, captionOptions, false),
+                   {date.x, date.y + date.height * .59, date.width, date.height * .34}, date.height * .36, dateInk,
+                   false, family);
+    } else {
+        skin.label(canvas, day, date, date.height * .81, dateInk, true, family);
+    }
+}
+
 }  // namespace
 
 struct BasicFace::Impl {
     const BasicSpec& spec;
     Skin skin;
+    Microsoft::WRL::ComPtr<ID2D1Factory> gearFactory;
+    std::array<std::optional<GearPaths>, 4> gearPaths;
     CdColor themeText{244, 237, 218, 255};
 
     Impl(const CdCreateContext& context, const BasicSpec& value) : spec(value) {
@@ -151,7 +336,7 @@ bool BasicFace::renderContent(const CdFrame& frame, CdRect safe, const std::func
 }
 
 bool BasicFace::render(const cdsdk::Settings& settings, clockplugin::Time time, const clockplugin::FlipPose& pose,
-                       const CdFrame& frame, CdRect safe) {
+                       const CdFrame& frame, CdRect safe, uint64_t mechanismMs) {
     const cdsdk::LanguageScope language(settings.at("language").text);
     const auto options = clockplugin::options(settings, impl_->themeText);
     const auto& spec = impl_->spec;
@@ -162,11 +347,61 @@ bool BasicFace::render(const cdsdk::Settings& settings, clockplugin::Time time, 
     const auto secondary = packed(options.secondary);
     const int hour = options.twelveHour ? (time.hour % 12 ? time.hour % 12 : 12) : time.hour;
     const auto family = impl_->skin.font(settings.at("font_family").text);
+    if (wideReadout(spec)) {
+        const auto value = options.seconds ? std::format("{:02}:{:02}:{:02}", hour, time.minute, time.second)
+                                           : std::format("{:02}:{:02}", hour, time.minute);
+        return impl_->skin.render(frame, safe, [&](Canvas& canvas) {
+            if (impl_->skin.ready()) {
+                wideClockFace(canvas, impl_->skin, spec.kind == BasicKind::Lcd, options, time, value, primary,
+                              secondary, family);
+            }
+        });
+    }
+    if (spec.kind == BasicKind::Flip) {
+        return impl_->skin.render(frame, safe, [&](Canvas& canvas) {
+            if (!impl_->skin.ready()) {
+                return;
+            }
+            constexpr std::array<std::string_view, 6> regions{"card0", "card1", "card2", "card3", "card4", "card5"};
+            const bool tall = tallFlip(spec);
+            const unsigned count = tall ? unsigned(regions.size()) : spec.readoutCount;
+            for (unsigned i = 0; i < count; ++i) {
+                const auto channel = i / 2;
+                if (channel == 2 && !options.seconds) {
+                    continue;
+                }
+                const auto card = tall ? impl_->skin.region(regions[i]) : impl_->skin.absolute(spec.readouts[i]);
+                flipCard(canvas, impl_->skin, card, pose.values[channel], i % 2 != 0, options.sizePercent / 100,
+                         primary, family);
+            }
+        });
+    }
     return renderContent(frame, safe, [&](Canvas& canvas) {
+        const auto gears = clockGears(spec);
+        if (!gears.empty() && impl_->skin.ready()) {
+            // A GPU device replacement or CPU fallback can change the Canvas factory.
+            if (impl_->gearFactory.Get() != canvas.factory.Get()) {
+                impl_->gearPaths = {};
+                impl_->gearFactory = canvas.factory;
+            }
+            const double seconds = double(mechanismMs % 360000) / 1000;
+            for (size_t i = 0; i < gears.size(); ++i) {
+                auto& paths = impl_->gearPaths[i];
+                if (!paths) {
+                    paths.emplace(makeGearPaths(canvas, gears[i].teeth));
+                }
+                rotatingGear(canvas, gears[i], *paths, seconds);
+            }
+        }
         const auto label = [&](const std::wstring& value, Rect bounds, double size, uint32_t color = 0) {
             impl_->skin.label(canvas, value, bounds, size, color ? color : primary, true, family);
         };
         if (spec.kind == BasicKind::Analog) {
+            const auto content =
+                safe.width > 0 && safe.height > 0
+                    ? safe
+                    : CdRect{0, 0, frame.width / frame.device_pixel_ratio, frame.height / frame.device_pixel_ratio};
+            clockTicks(canvas, spec, impl_->skin.view(content).scale * frame.device_pixel_ratio);
             const double second = time.second + (options.smooth ? time.millisecond / 1000. : 0);
             const double f = options.sizePercent / 100;
             hand(canvas, spec.center, (hour % 12 + time.minute / 60.) * 30, spec.radius * .59 * f, spec.radius * .029,
@@ -184,48 +419,6 @@ bool BasicFace::render(const cdsdk::Settings& settings, clockplugin::Time time, 
                       {spec.center.x - spec.radius * .5, spec.center.y + spec.radius * .35, spec.radius,
                        spec.radius * .2},
                       spec.radius * .15, secondary);
-            }
-            return;
-        }
-        if (spec.kind == BasicKind::Flip) {
-            for (unsigned i = 0; i < spec.readoutCount; ++i) {
-                const auto channel = i / 2;
-                if (channel == 2 && !options.seconds) {
-                    continue;
-                }
-                const auto area = inset(spec.readouts[i], options.sizePercent / 100);
-                const auto& value = pose.values[channel];
-                const auto glyph = [&](int number) {
-                    return std::wstring(1, wchar_t(L'0' + (i % 2 ? number % 10 : number / 10)));
-                };
-                const auto paint = [&](int number) {
-                    label(glyph(number), area, area.height * .95);
-                };
-                const double middle = area.y + area.height / 2;
-                if (value.before == value.after || value.progress >= 1) {
-                    paint(value.after);
-                } else {
-                    canvas.clipped({area.x, area.y, area.width, area.height / 2}, [&] {
-                        paint(value.after);
-                    });
-                    canvas.clipped({area.x, middle, area.width, area.height / 2}, [&] {
-                        paint(value.before);
-                    });
-                    const bool front = value.progress < .5;
-                    const double stretch = std::abs(std::cos(value.progress * std::numbers::pi));
-                    if (stretch > .001) {
-                        canvas.clipped({area.x, front ? area.y : middle, area.width, area.height / 2}, [&] {
-                            canvas.saved([&] {
-                                canvas.translate(0, middle);
-                                canvas.scale(1, stretch);
-                                canvas.translate(0, -middle);
-                                canvas.box(area.x, area.y, area.width, area.height, 0, 0x101415ff);
-                                paint(front ? value.before : value.after);
-                            });
-                        });
-                    }
-                }
-                canvas.line(area.x, middle, area.x + area.width, middle, 0x030506ff, 1);
             }
             return;
         }
@@ -266,5 +459,9 @@ auto BasicSpec::clock() const -> clockplugin::Spec {
             int(columns),
             kind == BasicKind::Flip,
             kind == BasicKind::Lcd ? clockplugin::Display::Lcd : clockplugin::Display::Classic};
+}
+
+bool BasicSpec::hasGears() const {
+    return !clockGears(*this).empty();
 }
 }  // namespace mechanicaldesk

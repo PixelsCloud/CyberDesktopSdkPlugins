@@ -34,6 +34,10 @@ void Skin::load(const std::filesystem::path& assets) {
     columns_ = config.at("columns").get<unsigned>();
     rows_ = config.at("rows").get<unsigned>();
     inset_ = std::max(6.25, config.value("inset", 6.25));
+    stretchBand_ = config.contains("stretchBand") ? absolute(rect(config.at("stretchBand"))) : Rect{};
+    if (stretchBand_.width > 0 && (stretchBand_.x <= 0 || stretchBand_.x + stretchBand_.width >= crop_.width)) {
+        throw std::invalid_argument("Invalid mechanical artwork stretch band");
+    }
     regions_.clear();
     parts_.clear();
     for (const auto& [name, value] : config.at("regions").items()) {
@@ -141,10 +145,14 @@ Rect Skin::region(std::string_view name) const {
 }
 
 View Skin::view(CdRect safe) const {
-    const double scale = std::max(.001, std::min(std::max(1., safe.width - inset_ * 2) / crop_.width,
-                                                 std::max(1., safe.height - inset_ * 2) / crop_.height));
-    return {{safe.x + (safe.width - crop_.width * scale) / 2, safe.y + (safe.height - crop_.height * scale) / 2},
-            scale};
+    const double width = std::max(1., safe.width - inset_ * 2);
+    const double scale =
+        std::max(.001, std::min(width / crop_.width, std::max(1., safe.height - inset_ * 2) / crop_.height));
+    const double extension = stretchBand_.width > 0 ? std::max(0., width / scale - crop_.width) : 0.;
+    return {{safe.x + (safe.width - (crop_.width + extension) * scale) / 2,
+             safe.y + (safe.height - crop_.height * scale) / 2},
+            scale,
+            extension};
 }
 
 Rect Skin::display(Rect local, CdRect safe) const {
@@ -212,19 +220,44 @@ void Skin::backdrop(Canvas& canvas, double scale) {
     backdrop(canvas);
 }
 
+void Skin::stretchedBackdrop(Canvas& canvas, double extension) {
+    const auto& body = parts_.at("body");
+    request(canvas, "body", body, body.destination);
+    const auto image = images_.get("body").image;
+    if (!image) {
+        return;
+    }
+    const double left = stretchBand_.x, right = left + stretchBand_.width;
+    const auto draw = [&](double begin, double width, double offset, double factor) {
+        canvas.clipped({begin, 0, width, crop_.height}, [&] {
+            canvas.image(*image, {offset, 0, crop_.width * factor, crop_.height},
+                         {.fit = cybercanvas::ImageFit::Stretch, .clip = false});
+        });
+    };
+    const double factor = 1 + extension / stretchBand_.width;
+    draw(0, left, 0, 1);
+    draw(left, stretchBand_.width + extension, left * (1 - factor), factor);
+    draw(right + extension, crop_.width - right, extension, 1);
+}
+
 bool Skin::render(const CdFrame& frame, CdRect safe, const std::function<void(Canvas&)>& draw,
-                  const std::function<void(Canvas&)>& overlay) {
+                  const std::function<void(Canvas&)>& overlay, bool spreadWidth) {
     if (!canvas_.valid(frame)) {
         return false;
     }
     canvas_.render(frame, safe, [&](auto& canvas, CdRect area) {
         frameParts_.clear();
         const auto v = view(area);
-        scale_ = v.scale;
+        const double scaleX = spreadWidth ? std::max(1., area.width - inset_ * 2) / crop_.width : v.scale;
+        scale_ = std::max(v.scale, scaleX);
         canvas.saved([&] {
-            canvas.translate(v.origin.x - area.x, v.origin.y - area.y);
-            canvas.scale(v.scale, v.scale);
-            backdrop(canvas);
+            canvas.translate(spreadWidth ? inset_ : v.origin.x - area.x, v.origin.y - area.y);
+            canvas.scale(scaleX, v.scale);
+            if (v.extension > .01) {
+                stretchedBackdrop(canvas, v.extension);
+            } else {
+                backdrop(canvas);
+            }
             draw(canvas);
         });
         if (overlay) {

@@ -15,6 +15,14 @@ namespace {
 Point meters(Point p) {
     return {p.x / kPixelsPerMeter, p.y / kPixelsPerMeter};
 }
+
+double openAngleFor(bool compact, GeometryStyle style, const Geometry& shape) {
+    if (style == GeometryStyle::Pixels) {
+        return -std::atan(43.0 / (shape.pivot - shape.left));
+    }
+    // The short gate needs a slightly steeper angle to empty a packed collector.
+    return compact && style == GeometryStyle::Classic ? -6.7 * std::numbers::pi / 180 : kOpenAngle;
+}
 }  // namespace
 
 namespace {
@@ -27,13 +35,18 @@ Geometry classicGeometry(bool compact, bool pixels = false) {
     const double end = pixels ? result.width - 97 : (compact ? 623 : 947);
     const double turn = pixels ? result.width - 48 : (compact ? 672 : 996);
     const double lift = pixels ? 28 : 0;
-    result.track = {{{92, 122 - lift}, {end, 153 - lift}},
-                    {{turn, 127 - lift}, {turn, 180 - lift}},
-                    {{turn, 180 - lift}, {turn - 2, 191 - lift}},
-                    {{turn - 2, 191 - lift}, {turn - 10, 198 - lift}},
-                    {{turn - 10, 198 - lift}, {end + 3, 202 - lift}},
-                    {{end + 3, 202 - lift}, {result.pivot + 47, 212 - lift}},
-                    {{result.pivot + 47, 212 - lift}, {result.pivot - (pixels ? 70 : 140), 220 - lift}}};
+    // Leave clearance above a full collector so the pile cannot block the return rail.
+    const double returnLift = pixels ? lift : (compact ? 16 : 19);
+    const double returnSpan = pixels ? 70 : (compact ? 94 : 180);
+    const double returnExitHeight = pixels ? 220 : (compact ? 219 : 224);
+    result.track = {
+        {{92, 122 - lift}, {end, 153 - lift}},
+        {{turn, 127 - lift}, {turn, 180 - returnLift}},
+        {{turn, 180 - returnLift}, {turn - 2, 191 - returnLift}},
+        {{turn - 2, 191 - returnLift}, {turn - 10, 198 - returnLift}},
+        {{turn - 10, 198 - returnLift}, {end + 3, 202 - returnLift}},
+        {{end + 3, 202 - returnLift}, {result.pivot + 47, 212 - returnLift}},
+        {{result.pivot + 47, 212 - returnLift}, {result.pivot - returnSpan, returnExitHeight - returnLift}}};
     result.enclosure = {{{result.left, 213}, {result.left, floorHeight(result, result.left) - 6}, 3},
                         {{result.pivot, 233}, {result.pivot, 265}, 3},
                         {{26, 92}, {26, 348}, 3},
@@ -92,7 +105,7 @@ Model::Model(bool compact, GeometryStyle style)
       style_(style),
       radius_(style == GeometryStyle::Pixels ? kPixelRadius : (style == GeometryStyle::Classic ? kRadius : 10.5)),
       closedAngle_(geometry_.closedAngle),
-      openAngle_(style == GeometryStyle::Pixels ? -std::atan(43.0 / (geometry_.pivot - geometry_.left)) : kOpenAngle) {
+      openAngle_(openAngleFor(compact, style, geometry_)) {
     marbles_.reserve(kMaximumMarbles);
     reset();
 }
@@ -102,7 +115,7 @@ Model::Model(const CdCreateContext& context, bool compact, GeometryStyle style)
       style_(style),
       radius_(style == GeometryStyle::Pixels ? kPixelRadius : (style == GeometryStyle::Classic ? kRadius : 10.5)),
       closedAngle_(geometry_.closedAngle),
-      openAngle_(style == GeometryStyle::Pixels ? -std::atan(43.0 / (geometry_.pivot - geometry_.left)) : kOpenAngle) {
+      openAngle_(openAngleFor(compact, style, geometry_)) {
     marbles_.reserve(kMaximumMarbles);
     if (cdsdk::ownerThreadPhysicsReference()) {
         reset();
@@ -232,11 +245,18 @@ bool Model::spawn() {
     if (marbles_.size() >= kMaximumMarbles) {
         return false;
     }
-    const auto entry = geometry_.track.front().first;
-    add(style_ == GeometryStyle::Pixels    ? Point{108, 72}
-        : style_ == GeometryStyle::Classic ? Point{85, 106}
-                                           : Point{entry.x, entry.y - radius_ - 5},
-        true);
+    const auto& rail = geometry_.track.front();
+    const auto entry = rail.first;
+    Point feed{entry.x, entry.y - radius_ - 5};
+    if (style_ == GeometryStyle::Classic) {
+        // Starting beyond the rounded tip prevents its end cap from ejecting the marble backwards.
+        const double offset = radius_ + 2;
+        const double slope = (rail.second.y - entry.y) / (rail.second.x - entry.x);
+        feed = {entry.x + offset, entry.y + slope * offset - radius_ - rail.radius - 2};
+    } else if (style_ == GeometryStyle::Pixels) {
+        feed = {108, 72};
+    }
+    add(feed, true);
     lastRelease_ = time_;
     ++releases_;
     return true;

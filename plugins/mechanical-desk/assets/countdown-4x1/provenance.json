@@ -1,11 +1,12 @@
 {
   "tool": "built-in imagegen",
-  "nativePixelsUnmodified": true,
-  "designSource": "design/mechanical-desk-suite/supplement-12.art.png",
+  "nativePixelsUnmodified": false,
+  "designSource": ".design/mechanical-desk-suite/wide-instrument-refresh/countdown-4x1.png",
+  "sourceSha256": "51f23a6f3c029090841b4e63d9e3d46a6de3317eb8430552eb42a0b13d21b26f",
   "materials": [
     {
       "file": "body.png",
-      "sha256": "192e66749fa094775a2079f59002092c212d847e34c9e2b516992cb811f990c4"
+      "sha256": "decb2eb3820773274de84752971e3ec91bf5787b9b57724d3f52a8a4e73a0b4b"
     }
   ]
 }

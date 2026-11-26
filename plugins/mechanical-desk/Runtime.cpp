@@ -41,6 +41,9 @@ extern "C" CD_MECHANICAL_DESK_API CdResult CD_CALL cd_mechanical_desk_create(con
         return create<mechanicaldesk_toys::Plugin<toys::Kind::Chime>>(context, output, size);
     }
     if (type == "productivity") {
+        if (variant == "countdown" && rows == 1 && columns == 4) {
+            return mechanicaldesk_productivity::createHolidayCountdown(context, output, size);
+        }
         const auto item = variant == "timer"     ? productivity::Kind::Timer
                           : variant == "disk"    ? productivity::Kind::Disk
                           : variant == "network" ? productivity::Kind::Network

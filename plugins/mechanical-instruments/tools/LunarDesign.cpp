@@ -171,8 +171,8 @@ int wmain(int argc, wchar_t** argv) try {
             const auto start = capture(0, "start"), middle = capture(.5, "middle"), end = capture(1, "end");
             require(start != middle && middle != end && start != end, "Month roller has distinct moving frames");
             const auto layout = lunarplugin::mechanicalLunarLayout(spec, w, h);
-            const auto moving = layout.stage.map(panel.rows == 1   ? cybercanvas::Rect{527, 283, 110, 100}
-                                                 : panel.rows == 2 ? cybercanvas::Rect{637, 192, 182, 112}
+            const auto moving = layout.stage.map(panel.rows == 1   ? cybercanvas::Rect{520, 270, 124, 124}
+                                                 : panel.rows == 2 ? cybercanvas::Rect{627, 188, 202, 119}
                                                                    : cybercanvas::Rect{807, 140, 52, 95});
             for (uint32_t y = 0; y < height; ++y) {
                 for (uint32_t x = 0; x < width; ++x) {

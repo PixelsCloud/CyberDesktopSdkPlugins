@@ -2,15 +2,20 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
+#include <string>
 
 #include "plugins/brick-clock/Clock.h"
-#include "plugins/mechanical-desk/BasicClock.h"
+#include "plugins/mechanical-desk/Skin.h"
 
 namespace mechanicaldesk {
-extern const BasicSpec kMechanicalBrick;
+struct BrickDate {
+    std::wstring year;
+    std::wstring monthDay;
+};
 
-bool drawMechanicalBrick(BasicFace& face, const brickclock::Model& model, const cdsdk::Settings& settings,
-                         const CdFrame& frame, CdRect safe);
+bool drawMechanicalBrick(Skin& skin, const brickclock::Model& model, const BrickDate& date, const CdFrame& frame,
+                         CdRect safe);
 
 class BrickInstance {
 public:
@@ -31,12 +36,14 @@ private:
     bool frozen() const;
     void schedule();
     brickclock::Model model_;
-    BasicFace renderer_;
+    Skin renderer_;
     cdsdk::Environment environment_;
     cdsdk::RedrawRequests redraw_;
     cdsdk::UpdateLoop updates_;
     CdRect safe_{};
     std::optional<uint64_t> lastSecond_;
+    BrickDate date_;
+    int lastDate_ = -1;
     bool hidden_ = false;
 };
 }  // namespace mechanicaldesk

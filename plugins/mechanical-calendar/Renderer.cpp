@@ -124,7 +124,7 @@ struct Renderer::Impl {
                                         {.width = float(std::max(.3, g.scale))});
                         if (row == 0) {
                             const unsigned weekday = (column + (month.monday ? 1 : 0)) % 7;
-                            label(layer, english ? en[weekday] : zh[weekday], area, g.rowHeight * .53,
+                            label(layer, english ? en[weekday] : zh[weekday], area, area.height * .66,
                                   weekday == 0 || weekday == 6 ? weekend : ink);
                             continue;
                         }
@@ -141,7 +141,7 @@ struct Renderer::Impl {
                                             {.width = float(std::max(1. / dpi, 1.8 * g.scale))});
                         }
                         const auto text = std::to_wstring(day.date.day);
-                        label(layer, text, area, std::min(g.rowHeight * .65, g.columnWidth * .42), color);
+                        label(layer, text, area, std::min(area.height * .76, area.width * .48), color);
                     }
                 }
             });

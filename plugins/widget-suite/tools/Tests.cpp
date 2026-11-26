@@ -8,6 +8,7 @@
 #include <fstream>
 #include <iostream>
 #include <limits>
+#include <string_view>
 #include <thread>
 
 #include "WidgetCatalog.h"
@@ -310,12 +311,16 @@ void vinylRendering() {
 
 void turntableMotion() {
     using namespace widgetplugin;
+    const auto wide = arrangePlayer({"wide", Kind::Player, 2, 4, true}, 314, 194);
+    const auto wideArm = playerTonearmStage(wide);
+    const double wideRadius = wide.cover.width * .5;
     double previousRadius = 1000;
     for (int step = 0; step <= 100; ++step) {
         const auto pose = tonearmPose(step / 100.);
         check(std::abs(pose.rotation) <= 1.5, "Original PNG arm must only rotate slightly");
-        const double radius = std::hypot(pose.contact.x - 279, pose.contact.y - 300);
-        check(radius > 201 * .5 + 10 && radius < 201 - 10, "Stylus stays on vinyl, clear of cover and rim");
+        const auto point = wideArm.map({pose.contact.x, pose.contact.y, 0, 0});
+        const double radius = std::hypot(point.x - wide.cover.x - wideRadius, point.y - wide.cover.y - wideRadius);
+        check(radius > wideRadius * .5 + 2 && radius < wideRadius - 2, "Stylus stays on vinyl, clear of cover and rim");
         check(radius <= previousRadius, "Song progress moves the stylus inward");
         check(std::abs(std::hypot(pose.contact.x - pose.pivot.x, pose.contact.y - pose.pivot.y) - pose.length) < 1e-8,
               "Tonearm must rotate rigidly around its bearing");
@@ -380,15 +385,18 @@ void turntableMotion() {
             for (double dpi : {1., 1.5, 2.}) {
                 const int w = cell * spec.columns - 6, h = cell * spec.rows * 5 / 4 - 6;
                 const auto layout = arrangePlayer(spec, float(w), float(h));
-                const auto arm = playerTonearmStage(layout);
                 const double vinylRadius = layout.cover.width * .5;
-                for (int step = 0; step <= 20; ++step) {
-                    const auto pose = tonearmPose(step / 20.);
-                    const auto point = arm.map({pose.contact.x, pose.contact.y, 0, 0});
-                    const double radius =
-                        std::hypot(point.x - layout.cover.x - vinylRadius, point.y - layout.cover.y - vinylRadius);
-                    check(radius > vinylRadius * .5 + 2 && radius < vinylRadius - 2,
-                          "Each authored casing keeps the stylus within the black vinyl band");
+                check(layout.hasTonearm == (spec.rows == 2 && spec.columns == 4), "Only the 4x2 player has a tonearm");
+                if (layout.hasTonearm) {
+                    const auto arm = playerTonearmStage(layout);
+                    for (int step = 0; step <= 20; ++step) {
+                        const auto pose = tonearmPose(step / 20.);
+                        const auto point = arm.map({pose.contact.x, pose.contact.y, 0, 0});
+                        const double radius =
+                            std::hypot(point.x - layout.cover.x - vinylRadius, point.y - layout.cover.y - vinylRadius);
+                        check(radius > vinylRadius * .5 + 2 && radius < vinylRadius - 2,
+                              "The 4x2 casing keeps the stylus within the black vinyl band");
+                    }
                 }
                 if (spec.columns == 2) {
                     check(layout.title.y - (layout.cover.y + layout.cover.height) >= 10 &&
@@ -402,7 +410,7 @@ void turntableMotion() {
                 for (;;) {
                     check(canvas.render(spec, settings, {}, {}, {}, 1, {}, 0, frame, {}, media), "PNG cover render");
                     host.tick();
-                    if (host.timers.empty()) {
+                    if (!canvas.pendingImages()) {
                         check(canvas.render(spec, settings, {}, {}, {}, 1, {}, 0, frame, {}, media),
                               "PNG materials settled");
                         break;
@@ -432,13 +440,14 @@ void turntableMotion() {
                 }
                 const auto before = pixels;
                 media.tonearmProgress = .9;
-                check(canvas.render(spec, settings, {}, {}, {}, 1, {}, 0, frame, {}, media) && pixels != before,
-                      "PNG tonearm movement must change the rendered frame");
+                check(canvas.render(spec, settings, {}, {}, {}, 1, {}, 0, frame, {}, media) &&
+                          (pixels != before) == layout.hasTonearm,
+                      "Tonearm movement changes only the 4x2 player's rendered frame");
                 media.tonearmProgress = .5;
             }
         }
     }
-    std::cout << "PNG turntables: 3 casings, half-radius covers, original arms, pause and 45 size/DPI renders PASS\n";
+    std::cout << "PNG turntables: three casings, half-radius covers, 4x2 tonearm, pause and 45 size/DPI renders PASS\n";
 }
 
 void mechanicalPlayerFeedback() {
@@ -532,13 +541,19 @@ void compactPlayerTypography() {
 
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
     try {
         using namespace widgetplugin;
-        vinylRendering();
+        const bool mechanicalPlayerOnly = argc == 2 && std::string_view(argv[1]) == "--mechanical-player";
+        if (!mechanicalPlayerOnly) {
+            vinylRendering();
+        }
         turntableMotion();
         mechanicalPlayerFeedback();
         compactPlayerTypography();
+        if (mechanicalPlayerOnly) {
+            return 0;
+        }
         albumMaskRendering();
         matrixSurfaceRendering();
         check(monthDays({2024, 2, 1}) == 29 && monthDays({2025, 2, 1}) == 28, "leap year");

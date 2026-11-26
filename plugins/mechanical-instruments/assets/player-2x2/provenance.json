@@ -1,28 +1,27 @@
 {
   "generator": "OpenAI built-in image_gen",
-  "reference": "design/mechanical-player-2x2-spacing.png",
-  "role": "Authored transparent casing; live title, cover, Lucide icons, progress and time are rendered at runtime.",
+  "reference": "User-approved silver and black mechanical player design",
   "files": [
     {
       "file": "body.png",
-      "source": "exec-13b1c263-7b42-4ef2-af69-5422f1ddb2a8.png",
-      "bytes": 1482852,
-      "sha256": "D05414B2DD336BBC12E0974B609B7B75F72BDD316E6D7F289678403C70789184"
-    },
-    {
-      "file": "arm.png",
-      "source": "exec-01d7e718-06dc-4ee3-b3f4-a2b472943060.png",
-      "sha256": "DBD5721A8D7FCC7F3268BD17A657A46F34AB447EBCD65A7F8E1C35833638EDF2",
-      "bytes": 1430618,
-      "role": "Original image copied byte-for-byte; runtime masks select the original arm pixels, without redrawing or retouching."
+      "source": "exec-0484a9da-0b02-4318-bb61-5211abd613f0.png",
+      "bytes": 219974,
+      "sha256": "3BC2F2DBEEFB86DA939D6913BF58C5AB7E3A09045A4E629DE295B8DF6B73C51A",
+      "role": "The transparent brushed-steel casing, cut away to reveal the record and chassis openings. The display and keycaps are blank."
     },
     {
       "file": "vinyl.png",
-      "source": "exec-bc3c25dc-bc32-4834-b593-260412df72bd.png",
-      "sha256": "DA66269DA622332F0897F049560AF6C0C4858613625C00ED7227C13C246B096B",
-      "bytes": 1774629,
-      "derivedFrom": "exec-005b62ef-3380-48cc-9504-0d220d62580a.png",
-      "role": "Photographic vinyl with restrained asymmetric upper-left reflection, rotated as a PNG; no procedural grooves or spindle."
+      "source": "approved 4x2 / 2x2 / 4x1 composition",
+      "bytes": 87234,
+      "sha256": "DD5ADDBC8CCC2DB2BB37BDE6B6D9E75B015D236E88BFEC48DAC175744B9E3A60",
+      "role": "A circular record sprite with the brass label from the approved board. The sleeve artwork is drawn over the label while the record spins."
+    },
+    {
+      "file": "seek.png",
+      "source": "approved 4x2 / 2x2 / 4x1 composition",
+      "bytes": 3498,
+      "sha256": "908FFF2806B2933797E3FE5B3A9531206787E6ED0AD3F5B64630EA3CEF512D90",
+      "role": "The brass progress knob from the approved board, repositioned by the current playback time."
     }
   ]
 }

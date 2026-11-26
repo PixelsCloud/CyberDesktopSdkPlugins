@@ -1,5 +1,7 @@
 #include "plugins/widget-suite/MechanicalSpectrum.h"
 
+#include <algorithm>
+
 #include "plugins/common/CircularSpectrum.h"
 
 namespace widgetplugin {
@@ -36,10 +38,12 @@ double mechanicalCircularBand(const Spectrum& spectrum, unsigned index, unsigned
 void drawMechanicalSpectrum(cybercanvas::Canvas& canvas, mechanicalart::Artwork& artwork, Spec spec,
                             const Spectrum& spectrum, bool peaks, double width, double height) {
     const bool radial = spec.kind == Kind::Radial;
+    const double extraWidth = radial ? 0 : 1959. * (std::max(4, spec.columns) - 4) / 4;
     const cybercanvas::Rect visible =
-        radial ? cybercanvas::Rect{55, 73, 1141, 1126} : cybercanvas::Rect{31, 40, 1959, 545};
-    const auto view = cybercanvas::sceneViewport(mechanicalart::physicsmaterials::sceneBounds(width, height),
-                                                 {visible.width, visible.height});
+        radial ? cybercanvas::Rect{55, 73, 1141, 1126} : cybercanvas::Rect{31, 40, 1959 + extraWidth, 545};
+    constexpr double inset = 6.5;
+    const cybercanvas::Rect area{inset, inset, std::max(1., width - 2 * inset), std::max(1., height - 2 * inset)};
+    const auto view = cybercanvas::sceneViewport(area, {visible.width, visible.height});
     const mechanicalart::Stage stage{view.scale,
                                      {view.origin.x - visible.x * view.scale, view.origin.y - visible.y * view.scale}};
     const auto body = artwork.material(canvas, "body", (radial ? 1254 : 2021) * stage.scale);
@@ -77,8 +81,9 @@ void drawMechanicalSpectrum(cybercanvas::Canvas& canvas, mechanicalart::Artwork&
                     });
                 }
             } else {
-                constexpr unsigned bands = 32;
-                constexpr double left = 176, right = 1844, bottom = 438, travel = 354, rodWidth = 35;
+                const unsigned bands = unsigned(std::max(4, spec.columns)) * 8;
+                constexpr double left = 176, railEnd = 1844, bottom = 438, travel = 354, rodWidth = 24;
+                const double right = railEnd + extraWidth;
                 const double pitch = (right - left) / bands;
                 for (unsigned i = 0; i < bands; ++i) {
                     const double x = left + i * pitch + (pitch - rodWidth) * .5;
@@ -92,7 +97,7 @@ void drawMechanicalSpectrum(cybercanvas::Canvas& canvas, mechanicalart::Artwork&
                         }
                     });
                     if (peaks && peak > .01) {
-                        const double diameter = rodWidth * .92;
+                        constexpr double diameter = 32;
                         const cybercanvas::Rect bounds{x + (rodWidth - diameter) * .5,
                                                        bottom - travel * peak - diameter - 6, diameter, diameter};
                         if (ball) {
@@ -109,10 +114,25 @@ void drawMechanicalSpectrum(cybercanvas::Canvas& canvas, mechanicalart::Artwork&
                     }
                 }
                 // The rail covers the rod tails, so every slider enters the same real slot.
-                if (body) {
+                if (body && extraWidth > 0) {
+                    const auto drawRail = [&](double origin, double width) {
+                        canvas.image(*body, {origin, 0, width, 778},
+                                     {.fit = cybercanvas::ImageFit::Stretch, .clip = false});
+                    };
+                    canvas.clipped({0, 0, left, 778}, [&] {
+                        drawRail(0, 2021);
+                    });
+                    canvas.clipped({left, 0, right - left, 778}, [&] {
+                        const auto scale = (right - left) / (railEnd - left);
+                        drawRail(left * (1 - scale), 2021 * scale);
+                    });
+                    canvas.clipped({right, 0, 2021 - railEnd, 778}, [&] {
+                        drawRail(extraWidth, 2021);
+                    });
+                } else if (body) {
                     canvas.image(*body, {0, 0, 2021, 778}, {.fit = cybercanvas::ImageFit::Stretch, .clip = false});
                 } else {
-                    canvas.gradientBox({31, bottom, 1959, 120}, 24, 0xb6b7b1ff, 0x606665ff);
+                    canvas.gradientBox({31, bottom, visible.width, 120}, 24, 0xb6b7b1ff, 0x606665ff);
                 }
             }
         });

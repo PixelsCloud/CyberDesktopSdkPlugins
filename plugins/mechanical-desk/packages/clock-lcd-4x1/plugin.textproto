@@ -119,21 +119,6 @@ settings_page {
         }
     }
     fields {
-        id: "date"
-        label: "显示日期"
-        type: TOGGLE
-        section: "信息"
-        bool_default: false
-        localized {
-            key: "en"
-            value { label: "Show date" description: "Affects only this instance." section: "Information" }
-        }
-        localized {
-            key: "zh-TW"
-            value { label: "顯示日期" section: "資訊" }
-        }
-    }
-    fields {
         id: "weekday"
         label: "显示星期"
         type: TOGGLE

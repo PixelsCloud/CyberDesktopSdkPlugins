@@ -1,7 +1,22 @@
 {
   "generator": "Built-in image_gen",
-  "reference": "design/mechanical-calendar-concept.png",
-  "original": "exec-52321fbe-d8ab-44e0-89fd-0211c08eda71.png",
-  "sha256": "b7b434dd2e6a325e4cc0e9f136a3ab67925e0104670ca1759811de365f52633c",
-  "purpose": "Transparent fixed housing with blank wheel and button faces; all calendar data and Lucide icons are live rendering."
+  "original": "exec-3362f9e8-ebd5-44c9-90cc-347bd3cfe08f.png",
+  "designSource": ".design/mechanical-desk-suite/wide-instrument-refresh/gregorian-4x2.png",
+  "artworkRegion": [
+    22,
+    20,
+    1583,
+    955
+  ],
+  "sha256": "a3e54534e0dbe687e730fda88a5da6cdcf413bb80f971de82727c0b1528f06d0",
+  "files": [
+    {
+      "file": "body.png",
+      "width": 960,
+      "height": 575,
+      "bytes": 645813,
+      "sha256": "a3e54534e0dbe687e730fda88a5da6cdcf413bb80f971de82727c0b1528f06d0"
+    }
+  ],
+  "purpose": "Flush brushed-steel housing with a taller date recess. Calendar content and controls are rendered live."
 }

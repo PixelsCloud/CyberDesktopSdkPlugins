@@ -29,10 +29,10 @@ struct BasicSpec {
     unsigned readoutCount = 0;
 
     clockplugin::Spec clock() const;
+    bool hasGears() const;
 };
 
 const BasicSpec& basicSpec(std::string_view id);
-const BasicSpec& basicFolder(std::string_view folder);
 cdsdk::Settings basicDefaults(const BasicSpec& spec);
 
 class BasicFace {
@@ -46,7 +46,7 @@ public:
     uint64_t cacheBuilds() const;
     double panelExtension() const;
     bool render(const cdsdk::Settings& settings, clockplugin::Time time, const clockplugin::FlipPose& pose,
-                const CdFrame& frame, CdRect safe = {});
+                const CdFrame& frame, CdRect safe = {}, uint64_t mechanismMs = 0);
     bool save(const std::filesystem::path& path, const CdFrame& frame);
     bool renderContent(const CdFrame& frame, CdRect safe, const std::function<void(cybercanvas::Canvas&)>& draw,
                        const std::function<void(cybercanvas::Canvas&)>& overlay = {});
@@ -82,5 +82,6 @@ private:
     CdRect safe_{};
     bool paused_ = false;
     uint64_t pausedAt_ = 0;
+    uint64_t mechanismMs_ = 0;
 };
 }  // namespace mechanicaldesk

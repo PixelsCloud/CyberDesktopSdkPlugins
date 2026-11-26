@@ -1,7 +1,5 @@
-CyberDesktop mechanical turntable casing.
-Generated using the built-in OpenAI image_gen tool from the user-approved project design.
-Body source: exec-13b1c263-7b42-4ef2-af69-5422f1ddb2a8.png
-Approved composition: design/mechanical-player-2x2-spacing.png
-arm.png and vinyl.png are shared unchanged with the approved 4x2 turntable.
-Software places, clips and rotates the original PNG materials and the live media cover; it does not redraw them.
-Functional icons use the host CyberGlass Lucide service and follow the bundled Lucide ISC license.
+CyberDesktop mechanical music player artwork.
+The body was generated with OpenAI image_gen from the approved silver and black player artwork.
+Casing source: exec-0484a9da-0b02-4318-bb61-5211abd613f0.png
+The record and brass progress knob are isolated sprites from the approved artwork.
+The current cover, title and Lucide controls are supplied by the host at runtime.

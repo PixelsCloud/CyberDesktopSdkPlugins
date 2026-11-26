@@ -70,6 +70,7 @@ struct PlayerLayout {
     std::array<CdRect, 3> buttons{};
     cybercanvas::Point tonearmPivot{};
     float titleSize = 14, detailSize = 10;
+    bool hasTonearm = false;
 };
 
 PlayerLayout arrangePlayer(Spec spec, float width, float height);

@@ -38,6 +38,9 @@ void BasicClockInstance::synchronize() {
     const auto options = clockplugin::options(settings, {20, 36, 46, 255});
     time_ = clockplugin::currentTime(options, now);
     pose_ = timeline_.sample(time_, options, now.monotonic_ms);
+    if (spec_.hasGears()) {
+        mechanismMs_ = now.monotonic_ms;
+    }
 }
 
 CdResult BasicClockInstance::schedule(const cdsdk::Settings& values) {
@@ -51,13 +54,18 @@ CdResult BasicClockInstance::schedule(const cdsdk::Settings& values) {
         (spec_.kind == BasicKind::Analog && values.at("seconds").integer &&
          values.at("seconds_motion").text == "smooth");
     const uint64_t period = animated                                                          ? 33
+                            : spec_.hasGears()                                                ? 67
                             : values.at("seconds").integer || spec_.kind == BasicKind::Analog ? 1000
                                                                                               : 60000;
-    return timer_.replace(animated ? 33 : uint32_t(std::max(uint64_t(16), period - now.unix_ms % period)), tick, this);
+    const auto delay = period <= 67 ? period : std::max(uint64_t(16), period - now.unix_ms % period);
+    return timer_.replace(uint32_t(delay), tick, this);
 }
 
 void CD_CALL BasicClockInstance::tick(void* pointer, uint64_t) noexcept {
     auto& self = *static_cast<BasicClockInstance*>(pointer);
+    if (self.paused_) {
+        return;
+    }
     try {
         self.synchronize();
         self.invalidate();
@@ -74,7 +82,7 @@ CdResult BasicClockInstance::render(const CdFrame& frame) {
     if (!paused_) {
         synchronize();
     }
-    const bool okay = renderer_.render(settings, time_, pose_, frame, safe_);
+    const bool okay = renderer_.render(settings, time_, pose_, frame, safe_, mechanismMs_);
     if (okay && !paused_) {
         schedule(settings);
     }
@@ -123,15 +131,18 @@ void BasicClockInstance::setPaused(bool paused) {
         return;
     }
     paused_ = paused;
+    if (paused) {
+        timer_.stop();
+    }
     pausedAt_ = environment_.snapshot().monotonic_ms;
-    renderer_.pause(paused);
     redraw_.pause(paused);
+    renderer_.pause(paused);
     if (!paused) {
         synchronize();
         timeline_.reset(time_, clockplugin::options(settings, {20, 36, 46, 255}), pausedAt_);
         pose_ = timeline_.sample(time_, clockplugin::options(settings, {20, 36, 46, 255}), pausedAt_);
+        schedule(settings);
         invalidate();
     }
-    schedule(settings);
 }
 }  // namespace mechanicaldesk

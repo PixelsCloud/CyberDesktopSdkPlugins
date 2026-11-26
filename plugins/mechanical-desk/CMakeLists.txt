@@ -5,11 +5,12 @@ find_package(nlohmann_json CONFIG REQUIRED)
 add_library(cd_mechanical_desk_runtime SHARED Runtime.cpp Skin.cpp BasicClock.cpp BasicClockInstance.cpp
   ProductivityRenderer.cpp SpectrumRenderer.cpp PondRenderer.cpp PondInstance.cpp PondHabitat.cpp BrickRenderer.cpp BrickInstance.cpp
   ChimeRenderer.cpp ToysModel.cpp AmbienceRenderer.cpp controllers/productivity/Instance.cpp
+  controllers/productivity/HolidayCountdown.cpp
   controllers/widget/Instance.cpp controllers/ambience/Instance.cpp controllers/toys/Instance.cpp)
 target_compile_definitions(cd_mechanical_desk_runtime PRIVATE CD_MECHANICAL_DESK_RUNTIME_BUILD)
 target_include_directories(cd_mechanical_desk_runtime PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../widget-suite")
 target_link_libraries(cd_mechanical_desk_runtime PRIVATE cd_clock_core cd_productivity_core cd_widget_core cd_koi_core
-  cd_ambience_core cd_physics_toys_core cd_brick_clock_core nlohmann_json::nlohmann_json)
+  cd_ambience_core cd_physics_toys_core cd_brick_clock_core cd_lunar_calendar nlohmann_json::nlohmann_json)
 target_compile_options(cd_mechanical_desk_runtime PRIVATE /utf-8 /W4)
 set_target_properties(cd_mechanical_desk_runtime PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}" OUTPUT_NAME cyber_mechanical_desk_runtime
   MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)
@@ -52,6 +53,7 @@ foreach(index RANGE 0 ${last})
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CD_PLUGIN_SOURCE_ROOT}/libraries/cyberglass/resources/lucide/LICENSE.txt" "${input}/licenses/Lucide-ISC-MIT.txt"
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CD_PLUGIN_SOURCE_ROOT}/plugins/koi-suite/licenses" "${input}/licenses"
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CD_PLUGIN_SOURCE_ROOT}/plugins/productivity-suite/licenses" "${input}/licenses"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CD_PLUGIN_SOURCE_ROOT}/plugins/lunar-suite/licenses" "${input}/licenses"
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${input}" "$<TARGET_FILE_DIR:${target}>"
     DEPENDS ${target} cd_plugin_package_tool VERBATIM)
   cd_asset_target(${target}_package ALL

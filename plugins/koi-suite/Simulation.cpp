@@ -36,9 +36,11 @@ float blessingFontSize(double width, double height, size_t characters) {
 
 void Fish::resolve(Vec head) {
     const Vec velocity = head - joints[0];
-    if (velocity.length() > .000001) {
-        angles[0] = std::atan2(velocity.y, velocity.x);
-    }
+    resolve(head, velocity.length() > .000001 ? std::atan2(velocity.y, velocity.x) : angles[0]);
+}
+
+void Fish::resolve(Vec head, double orientation) {
+    angles[0] = orientation;
     joints[0] = head;
 
     for (size_t i = 1; i < joints.size(); ++i) {
@@ -185,60 +187,48 @@ bool Scene::fits(const Fish& fish) const {
     });
 }
 
-void Scene::moveWithinBoundary(Fish& fish, Vec next, double turn) {
-    auto candidate = fish;
-    candidate.resolve(next);
-    if (fish.boundaryRecovery <= 0 && fits(candidate)) {
-        fish = candidate;
+void Scene::chooseBankTurn(Fish& fish) {
+    const auto head = fish.joints[0];
+    const auto forward = direction(fish.heading);
+    const double clearance = fish.link * 2.6 + 1;
+    if (boundary_(head + forward * (fish.link * 4), clearance) &&
+        boundary_(head + forward * (fish.link * 8), clearance)) {
         return;
     }
 
-    if (fish.boundaryRecovery <= 0) {
-        // Keep one escape destination and turn direction. Replacing the waypoint
-        // every blocked frame made opposite turns cancel forever at a bank corner.
-        fish.target = destination(fish.link * 4);
-        fish.boundaryRecovery = 1.5;
-        const auto desired = fish.target - fish.joints[0];
-        fish.boundaryTurn = angleDifference(std::atan2(desired.y, desired.x), fish.angles[0]) < 0 ? -1 : 1;
-        fish.age = 0;
+    // Pick a path once per approach. A slight turn along open water is ranked
+    // ahead of doubling back. Keep this target while the body follows its head.
+    const double firstSide = random(0, 1) < .5 ? -1 : 1;
+    const double reach = fish.link * random(10, 14);
+    fish.boundaryRecovery = 2.8;
+    fish.age = 0;
+    for (double angle : {1., 1.45, 1.9, 2.4, 2.9}) {
+        const double offset = angle + random(-.14, .14);
+        for (double side : {firstSide, -firstSide}) {
+            const auto course = direction(fish.heading + side * offset);
+            const auto middle = head + course * (reach * .45);
+            const auto goal = head + course * reach;
+            if (boundary_(middle, clearance) && boundary_(goal, fish.link * 4)) {
+                fish.target = goal;
+                return;
+            }
+        }
     }
+    fish.target = destination(fish.link * 4);
+}
 
-    // Make room for the complete articulated pose before turning. Translation is
-    // limited to one swim step and every candidate retains fin/tail clearance.
-    const double step = std::max(.01, (next - fish.joints[0]).length());
-    const Vec toward = fish.target - fish.joints[5];
-    const double heading = std::atan2(toward.y, toward.x);
-    bool translated = false;
-    for (double scale : {1., .5, .25}) {
-        for (double angle : {0., kPi / 4, -kPi / 4, kPi / 2, -kPi / 2, kPi * .75, -kPi * .75, kPi}) {
-            candidate = fish;
-            const auto offset = direction(heading + angle) * (step * scale);
-            for (auto& joint : candidate.joints) {
-                joint = joint + offset;
-            }
-            if (fits(candidate)) {
-                fish = candidate;
-                translated = true;
-                break;
-            }
-        }
-        if (translated) {
-            break;
+void Scene::moveWithinBoundary(Fish& fish, double heading, double distance) const {
+    const auto head = fish.joints[0];
+    const auto forward = direction(heading);
+    for (double fraction : {1., .5, .25, 0.}) {
+        auto candidate = fish;
+        candidate.resolve(head + forward * (distance * fraction), heading);
+        if (fits(candidate)) {
+            candidate.heading = heading;
+            fish = candidate;
+            return;
         }
     }
-    const auto pivot = fish.joints[5];
-    const double rotation = fish.boundaryTurn * turn;
-    candidate = fish;
-    for (size_t i = 0; i < fish.joints.size(); ++i) {
-        const auto relative = fish.joints[i] - pivot;
-        candidate.joints[i] = pivot + Vec{relative.x * std::cos(rotation) - relative.y * std::sin(rotation),
-                                          relative.x * std::sin(rotation) + relative.y * std::cos(rotation)};
-        candidate.angles[i] += rotation;
-    }
-    if (fits(candidate)) {
-        fish = candidate;
-    }
-    fish.heading = fish.angles[0];
 }
 
 void Scene::configure(double width, double height, int count, uint32_t seed, double fishLength) {
@@ -510,6 +500,15 @@ void Scene::step(double seconds, double speed) {
             }
         }
         const bool crossing = fish.entering || fish.leaving;
+        if (boundary_) {
+            if ((fish.target - head).length() < fish.link * 5) {
+                fish.boundaryRecovery = 0;
+            }
+            if (fish.boundaryRecovery <= 0) {
+                chooseBankTurn(fish);
+            }
+        }
+        const bool turningFromBank = fish.boundaryRecovery > 0;
         if (!crossing && fish.boundaryRecovery <= 0 &&
             ((fish.target - head).length() < fish.link * 5 || fish.age > 12)) {
             fish.target = destination(boundary_ ? fish.link * 4 : -fish.link * 16);
@@ -538,36 +537,29 @@ void Scene::step(double seconds, double speed) {
                 const double distance = away.length();
                 const double clearance = (fish.link + other.link) * 3.5;
                 if (distance > .01 && distance < clearance) {
-                    desired = desired + away * ((clearance - distance) * 1.8 / (clearance * distance));
-                }
-            }
-        }
-        if (boundary_) {
-            // Anticipate the bank before contact, including the concave waist of the
-            // wide pond. Direct2D supplies the actual authored geometry predicate.
-            const double lookahead = fish.link * 6;
-            for (unsigned i = 0; i < 8; ++i) {
-                const auto toward = direction(i * kPi / 4);
-                if (!boundary_(head + toward * lookahead, fish.link * 2.6 + 1)) {
-                    desired = desired - toward * 1.4;
+                    const double separation = turningFromBank ? .5 : 1.8;
+                    desired = desired + away * ((clearance - distance) * separation / (clearance * distance));
                 }
             }
         }
 
         const double activity = 1 + fish.alarm * 2.2;
-        const double wave = std::sin(fish.finPhase) * .40;
+        const double wave = std::sin(fish.finPhase) * (turningFromBank ? .12 : .40);
         const double wanted = crossing ? fish.travelHeading + wave * .4 : std::atan2(desired.y, desired.x) + wave;
-        const double turn = seconds * speed * (1.15 + fish.alarm * 3.2);
-        const double rotation = std::clamp(angleDifference(wanted, fish.heading), -turn, turn);
-        fish.heading += rotation;
-        fish.turnRate = std::lerp(fish.turnRate, rotation / seconds, std::min(1.0, seconds * 9));
+        const double maxRate = speed * ((turningFromBank ? 1.55 : 1.15) + fish.alarm * 3.2);
+        const double error = angleDifference(wanted, fish.heading);
+        const double rate = std::clamp(error * (boundary_ ? 5. : 1 / seconds), -maxRate, maxRate);
+        fish.turnRate = std::lerp(fish.turnRate, rate, std::min(1., seconds * (boundary_ ? 7 : 9)));
+        const double heading = fish.heading + seconds * (boundary_ ? fish.turnRate : rate);
         const double approach = following ? std::clamp(targetDistance / (fish.link * 7), .22, 1.0) : 1;
         fish.finPhase += seconds * speed * activity * (3.5 + std::abs(fish.turnRate) * .65);
-        const Vec next = head + direction(fish.heading) * (fish.link * 4.6 * seconds * speed * activity * approach);
+        const double travel = fish.link * 4.6 * seconds * speed * activity * approach;
         if (boundary_) {
-            moveWithinBoundary(fish, next, turn * 1.5);
+            fish.boundaryPace = std::lerp(fish.boundaryPace, turningFromBank ? .62 : 1., std::min(1., seconds * 5.));
+            moveWithinBoundary(fish, heading, travel * fish.boundaryPace);
         } else {
-            fish.resolve(next);
+            fish.heading = heading;
+            fish.resolve(head + direction(heading) * travel);
         }
         if (!boundary_ && !fish.entering) {
             const auto bounds = fishBounds(fish);

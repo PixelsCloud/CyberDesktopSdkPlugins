@@ -1,7 +1,6 @@
-#include <CyberCanvas/PanelLayout.h>
-
 #include <algorithm>
 #include <cmath>
+#include <format>
 
 #include "plugins/mechanical-desk/Brick.h"
 
@@ -17,10 +16,10 @@ BrickInstance::BrickInstance(const CdCreateContext& context)
                {"animate", CD_SETTING_TOGGLE, 1},
                {"reduced_motion", CD_SETTING_TOGGLE, 0},
                {"debris_count", CD_SETTING_INTEGER, 12, 0, {}, 8, 20}},
-      model_(context),
-      renderer_(context, kMechanicalBrick) {
+      model_(context) {
     environment_.bind(context);
     redraw_.bind(context);
+    renderer_.bind(context);
     renderer_.onChange([this] {
         invalidate();
     });
@@ -58,7 +57,13 @@ bool BrickInstance::synchronize(bool animate) {
     }
     lastSecond_ = second;
     const auto time = cdsdk::Environment::localTime(environment);
-    return model_.setTime(time.tm_hour, time.tm_min, time.tm_sec, animate);
+    const int day = time.tm_year * 366 + time.tm_yday;
+    const bool dateChanged = day != lastDate_;
+    if (dateChanged) {
+        date_ = {std::to_wstring(time.tm_year + 1900), std::format(L"{:02}.{:02}", time.tm_mon + 1, time.tm_mday)};
+        lastDate_ = day;
+    }
+    return model_.setTime(time.tm_hour, time.tm_min, time.tm_sec, animate) || dateChanged;
 }
 
 void BrickInstance::schedule() {
@@ -78,18 +83,18 @@ CdResult BrickInstance::render(const CdFrame& frame) {
     model_.consumeBackground();
     updates_.beginFrame();
     redraw_.beginFrame();
-    return drawMechanicalBrick(renderer_, model_, settings, frame, safe_) ? CD_OK : CD_ERROR_ARGUMENT;
+    return drawMechanicalBrick(renderer_, model_, date_, frame, safe_) ? CD_OK : CD_ERROR_ARGUMENT;
 }
 
 void BrickInstance::input(const CdInput& input) {
     if (safe_.width <= 12 || safe_.height <= 12) {
         return;
     }
-    const auto bounds = cybercanvas::sceneViewport({6.25, 6.25, safe_.width - 12.5, safe_.height - 12.5},
-                                                   {kMechanicalBrick.visible.width, kMechanicalBrick.visible.height})
-                            .bounds;
-    const double x = input.x - safe_.x, y = input.y - safe_.y;
-    if (x < bounds.x || y < bounds.y || x > bounds.x + bounds.width || y > bounds.y + bounds.height) {
+    const auto view = renderer_.view(safe_);
+    const auto size = renderer_.size();
+    if (input.x < view.origin.x || input.y < view.origin.y ||
+        input.x > view.origin.x + (size.width + view.extension) * view.scale ||
+        input.y > view.origin.y + size.height * view.scale) {
         return;
     }
     if (!frozen() && input.kind == CD_INPUT_DOUBLE_CLICK && (input.buttons & CD_BUTTON_LEFT)) {

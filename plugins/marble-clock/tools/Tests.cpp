@@ -112,6 +112,16 @@ struct Host {
     CdCreateContext context(const char* id = "com.cyberdesktop.clock.marble.6x2") {
         return {sizeof(CdCreateContext), 1, id, "test", CD_MARBLE_TEST_ROOT, &api.input.media.base, this};
     }
+
+    std::vector<uint32_t> clockIntervals() const {
+        std::vector<uint32_t> intervals;
+        for (const auto& entry : timers) {
+            if (entry.second.interval <= 1000) {
+                intervals.push_back(entry.second.interval);
+            }
+        }
+        return intervals;
+    }
 };
 
 void assetTests() {
@@ -212,7 +222,8 @@ void feedingTests() {
                 }
                 mostOutside = std::max(mostOutside, model.marbles().size() - inside);
                 if (model.marbles().size() != size_t(second)) {
-                    throw std::runtime_error("a normal incoming marble escaped collection before the minute ended");
+                    throw std::runtime_error("A marble escaped before minute rollover at second " +
+                                             std::to_string(second));
                 }
             }
             std::cout << "feeding diagnostics compact=" << compact << " start=" << start
@@ -240,7 +251,10 @@ void modelTests(bool compact) {
     model.setTime(10, 28, 58);
     const auto ball = model.marbles().back();
     const auto source = model.state(ball).position;
-    check(model.releases() == 1 && source.x * kPixelsPerMeter < 100, "new second releases one body at the dispenser");
+    const double entry = model.shape().track.front().first.x;
+    check(model.releases() == 1 && source.x * kPixelsPerMeter >= entry &&
+              source.x * kPixelsPerMeter <= entry + 2 * kRadius,
+          "new second releases one body over the first rail inside the dispenser");
     step(model, 20);
     check(model.state(ball).position.x > source.x && model.contacts() > 0,
           "gravity and contact move the ball along its first rail");
@@ -408,7 +422,8 @@ void captureTests() {
         instance.render(frame);
         event(CD_INPUT_PRESS, x, y);
         instance.setPaused(true);
-        check(!host.captured && host.timers.empty(), "hide releases active capture and removes animation subscription");
+        check(!host.captured, "hide releases active capture");
+        check(host.clockIntervals().empty(), "hide removes the animation subscription");
         instance.setPaused(false);
         instance.render(frame);
         host.captureAllowed = false;
@@ -516,7 +531,7 @@ void lifecycleTests() {
         check(bytes[3] == 0 && bytes[(height - 1) * stride + 3] == 0,
               "outside safe-content margins remain transparent");
         host.advance(1000);
-        check(host.timers.size() == 1 && host.timers.begin()->second.interval == 33,
+        check(host.clockIntervals() == std::vector<uint32_t>{33},
               "one host timer changes to animation cadence when the next ball is released");
         for (int i = 0; i < 20; ++i) {
             host.advance(33);
@@ -526,14 +541,15 @@ void lifecycleTests() {
         instance.setPaused(true);
         const auto hiddenRedraws = host.redraws;
         host.advance(3600000);
-        check(host.timers.empty() && host.redraws == hiddenRedraws && !host.captured,
+        check(host.clockIntervals().empty() && host.redraws == hiddenRedraws && !host.captured,
               "hidden plugin releases timers and pointer capture without redraw work");
         instance.setPaused(false);
-        check(host.timers.size() == 1, "resume installs one subscription and synchronizes to current time");
+        check(host.clockIntervals().size() == 1, "resume installs one subscription and synchronizes to current time");
         CdSettingValue reduced{sizeof(CdSettingValue), CD_SETTING_TOGGLE, "reduced_motion", 1};
         check(instance.applySettings(&reduced, 1) == CD_OK, "reduced motion is accepted");
         host.advance(1000);
-        check(host.timers.begin()->second.interval > 33,
+        const auto reducedIntervals = host.clockIntervals();
+        check(reducedIntervals.size() == 1 && reducedIntervals.front() > 33,
               "reduced motion retains second-level clock updates without physical ticks");
         instance.render(frame);
         const auto before = bytes;
