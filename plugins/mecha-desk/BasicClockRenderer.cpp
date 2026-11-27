@@ -74,6 +74,7 @@ bool BasicFace::render(const cdsdk::Settings& settings, clockplugin::Time t, con
     const int hour = options.twelveHour ? (t.hour % 12 ? t.hour % 12 : 12) : t.hour;
     return skin.render(frame, safe, [&](auto& c) {
         const auto r = skin.region("plot");
+        const auto digitsInk = skin.feature("lightClock") ? aerisskin::kIvory : 0xd9f0e8ff;
         const double second = t.second + (options.smooth ? t.millisecond / 1000. : 0);
         if (impl_->spec.kind == BasicKind::Analog) {
             const double radius = std::min(r.width, r.height) / 2, cx = r.x + r.width / 2, cy = r.y + r.height / 2;
@@ -195,7 +196,7 @@ bool BasicFace::render(const cdsdk::Settings& settings, clockplugin::Time t, con
                                 c.translate(0, center);
                                 c.scale(1, std::max(.015, projection));
                                 c.translate(0, -center);
-                                skin.label(c, std::format(L"{:02}", value), area, area.height * .85, 0xd9f0e8ff);
+                                skin.label(c, std::format(L"{:02}", value), area, area.height * .85, digitsInk);
                             });
                         });
                     };
@@ -207,7 +208,7 @@ bool BasicFace::render(const cdsdk::Settings& settings, clockplugin::Time t, con
                     }
                 } else {
                     const auto text = groups ? std::format(L"{:02}", values[i]) : (options.seconds ? full : shortTime);
-                    skin.label(c, text, area, area.height * .85, 0xd9f0e8ff);
+                    skin.label(c, text, area, area.height * .85, digitsInk);
                 }
             }
             if (first.width <= 0 && impl_->spec.kind != BasicKind::Analog) {

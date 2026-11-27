@@ -1,11 +1,11 @@
 {
-  "source": "AERIS POLAR approved local artwork",
-  "file": "13-carved-countdown-life.art.png",
-  "sha256": "bc22b22b762a589becbce9a784bb0994c0b9197b6737faed4aad467d777db114",
+  "source": "White Falcon redesign; approved ImageGen artwork, native art-only composition",
+  "file": "white-falcon-carriage.art.png",
+  "sha256": "a502c348dab956317e962083d7c1e523daea14fd874265180e2fffbc98dc89c4",
   "crop": [
-    590,
-    310,
-    1536,
-    575
+    0,
+    0,
+    960,
+    300
   ]
 }

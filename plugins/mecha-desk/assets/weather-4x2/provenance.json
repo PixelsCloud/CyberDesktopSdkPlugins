@@ -1,11 +1,11 @@
 {
-  "source": "AERIS POLAR approved local artwork",
-  "file": "weather.art.png",
-  "sha256": "98c680d3c3f4df1b7fe46160d44f8bad38b6c79fbd8ae8f4220cd59339c6d2fa",
+  "source": "White Falcon redesign; approved ImageGen artwork, native art-only composition",
+  "file": "white-falcon-weather-4x2.art.png",
+  "sha256": "ea7e45056feac307f6cd02871390a8530f73a0d423588a583086a4fe6ac8e233",
   "crop": [
-    17,
-    23,
-    1703,
-    847
+    0,
+    0,
+    960,
+    600
   ]
 }

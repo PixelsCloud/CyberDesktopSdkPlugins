@@ -96,7 +96,7 @@ bool Renderer::render(Kind kind, const cdsdk::Settings& settings, std::string_vi
     return skin_->render(frame, safe, [&](auto& canvas) {
         const auto r = skin_->region("plot");
         skin_->clear(canvas, r);
-        const unsigned rows = isClock(kind) ? 7 : 5;
+        const unsigned rows = isClock(kind) ? 7 : skin_->spectrumRows();
         const unsigned cols = isClock(kind)           ? (text.size() > 5 ? 41 : 27)
                               : skin_->columns() == 4 ? 52
                               : skin_->columns() == 6 ? 82
@@ -105,43 +105,56 @@ bool Renderer::render(Kind kind, const cdsdk::Settings& settings, std::string_vi
         const double pitchX = isClock(kind) ? pitch : r.width / cols, pitchY = isClock(kind) ? pitch : r.height / rows;
         const double left = r.x + (r.width - cols * pitchX) / 2, top = r.y + (r.height - rows * pitchY) / 2;
         const double brightness = settings.at("brightness").number / 100;
-        sprites_.begin(canvas, size, settings.at("glow").number);
-        for (unsigned x = 0; x < cols; ++x) {
-            const auto height =
-                std::clamp(spectrum.sample(double(x) * (widgetplugin::Spectrum::count - 1) / (cols - 1)), 0.f, 1.f);
-            const auto peak = std::clamp(
-                spectrum.sample(double(x) * (widgetplugin::Spectrum::count - 1) / (cols - 1), true), 0.f, 1.f);
-            for (unsigned y = 0; y < rows; ++y) {
-                const bool active =
-                    isClock(kind) ? clockCell(text, x, y + 1, colon) : (rows - y <= std::round(height * rows));
-                const bool cap =
-                    !isClock(kind) && settings.at("peaks").integer && peak > .01 && rows - y == std::round(peak * rows);
-                const auto base = cellColor(kind, settings, rows - y - 1, rows, isClock(kind) ? x >= 27 : cap);
-                const auto dim = [&](uint32_t rgba, double factor) {
-                    const auto channel = [&](unsigned shift) {
-                        return uint32_t(std::clamp(((rgba >> shift) & 255) * factor, 0., 255.));
+        const auto paintCells = [&] {
+            sprites_.begin(canvas, size, settings.at("glow").number);
+            for (unsigned x = 0; x < cols; ++x) {
+                const auto height =
+                    std::clamp(spectrum.sample(double(x) * (widgetplugin::Spectrum::count - 1) / (cols - 1)), 0.f, 1.f);
+                const auto peak = std::clamp(
+                    spectrum.sample(double(x) * (widgetplugin::Spectrum::count - 1) / (cols - 1), true), 0.f, 1.f);
+                for (unsigned y = 0; y < rows; ++y) {
+                    const bool active =
+                        isClock(kind) ? clockCell(text, x, y + 1, colon) : (rows - y <= std::round(height * rows));
+                    const bool cap = !isClock(kind) && settings.at("peaks").integer && peak > .01 &&
+                                     rows - y == std::round(peak * rows);
+                    const auto base =
+                        isClock(kind) && skin_->feature("falconClockDate")
+                            ? skin_->palette("matrixInk", 0x1b3d58ff)
+                            : cellColor(kind, settings, rows - y - 1, rows, isClock(kind) ? x >= 27 : cap);
+                    const auto dim = [&](uint32_t rgba, double factor) {
+                        const auto channel = [&](unsigned shift) {
+                            return uint32_t(std::clamp(((rgba >> shift) & 255) * factor, 0., 255.));
+                        };
+                        return (channel(24) << 24) | (channel(16) << 16) | (channel(8) << 8) | (rgba & 255);
                     };
-                    return (channel(24) << 24) | (channel(16) << 16) | (channel(8) << 8) | (rgba & 255);
-                };
-                const auto color = active || cap ? dim(base, brightness) : 0x153b5dff;
-                if (isClock(kind) && !active) {
-                    continue;
-                }
-                const double cx = left + (x + .5) * pitchX, cy = top + (y + .5) * pitchY;
-                const uint64_t material =
-                    uint64_t(color) | (uint64_t(active || cap) << 32) | (uint64_t(isRound(kind)) << 33);
-                sprites_.add(canvas, material, {cx, cy}, [&](auto& canvas) {
-                    const double cx = 0, cy = 0;
-                    if (isRound(kind)) {
-                        canvas.oval(cx, cy, size / 2, size / 2, active || cap ? color : 0x92b5bd1f);
-                    } else {
-                        canvas.box(cx - size / 2, cy - size / 2, size, size, 0, active || cap ? color : 0x92b5bd1f);
+                    const auto color = active || cap ? dim(base, brightness) : 0x153b5dff;
+                    if (isClock(kind) && !active) {
+                        continue;
                     }
-                });
+                    const double cx = left + (x + .5) * pitchX, cy = top + (y + .5) * pitchY;
+                    const uint64_t material =
+                        uint64_t(color) | (uint64_t(active || cap) << 32) | (uint64_t(isRound(kind)) << 33);
+                    sprites_.add(canvas, material, {cx, cy}, [&](auto& canvas) {
+                        const double cx = 0, cy = 0;
+                        if (isRound(kind)) {
+                            canvas.oval(cx, cy, size / 2, size / 2, active || cap ? color : 0x92b5bd1f);
+                        } else {
+                            canvas.box(cx - size / 2, cy - size / 2, size, size, 0, active || cap ? color : 0x92b5bd1f);
+                        }
+                    });
+                }
             }
+            sprites_.flush(canvas);
+        };
+        if (skin_->feature("screenSpectrum")) {
+            canvas.clipped(r, paintCells);
+        } else {
+            paintCells();
         }
-        sprites_.flush(canvas);
-        if (skin_->terminal()) {
+        if (skin_->feature("falconClockDate")) {
+            const auto t = cdsdk::Environment::localTime(environment_.snapshot());
+            label(*skin_, canvas, "footer0", std::format(L"{:02}/{:02}", t.tm_mon + 1, t.tm_mday));
+        } else if (skin_->terminal()) {
             const auto t = cdsdk::Environment::localTime(environment_.snapshot());
             const auto clock = skin_->region("clock");
             skin_->label(canvas, std::format(L"{:02}:{:02}", t.tm_hour, t.tm_min), clock, clock.height * .8);
@@ -302,7 +315,9 @@ bool Canvas::render(Spec spec, const cdsdk::Settings& settings, const Spectrum& 
                             const auto digit = unsigned(std::floor(position) + line) % 10;
                             skin_->label(canvas, valid ? std::to_wstring(digit) : L"-",
                                          {plate.x, plate.y + (line - phase) * plate.height, plate.width, plate.height},
-                                         plate.height * .95, 0xd9f0e8ff, false, references);
+                                         plate.height * .95,
+                                         skin_->feature("cleanInput") ? aerisskin::kIvory : 0xd9f0e8ff, false,
+                                         references);
                         }
                     });
                 }
@@ -500,6 +515,22 @@ bool Renderer::render(Spec spec, const cdsdk::Settings& settings, const Data& da
             skin_->gauge(canvas, skin_->region("gauge"), used,
                          data.valid ? std::format(L"{}%", int(std::round(used * 100))) : L"--%",
                          wide(settings.at("drive").text));
+            if (skin_->feature("whiteFalcon")) {
+                const bool english = settings.at("language").text == "en";
+                const auto capacity = [&](std::string_view slot, const wchar_t* caption, uint64_t bytes) {
+                    const auto r = skin_->region(slot);
+                    const bool terabytes = bytes >= (1ull << 40);
+                    const auto value = !data.valid ? L"--"
+                                       : terabytes ? std::format(L"{:.1f}", double(bytes) / (1ull << 40))
+                                                   : std::to_wstring(bytes >> 30);
+                    skin_->caption(canvas, caption, {r.x, r.y - 4, r.width, 10}, 8.5, 0x314b60ff);
+                    skin_->metric(canvas, value, terabytes ? L"TB" : L"GB", {r.x, r.y + 6, r.width, 14}, 12, 8,
+                                  0x21394bff);
+                };
+                capacity("free", english ? L"Free" : L"可用", data.available);
+                capacity("usage", english ? L"Total" : L"总计", data.total);
+                return;
+            }
             skin_->progress(canvas, skin_->region("progress"), used);
             if (spec.rows > 1) {
                 label(*skin_, canvas, "usage",
@@ -532,8 +563,23 @@ bool Renderer::render(Spec spec, const cdsdk::Settings& settings, const Data& da
                                                   : std::to_wstring(value / 1024);
                     skin_->metric(canvas, text, megabytes ? L"MB/s" : L"KB/s", r, r.height * .85, r.height * .40);
                 } else {
-                    skin_->label(canvas, data.valid ? rate(channel ? data.up : data.down) : L"-- MB/s", r,
-                                 r.height * .78);
+                    if (skin_->feature("cleanNetwork")) {
+                        const double scale = r.height;
+                        const auto value = channel ? data.up : data.down;
+                        const bool megabytes = value >= 1024 * 1024;
+                        const auto text = !data.valid ? L"--"
+                                          : megabytes ? std::format(L"{:.1f}", double(value) / (1024 * 1024))
+                                                      : std::to_wstring(value / 1024);
+                        skin_->icon(canvas, skin_->region(channel ? "upIcon" : "downIcon"),
+                                    channel ? "arrow-up" : "arrow-down", 0x096c86ff);
+                        label(*skin_, canvas, channel ? "upLabel" : "downLabel",
+                              settings.at("language").text == "en" ? (channel ? L"Upload" : L"Download")
+                                                                   : (channel ? L"上传" : L"下载"));
+                        skin_->metric(canvas, text, megabytes ? L"MB/s" : L"KB/s", r, scale * .94, scale * .44);
+                    } else {
+                        skin_->label(canvas, data.valid ? rate(channel ? data.up : data.down) : L"-- MB/s", r,
+                                     r.height * .78);
+                    }
                 }
             }
             for (unsigned channel = 0; channel < 2; ++channel) {

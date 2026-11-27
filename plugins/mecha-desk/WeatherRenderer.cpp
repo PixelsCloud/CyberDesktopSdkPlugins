@@ -48,6 +48,24 @@ bool Renderer::render(Spec, const cdsdk::Settings& settings, const Snapshot& dat
               skin_->rows() == 2      ? .95
               : skin_->columns() == 2 ? .80
                                       : .70);
+        if (skin_->feature("cleanWeather")) {
+            skin_->weather(canvas, skin_->region("icon"), data.valid ? iconName(data.code, data.day) : "not-available",
+                           "current");
+            if (data.valid && !data.days.empty()) {
+                field(*skin_, canvas, "forecast0",
+                      std::format(L"{}° / {}°", int(std::round(displayTemperature(data.days.front().low, imperial))),
+                                  int(std::round(displayTemperature(data.days.front().high, imperial)))));
+            }
+            const std::wstring humidity = english ? L"RH" : traditional ? L"濕度" : L"湿度";
+            const std::wstring wind = english ? L"Wind" : traditional ? L"風速" : L"风速";
+            field(*skin_, canvas, "humidity",
+                  data.valid ? std::format(L"{} {}%", humidity, int(data.humidity)) : humidity + L" --");
+            skin_->metric(canvas,
+                          data.valid ? std::format(L"{} {:.1f}", wind, data.wind * (imperial ? 3600 / 1609.344 : 1))
+                                     : wind + L" --",
+                          imperial ? L"mph" : L"m/s", skin_->region("wind"), 14, 9);
+            return;
+        }
         skin_->metric(canvas, data.valid ? std::format(L"{}", int(data.humidity)) : L"--", L"%",
                       skin_->region("humidity"));
         skin_->metric(canvas, data.valid ? std::format(L"{:.1f}", data.wind * (imperial ? 3600 / 1609.344 : 1)) : L"--",

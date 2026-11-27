@@ -709,8 +709,10 @@ void Skin::metric(Canvas& c, const std::wstring& value, const std::wstring& unit
         c.target->DrawTextLayout(D2D1::Point2F(float(left - bounds.x), float(bottom - bounds.height - bounds.y)),
                                  layout.Get(), c.brush.Get());
     };
-    draw(value, numberStyle, number, x);
-    draw(unit, unitStyle, suffix, x + number.width + gap);
+    c.clipped(r, [&] {
+        draw(value, numberStyle, number, x);
+        draw(unit, unitStyle, suffix, x + number.width + gap);
+    });
 }
 
 void Skin::icon(Canvas& c, Rect r, std::string_view name, uint32_t ink) {
@@ -1007,8 +1009,41 @@ void Skin::weather(Canvas& c, Rect r, std::string_view name, std::string_view sl
     }
 }
 
-void Skin::gauge(Canvas& c, Rect r, double fraction, const std::wstring& value, const std::wstring& title, uint32_t) {
+void Skin::gauge(Canvas& c, Rect r, double fraction, const std::wstring& value, const std::wstring& title,
+                 uint32_t accent) {
     if (r.width <= 0 || r.height <= 0) {
+        return;
+    }
+    const bool ring = feature("ringGauge") && std::abs(r.width - r.height) < 1.;
+    if (ring || feature("textGauge")) {
+        fraction = std::isfinite(fraction) ? std::clamp(fraction, 0., 1.) : 0.;
+        if (ring) {
+            const double cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+            const double radius = r.width / 2 - 3;
+            const auto drawArc = [&](double amount, uint32_t color) {
+                auto curve = c.path();
+                const auto point = [&](double progress) {
+                    const auto angle = (140 + 260 * progress) * std::numbers::pi / 180;
+                    return Point{cx + radius * std::cos(angle), cy + radius * std::sin(angle)};
+                };
+                curve.moveTo(point(0))
+                    .arcTo(point(amount / 2), {radius, radius})
+                    .arcTo(point(amount), {radius, radius});
+                c.stroke(curve, color, {.width = 3.2});
+            };
+            drawArc(1., 0xadc2d0ff);
+            if (fraction > 0) {
+                drawArc(fraction, accent == kRuby ? 0x187994ff : accent);
+            }
+        }
+        const double x = r.x + r.width * .10, width = r.width * .80;
+        const double mid = r.y + r.height / 2;
+        const auto numberSize = ring ? 29. : std::clamp(r.height * .45, 13., 18.);
+        label(c, title, {x, mid - (ring ? 23. : 15.), width, ring ? 13. : 10.}, ring ? 12. : 10., 0x405b72ff);
+        label(c, value, {x, mid - 4., width, ring ? 31. : 17.}, numberSize, 0x18344bff);
+        if (feature("metricBars")) {
+            progress(c, {r.x + r.width * .24, mid + 15, r.width * .52, 2.8}, fraction);
+        }
         return;
     }
     const auto gaugeStyle = impl_->config.value("gaugeStyle", "");
@@ -1105,6 +1140,10 @@ unsigned Skin::columns() const {
 
 unsigned Skin::rows() const {
     return impl_->rows;
+}
+
+unsigned Skin::spectrumRows() const {
+    return std::clamp(impl_->config.value("spectrumRows", 5u), 5u, 16u);
 }
 
 const std::string& Skin::folder() const {

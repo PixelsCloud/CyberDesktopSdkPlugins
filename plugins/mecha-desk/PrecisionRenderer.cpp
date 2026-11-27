@@ -18,7 +18,8 @@ void Renderer::appearance(const cdsdk::Settings& settings) {
     skin_->appearance(settings);
     CdSettingValue value{sizeof(CdSettingValue)};
     if (settings.get("hand_color", &value, sizeof(value)) == CD_OK) {
-        handColor_ = uint32_t(value.integer);
+        const auto selected = uint32_t(value.integer);
+        handColor_ = selected == 0xc3d6dcff ? skin_->palette("dialInk", selected) : selected;
     }
     if (settings.get("seconds_color", &value, sizeof(value)) == CD_OK) {
         secondsColor_ = uint32_t(value.integer);
@@ -50,7 +51,7 @@ void Renderer::draw(Canvas& c, const State& state, const Options& options, doubl
         skin_->worldBackdrop(c, false);
     }
     const bool light = kind_ == Kind::Dress;
-    const uint32_t ink = skin_->foreground(light ? 0x273e4dff : 0xd9f0e8ff);
+    const uint32_t ink = skin_->palette("dialInk", skin_->foreground(light ? 0x273e4dff : 0xd9f0e8ff));
     if (skin_->terminal() && skin_->region("readout0").width > 0) {
         skin_->artLayer(c, [&](auto& art) {
             const auto r = skin_->region("readout0");
@@ -109,7 +110,7 @@ void Renderer::draw(Canvas& c, const State& state, const Options& options, doubl
                          std::max(radius * .18, 13. / scale), ink);
         }
     }
-    if (skin_->feature("nativeDial") && light && options.detail) {
+    if ((skin_->feature("nativeDial") || skin_->feature("falconMoon")) && light && options.detail) {
         skin_->artLayer(c, [&](auto& art) {
             const auto r = skin_->region("moon");
             if (r.width <= 0 || r.height <= 0) {

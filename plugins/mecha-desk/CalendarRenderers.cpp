@@ -1,5 +1,6 @@
 #include <sdk/Language.h>
 
+#include <algorithm>
 #include <cmath>
 #include <format>
 #include <numbers>
@@ -127,6 +128,7 @@ bool Renderer::render(const Month& value, const cdsdk::Settings& settings, const
         skin_->button(canvas, skin_->region("previous"), "chevron-left", visual.pressed == 1);
         skin_->button(canvas, skin_->region("next"), "chevron-right", visual.pressed == 2);
         const auto r = skin_->region("grid");
+        const bool whiteFalcon = skin_->feature("whiteFalcon");
         const bool paperGrid = skin_->feature("paperGrid");
         if (paperGrid) {
             skin_->clear(canvas, r);
@@ -139,10 +141,14 @@ bool Renderer::render(const Month& value, const cdsdk::Settings& settings, const
                     skin_->clear(canvas, r);
                 }
                 const double headerHeight = skin_->terminal() ? 13. : r.height / (page.weeks + 1);
-                const Rect header{r.x, r.y, r.width, headerHeight};
-                const Rect dates{r.x, r.y + headerHeight + (skin_->terminal() ? 2. : 0.), r.width,
-                                 r.height - headerHeight - (skin_->terminal() ? 2. : 0.)};
-                if (!skin_->terminal()) {
+                const auto header = whiteFalcon ? skin_->region("weekdays") : Rect{r.x, r.y, r.width, headerHeight};
+                const double firstDateY = header.y + header.height + (skin_->terminal() ? 2. : 0.);
+                const Rect dates{r.x, firstDateY, r.width, r.y + r.height - firstDateY};
+                if (whiteFalcon) {
+                    canvas.line(header.x + 4, firstDateY - .5, header.x + header.width - 4, firstDateY - .5, 0x758eab55,
+                                .65);
+                }
+                if (!skin_->terminal() && !skin_->feature("cleanCalendar")) {
                     gridLines(canvas, r, 7, page.weeks + 1);
                 }
                 const std::array<std::wstring_view, 7> days =
@@ -152,7 +158,7 @@ bool Renderer::render(const Month& value, const cdsdk::Settings& settings, const
                 for (unsigned i = 0; i < 7; ++i) {
                     const auto d = cell(header, i, 7, 1);
                     skin_->label(canvas, std::wstring(days[(i + (page.monday ? 1 : 0)) % 7]), d,
-                                 skin_->terminal() ? 11. : 13., aerisskin::kIvory, false);
+                                 whiteFalcon || skin_->terminal() ? 11. : 13., aerisskin::kIvory, false);
                 }
                 for (unsigned i = 0; i < page.weeks * 7; ++i) {
                     const auto& day = page.cells[i];
@@ -164,8 +170,11 @@ bool Renderer::render(const Month& value, const cdsdk::Settings& settings, const
                         canvas.box(d.x + 1, d.y + 1, d.width - 2, d.height - 2, 1,
                                    skin_->palette("selection", 0x91d7e22e));
                     }
-                    skin_->label(canvas, std::to_wstring(day.date.day), d,
-                                 skin_->terminal() ? std::min(15., d.height * 1.02) : std::max(13., d.height * .82),
+                    const auto inkArea = whiteFalcon ? Rect{d.x, d.y + 1.5, d.width, d.height - 3.} : d;
+                    const auto size = whiteFalcon         ? std::min(13., d.height * .86)
+                                      : skin_->terminal() ? std::min(15., d.height * 1.02)
+                                                          : std::max(13., d.height * .82);
+                    skin_->label(canvas, std::to_wstring(day.date.day), inkArea, size,
                                  day.today     ? skin_->palette("selectionInk", aerisskin::kIvory)
                                  : day.weekend ? 0x39788bff
                                  : day.current ? aerisskin::kIvory
@@ -263,7 +272,9 @@ bool Renderer::render(Spec spec, const cdsdk::Settings& settings, View view, con
             const auto r = skin_->region("grid");
             skin_->clear(canvas, skin_->region("body"));
             skin_->clear(canvas, r);
-            gridLines(canvas, r, 7, month.rows);
+            if (!skin_->feature("cleanCalendar")) {
+                gridLines(canvas, r, 7, month.rows);
+            }
             const auto headings = skin_->region("weekdays");
             const std::array<std::wstring_view, 7> names =
                 english ? std::array<std::wstring_view, 7>{L"Su", L"Mo", L"Tu", L"We", L"Th", L"Fr", L"Sa"}

@@ -1,11 +1,11 @@
 {
-  "source": "AERIS POLAR approved local artwork",
-  "file": "14-life-acoustics.art.png",
-  "sha256": "0cd1ad1f0075329fe6840ce3569ae30480c0acbb4c7875a2230fd2cb29c60425",
+  "source": "White Falcon redesign; approved ImageGen artwork, native art-only composition",
+  "file": "white-falcon-plant-4x2.art.png",
+  "sha256": "e5abcb3dd60310a048040315ef2ab482b153f084146969b5eabced220ebca7fd",
   "crop": [
-    458,
-    618,
-    1014,
-    1007
+    0,
+    0,
+    960,
+    600
   ]
 }

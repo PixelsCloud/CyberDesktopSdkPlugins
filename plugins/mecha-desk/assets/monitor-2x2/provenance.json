@@ -1,11 +1,11 @@
 {
-  "source": "AERIS POLAR approved local artwork",
-  "file": "monitor.art.png",
-  "sha256": "e82ed86fe3c4901bfa19a0cd8a5ddcfb0b01aa085eb0b148f24af40f83ba433d",
+  "source": "White Falcon redesign; approved ImageGen artwork, native art-only composition",
+  "file": "white-falcon-cockpit.art.png",
+  "sha256": "966e37d4726c581d5cd82d09b0d52e9617a900cf5da9ee7797315721aad28128",
   "crop": [
-    24,
-    30,
-    1097,
-    1341
+    0,
+    0,
+    480,
+    600
   ]
 }

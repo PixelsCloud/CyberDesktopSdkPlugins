@@ -48,7 +48,7 @@ settings_page {
             localized_labels { key: "en" value: "Night" }
             localized_labels { key: "zh-TW" value: "黑夜" }
         }
-        text_default: "theme"
+        text_default: "day"
         localized {
             key: "en"
             value {
@@ -147,7 +147,7 @@ settings_page {
         type: TOGGLE
         description: "50 个简体中文祝福词随机轮换；调试期间每约 6 秒出现一次，淡入、轻浮、淡出。"
         section: "池塘"
-        bool_default: true
+        bool_default: false
         localized {
             key: "en"
             value {

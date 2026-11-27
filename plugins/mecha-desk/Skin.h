@@ -74,6 +74,7 @@ public:
     Size size() const;
     unsigned columns() const;
     unsigned rows() const;
+    unsigned spectrumRows() const;
     const std::string& folder() const;
     bool textured() const;
     bool terminal() const;

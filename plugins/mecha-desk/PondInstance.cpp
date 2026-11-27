@@ -2,12 +2,15 @@
 #include <sdk/services/Interaction.h>
 
 #include <cmath>
+#include <cstring>
+#include <exception>
 #include <random>
+#include <stdexcept>
 
 #include "plugins/mecha-desk/Pond.h"
 
 namespace aeris_pond {
-PondInstance::PondInstance(const CdCreateContext& context)
+PondInstance::PondInstance(const CdCreateContext& context) try
     : settings(pondDefaults(pondSpec(context.plugin_id))),
       spec_(pondSpec(context.plugin_id)),
       face_(context, spec_),
@@ -26,6 +29,12 @@ PondInstance::PondInstance(const CdCreateContext& context)
     if (schedule(settings) != CD_OK) {
         throw std::runtime_error("Cannot schedule AERIS POLAR pond");
     }
+} catch (const std::exception& error) {
+    if (context.host && context.host->log) {
+        const auto* message = error.what();
+        context.host->log(context.host_context, 3, message, uint32_t(std::strlen(message)));
+    }
+    throw;
 }
 
 PondInstance::~PondInstance() {
@@ -41,6 +50,7 @@ void PondInstance::configure() {
         koiplugin::fishLengthForGrid(water.width, water.height, int(spec_.plate.rows), int(spec_.plate.columns)));
     scene_.setMouseBehavior(settings.at("mouse_behavior").text == "follow" ? koiplugin::MouseBehavior::Follow
                                                                            : koiplugin::MouseBehavior::Flee);
+    scene_.setBlessingsEnabled(settings.at("blessings").integer != 0);
 }
 
 CdResult PondInstance::schedule(const cdsdk::Settings& next) {

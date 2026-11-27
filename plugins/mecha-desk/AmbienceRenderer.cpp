@@ -162,11 +162,12 @@ bool Renderer::render(Spec spec, const cdsdk::Settings& settings, const Model& m
         const bool en = settings.at("language").text == "en";
         if (spec.kind == Kind::Plant) {
             const auto area = skin.region("plant");
+            const auto foliageClip = skin.region("plantClip");
             const bool garden = spec.columns >= 4 && settings.at("garden").integer;
             const auto species = settings.at("species").text;
             const int type = species == "succulent" ? 1 : species == "daisy" ? 2 : 0;
             const double growth = m.growth(wallSeconds(), settings.at("mode").text == "grow");
-            c.clipped(area, [&] {
+            c.clipped(foliageClip.width > 0 ? foliageClip : area, [&] {
                 if (skin.terminal() && type == 0) {
                     c.saved([&] {
                         c.translate(area.x + area.width / 2, area.y + area.height);
@@ -179,9 +180,9 @@ bool Renderer::render(Spec spec, const cdsdk::Settings& settings, const Model& m
                 }
                 for (unsigned i = 0; i < (garden ? 3u : 1u); ++i) {
                     const double width = garden ? area.width / 3 : area.width;
+                    const double reach = garden ? 1.45 : skin.feature("falconPlant") ? 1.62 : 1.05;
                     foliage(c, area.x + width * (i + .5), area.y + area.height * .88,
-                            std::min(area.height * .98, width * (garden ? 1.45 : 1.05)), garden ? int(i) : type, m,
-                            growth, m.dark);
+                            std::min(area.height * .98, width * reach), garden ? int(i) : type, m, growth, m.dark);
                 }
             });
             const auto left = skin.region("plantLeft");

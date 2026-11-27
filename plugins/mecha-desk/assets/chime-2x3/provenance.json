@@ -1,11 +1,11 @@
 {
-  "source": "AERIS POLAR approved local artwork",
-  "file": "10-compact-instruments.art.png",
-  "sha256": "2868680f93b45f377f95399355410b74633e2946d3c3fbfeff6d95d3a0d2cbf0",
+  "source": "White Falcon redesign; approved ImageGen artwork, native art-only composition",
+  "file": "white-falcon-chime-2x3.art.png",
+  "sha256": "1d80a4e7176087795131c66488084d46d25bfb609d83a9359efe63587ba91a89",
   "crop": [
-    535,
-    886,
-    1015,
-    1505
+    0,
+    0,
+    480,
+    900
   ]
 }

@@ -28,12 +28,9 @@ const PondSpec& pondSpec(std::string_view id) {
 cdsdk::Settings pondDefaults(const PondSpec& spec) {
     auto result =
         koiplugin::defaults({spec.plate.id, int(spec.plate.rows), int(spec.plate.columns), int(spec.fishCount)});
-    const CdSettingValue initial[]{{sizeof(CdSettingValue), CD_SETTING_TOGGLE, "blessings", 0},
-                                   {sizeof(CdSettingValue), CD_SETTING_CHOICE, "lighting", 0, 0, "day"},
-                                   {sizeof(CdSettingValue), CD_SETTING_COLOR, "color", 0xec794cff}};
-    if (result.apply(initial, 3) != CD_OK) {
-        throw std::logic_error("Invalid AERIS POLAR pond defaults");
-    }
+    result.define({{"blessings", CD_SETTING_TOGGLE, 0},
+                   {"lighting", CD_SETTING_CHOICE, 0, 0, "day", 0, 0, {"theme", "day", "night"}},
+                   {"color", CD_SETTING_COLOR, 0xec794cff}});
     return result;
 }
 

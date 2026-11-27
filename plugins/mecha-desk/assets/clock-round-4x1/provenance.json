@@ -1,11 +1,11 @@
 {
-  "source": "AERIS POLAR approved local artwork",
-  "file": "01-clocks.art.png",
-  "sha256": "37aa9ac9931def7fd291d06497e50c02d310344eb0f8c296be965434f98243c9",
+  "source": "White Falcon redesign; approved ImageGen artwork, native art-only composition",
+  "file": "white-falcon-scan.art.png",
+  "sha256": "71edc5957011879c484470f6e770e8624218565dcccfb8b72c37029fd73969fa",
   "crop": [
-    520,
-    225,
-    1016,
-    371
+    0,
+    0,
+    960,
+    300
   ]
 }

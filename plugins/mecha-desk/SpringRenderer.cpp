@@ -111,7 +111,7 @@ bool MechanicalRenderer::input(const CdInput& event, CdRect safe) {
 void MechanicalRenderer::draw(Canvas& canvas, const Model& model, const Appearance&, double scale,
                               const cdsdk::Settings& settings) {
     skin_->worldBackdrop(canvas, model.kind() != Kind::Clock);
-    if (skin_->terminal()) {
+    if (skin_->terminal() || skin_->feature("falconSpringDate")) {
         skin_->artLayer(canvas, [&](auto& art) {
             const auto t = cdsdk::Environment::localTime(environment_.snapshot());
             const auto r = skin_->region("readout0");
@@ -121,10 +121,7 @@ void MechanicalRenderer::draw(Canvas& canvas, const Model& model, const Appearan
                              {r.x, r.y + r.height * .56, r.width, r.height * .44});
             }
             const auto date = skin_->region("date");
-            skin_->label(art,
-                         skin_->terminal() ? std::format(L"{:02}/{:02}", t.tm_mon + 1, t.tm_mday)
-                                           : std::format(L"{:02}/{:02} {}", t.tm_mon + 1, t.tm_mday, t.tm_year + 1900),
-                         date);
+            skin_->label(art, std::format(L"{:02}/{:02}", t.tm_mon + 1, t.tm_mday), date);
             skin_->button(art, skin_->region("less"), "minus");
             skin_->button(art, skin_->region("toggle"), settings.at("running").integer ? "pause" : "play");
             skin_->button(art, skin_->region("more"), "plus");

@@ -1,11 +1,11 @@
 {
-  "source": "AERIS POLAR approved local artwork",
-  "file": "rods-8x1.redesign.art.png",
-  "sha256": "e6f7d310bd9a985ed33264b6b6ead128ba91d72f3bf4905180f2753a75eb56f4",
+  "source": "White Falcon redesign; approved ImageGen artwork, native art-only composition",
+  "file": "white-falcon-spectrum-8x1.art.png",
+  "sha256": "2146df7c448a2ab0eef031b1c92b8f02cd3496b315af79e7bfa9b7ce73cda4c0",
   "crop": [
-    6,
-    285,
-    2109,
-    617
+    0,
+    0,
+    1920,
+    300
   ]
 }

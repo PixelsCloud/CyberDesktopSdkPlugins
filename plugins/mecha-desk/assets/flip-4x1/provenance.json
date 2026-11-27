@@ -1,11 +1,11 @@
 {
-  "source": "AERIS POLAR approved local artwork",
-  "file": "12-flip-lcd.art.png",
-  "sha256": "8740df27c390e4cba04312f327b6d0f8dd37b99e24f6e048a522c8d2d72bd75e",
+  "source": "White Falcon redesign; approved ImageGen artwork, native art-only composition",
+  "file": "white-falcon-flip-wide.art.png",
+  "sha256": "a66ce9293a3e0be394871505183a2d2d3cad7d9e387bb5a6e7d4ac249085c052",
   "crop": [
-    22,
-    667,
-    618,
-    962
+    0,
+    0,
+    960,
+    300
   ]
 }

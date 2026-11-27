@@ -46,7 +46,7 @@ struct MatrixRenderer::Impl {
         } else {
             skin = std::make_unique<aerisskin::Skin>();
             skin->bind(context);
-            if (s.form == MatrixForm::Rods && !skin->feature("brassRods")) {
+            if (s.form == MatrixForm::Rods && !skin->feature("brassRods") && !skin->feature("screenSpectrum")) {
                 actuators = loadActuators(std::filesystem::u8path(context.plugin_directory));
             }
             if (s.form == MatrixForm::Armour) {
@@ -120,6 +120,25 @@ bool MatrixRenderer::render(const cdsdk::Settings& settings, const widgetplugin:
                         meter.height * .75, meter.height * .38, 0xf3f8faff);
         }
         if (impl_->spec.form == MatrixForm::Rods) {
+            if (skin.feature("screenSpectrum")) {
+                const unsigned count = std::max(2u, unsigned(r.width / 6.8));
+                const double pitch = r.width / count;
+                const double bottom = r.y + r.height;
+                for (unsigned i = 0; i < count; ++i) {
+                    const double band = double(i) * (widgetplugin::Spectrum::count - 1) / (count - 1);
+                    const double value = std::clamp(double(spectrum.sample(band)), 0., 1.);
+                    if (value < .002) {
+                        continue;
+                    }
+                    const double height = std::max(1., r.height * value);
+                    const double x = r.x + (i + .19) * pitch;
+                    c.box(x, bottom - height, pitch * .62, height, .3, edge);
+                    if (settings.at("peaks").integer) {
+                        c.box(x, bottom - height, pitch * .62, std::min(1., height), 0, tint("peak_color"));
+                    }
+                }
+                return;
+            }
             if (skin.feature("brassRods")) {
                 constexpr unsigned count = 40;
                 const double pitch = r.width / count;

@@ -1,11 +1,11 @@
 {
-  "source": "AERIS POLAR approved local artwork",
-  "file": "06-dot-matrix-spectra.art.png",
-  "sha256": "4f2c7e45968af612f0f0fca893dca48f959148beefa72de300446e25ecea0bf0",
+  "source": "White Falcon redesign; approved ImageGen artwork, native art-only composition",
+  "file": "white-falcon-music-round-8x1.art.png",
+  "sha256": "847b77b0816726c49bae9f7e94b8d56ff986b906bd56c7086ca6a475cd672e00",
   "crop": [
-    32,
-    857,
-    1505,
-    996
+    0,
+    0,
+    1920,
+    300
   ]
 }
