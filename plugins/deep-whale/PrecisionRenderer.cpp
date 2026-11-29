@@ -1,6 +1,8 @@
+#include <algorithm>
 #include <cmath>
 #include <format>
 #include <numbers>
+#include <string>
 
 #include "plugins/deep-whale/controllers/precision/Clock.h"
 
@@ -58,13 +60,28 @@ void Renderer::draw(Canvas& c, const State& state, const Options& options, doubl
         skin_->label(c, L"PATEK PHILIPPE", {275, 265, 450, 42}, 38, 0x55515bff, false);
         skin_->label(c, L"GENEVE", {365, 314, 270, 30}, 24, 0x55515bff, false);
         if (options.detail) {
-            c.oval(500, 760, 118, 90, 0x243754ff);
-            c.clipped({383, 672, 234, 88}, [&] {
-                const double offset = (state.lunarPhase * 2 - 1) * 155;
-                c.oval(500 + offset, 725, 43, 43, 0xe4ca91ff);
-                c.oval(515 + offset, 714, 40, 40, 0x243754ff);
-            });
-            skin_->label(c, std::to_wstring(state.day), {410, 820, 180, 135}, 125, ink, false);
+            constexpr double moonX = 500, moonY = 760, moonRadius = 57;
+            constexpr double quarterCircle = .5522847498;
+            constexpr double curve = moonRadius * quarterCircle;
+            c.oval(moonX, moonY, 118, 90, 0x243754ff);
+            c.oval(moonX, moonY, moonRadius, moonRadius, 0x344c6eff);
+            const double phase = state.lunarPhase * 2 * std::numbers::pi;
+            const double side = state.lunarPhase < .5 ? 1 : -1;
+            const double edge = side * moonRadius;
+            const double terminator = edge * std::min(.87, std::cos(phase));
+            auto lit = c.path();
+            lit.moveTo({moonX, moonY - moonRadius})
+                .cubicTo({moonX + edge * quarterCircle, moonY - moonRadius}, {moonX + edge, moonY - curve},
+                         {moonX + edge, moonY})
+                .cubicTo({moonX + edge, moonY + curve}, {moonX + edge * quarterCircle, moonY + moonRadius},
+                         {moonX, moonY + moonRadius})
+                .cubicTo({moonX + terminator * quarterCircle, moonY + moonRadius}, {moonX + terminator, moonY + curve},
+                         {moonX + terminator, moonY})
+                .cubicTo({moonX + terminator, moonY - curve}, {moonX + terminator * quarterCircle, moonY - moonRadius},
+                         {moonX, moonY - moonRadius})
+                .close();
+            c.fill(lit, 0xffe5a4ff);
+            skin_->label(c, std::to_wstring(state.day), {706, 455, 164, 130}, 125, ink, false);
         }
     } else if (diver) {
         skin_->label(c, L"ROLEX", {330, 306, 340, 44}, 42, 0xe6eee1ff, false);

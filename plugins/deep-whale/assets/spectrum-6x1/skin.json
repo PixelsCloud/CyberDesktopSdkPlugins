@@ -8,32 +8,48 @@
   "columns": 6,
   "rows": 1,
   "scene": [
-    480,
-    100
+    414,
+    88
   ],
   "regions": {
     "plot": [
-      118.4375,
-      25.07813,
-      310.375,
-      54.40625
+      88.1,
+      20,
+      300.79999999999995,
+      47
     ]
   },
   "layers": [
     {
-      "name": "art-0",
+      "name": "frame",
       "file": "art-0.png",
       "source": [
-        18,
-        192,
-        2141,
-        389
+        0,
+        0,
+        1236,
+        261
       ],
       "destination": [
-        7,
-        8.32813,
-        466,
-        84.65625
+        1,
+        0.5,
+        412,
+        87
+      ]
+    },
+    {
+      "name": "character",
+      "file": "character.png",
+      "source": [
+        0,
+        0,
+        172,
+        174
+      ],
+      "destination": [
+        1,
+        0.5,
+        86,
+        87
       ]
     }
   ],
@@ -42,6 +58,20 @@
     "font_family": "Bree Serif"
   },
   "horizontalCuts": [
-    240
-  ]
+    110,
+    122,
+    134,
+    146,
+    158,
+    170,
+    302,
+    314,
+    326,
+    338,
+    350,
+    362,
+    374
+  ],
+  "frameInset": 0.57,
+  "compositionNote": "The enamel rails curve behind the portrait. Painted blue waves and brass details overlap the portrait's pedestal and flow along the outer rails beside the live spectrum."
 }

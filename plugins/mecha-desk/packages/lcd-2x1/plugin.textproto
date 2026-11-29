@@ -117,36 +117,6 @@ settings_page {
         }
     }
     fields {
-        id: "date"
-        label: "显示日期"
-        type: TOGGLE
-        section: "信息"
-        bool_default: true
-        localized {
-            key: "en"
-            value { label: "Show date" description: "Affects only this instance." section: "Information" }
-        }
-        localized {
-            key: "zh-TW"
-            value { label: "顯示日期" section: "資訊" }
-        }
-    }
-    fields {
-        id: "weekday"
-        label: "显示星期"
-        type: TOGGLE
-        section: "信息"
-        bool_default: true
-        localized {
-            key: "en"
-            value { label: "Show weekday" description: "Affects only this instance." section: "Information" }
-        }
-        localized {
-            key: "zh-TW"
-            value { label: "顯示星期" section: "資訊" }
-        }
-    }
-    fields {
         id: "theme_colors"
         label: "文字跟随桌面主题"
         type: TOGGLE
@@ -245,26 +215,6 @@ settings_page {
         localized {
             key: "zh-TW"
             value { label: "背景圓角（px）" description: "桌面小工具背景的圓角，0 為直角。" section: "背景" }
-        }
-    }
-    fields {
-        id: "font_family"
-        label: "字体（日期 / 星期）"
-        type: FONT
-        section: "外观"
-        max_length: 128
-        text_default: "Chakra Petch"
-        localized {
-            key: "en"
-            value {
-                label: "Font (date / weekday)"
-                description: "Digits retain the seven-segment or LED matrix design."
-                section: "Appearance"
-            }
-        }
-        localized {
-            key: "zh-TW"
-            value { label: "字型（日期 / 星期）" section: "外觀" }
         }
     }
     fields {

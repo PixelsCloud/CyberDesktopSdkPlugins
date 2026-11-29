@@ -18,6 +18,7 @@ public:
     void bind(const CdCreateContext&, std::function<void()> changed) override;
     void pause(bool paused) override;
     bool poll() override;
+    bool supportsNeedleMotion() const override;
     bool render(Spec, const Options&, Values, const CdFrame&, CdRect safe = {}) override;
     bool savePng(const std::wstring&, const CdFrame&, CdColor background);
 

@@ -1,7 +1,42 @@
 [
   {
-    "source": "design/blue-whale-suite/artwork/complete/remaining-b06-6.png",
+    "source": "Deep Whale clock and countdown artwork",
+    "composition": "The enamel rails curve behind the portrait. Painted blue waves and brass details overlap the portrait's pedestal and flow along the outer rails beside the live spectrum.",
+    "details": [
+      {
+        "source": "plugins/deep-whale/assets/countdown-4x1/art-0.png",
+        "sha256": "2ed4795db3d0ddfc1e7ba14088e4e271b3063ce7106c5ec639ad1227a4e418fa"
+      },
+      {
+        "source": "plugins/deep-whale/assets/digital-4x1/art-0.png",
+        "sha256": "a469a0c71ba7fd7087209ffa6299c8a71a5ddba3808a3cb9f06044591a4ef85c"
+      },
+      {
+        "source": "OpenAI ImageGen",
+        "sourcePart": "pearls-3",
+        "sourceSha256": "dcd9dfe7d72281c363b4bc51bd661b70b57565baad99f0fb9e59bef5f25d60c8"
+      },
+      {
+        "source": "OpenAI ImageGen",
+        "sourcePart": "water-1",
+        "sourceSha256": "93fdd2f13bc03109d38fa88ec9df68541884290398b44950dacf570ff44fd844"
+      },
+      {
+        "source": "OpenAI ImageGen",
+        "sourcePart": "water-3",
+        "sourceSha256": "154c325496c36b1c9bebf4a184f9b657171c5b36e11489739c120d1fbb938d7d"
+      }
+    ],
     "file": "art-0.png",
-    "sha256": "576c3101aa4764260221527e3fc4ff7bf62b0a21058c6251a94fa2b1bbd8fa14"
+    "sha256": "7d80c7a8973f89788ada68c9e4ab3082483b53b35376bc70342e5eb4baf8bab7"
+  },
+  {
+    "source": "OpenAI ImageGen",
+    "pose": "blowing bubbles in profile",
+    "sourceSha256": "148c4a0c04642b6eb429e9a8ea5cdffe40b3ffdf16b21ed10f8e6de0aa69dff7",
+    "pedestalWave": "water-3",
+    "pedestalWaveSha256": "154c325496c36b1c9bebf4a184f9b657171c5b36e11489739c120d1fbb938d7d",
+    "file": "character.png",
+    "sha256": "9f56ecf5500408b835eaba9e48def68103511f0c040e66ba890580ea59235b6f"
   }
 ]

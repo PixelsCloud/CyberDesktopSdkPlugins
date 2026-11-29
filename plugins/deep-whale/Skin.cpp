@@ -38,7 +38,7 @@ struct Skin::Impl {
     std::string folder;
     Size scene;
     std::vector<double> horizontalCuts;
-    double frameLeft = 0, frameWidth = 0, extension = 0;
+    double frameInset = 7, frameLeft = 0, frameWidth = 0, extension = 0;
     unsigned columns = 1, rows = 1;
     std::map<std::string, Rect, std::less<>> regions;
     std::vector<Layer> layers;
@@ -76,6 +76,7 @@ struct Skin::Impl {
         columns = config.at("columns");
         rows = config.at("rows");
         scene = {config.at("scene").at(0), config.at("scene").at(1)};
+        frameInset = std::clamp(config.value("frameInset", 7.), 0., 7.);
         horizontalCuts = config.value("horizontalCuts", std::vector<double>{});
         extension = 0;
         regions.clear();
@@ -120,13 +121,15 @@ struct Skin::Impl {
     }
 
     void arrange(CdRect safe) {
-        const double s = std::max(.001, std::min(std::max(1., safe.width - 14) / std::max(1., scene.width - 14),
-                                                 std::max(1., safe.height - 14) / std::max(1., scene.height - 14)));
+        const double inset = 2 * frameInset;
+        const double s =
+            std::max(.001, std::min(std::max(1., safe.width - inset) / std::max(1., scene.width - inset),
+                                    std::max(1., safe.height - inset) / std::max(1., scene.height - inset)));
         artView = {{safe.x + (safe.width - scene.width * s) / 2, safe.y + (safe.height - scene.height * s) / 2}, s};
         extension = 0;
         if (!horizontalCuts.empty()) {
-            extension = std::max(0., (safe.width - 14) / s - frameWidth);
-            artView.origin.x = safe.x + 7 - frameLeft * s;
+            extension = std::max(0., (safe.width - inset) / s - frameWidth);
+            artView.origin.x = safe.x + frameInset - frameLeft * s;
         }
     }
 
@@ -273,8 +276,12 @@ struct Skin::Impl {
                         base.scale(artView.scale, artView.scale);
                         paint(base);
                     });
-                    drawFrame(child, original.bitmap(), scene, {0, 0, scene.width + extension, scene.height},
-                              horizontalCuts, artView.scale);
+                    child.saved([&] {
+                        // Rasterize adjacent strips to a shared edge; keep linear filtering of the artwork.
+                        child.target->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
+                        drawFrame(child, original.bitmap(), scene, {0, 0, scene.width + extension, scene.height},
+                                  horizontalCuts, artView.scale);
+                    });
                 } else {
                     paint(child);
                 }
@@ -494,7 +501,7 @@ void Skin::clear(Canvas& c, Rect r, uint32_t color, bool force) {
 }
 
 void Skin::label(Canvas& c, const std::wstring& text, Rect r, double size, uint32_t ink, bool,
-                 std::span<const std::wstring> references) {
+                 std::span<const std::wstring> references, double minimumLogicalSize, cybercanvas::TextAlign align) {
     if (r.width <= 0 || r.height <= 0 || text.empty()) {
         return;
     }
@@ -507,8 +514,9 @@ void Skin::label(Canvas& c, const std::wstring& text, Rect r, double size, uint3
     if (r.height * scale < 9) {
         return;
     }
-    const double minimum = 12. / scale;
+    const double minimum = minimumLogicalSize / scale;
     auto style = impl_->textStyle(c, text, std::max(minimum, size > 0 ? size : r.height * .77));
+    style.align = align;
     const auto fitted = c.fitTextInk(text, style, r, references);
     c.clipped(r, [&] {
         if (impl_->relief > 0) {

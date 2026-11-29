@@ -69,6 +69,7 @@ def steam_native(item, directory, safe_w, safe_h, dpi, profile, originals, refer
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--families", nargs="+", choices=FAMILIES, default=list(FAMILIES))
+    parser.add_argument("--folders", nargs="+", help="Only export the selected component folders")
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--requests", type=Path, help="Write reproducible ImageStore decoder verification requests")
@@ -79,8 +80,15 @@ def main():
         suite = SDK / "plugins" / family
         assets = suite / "assets"
         catalog = load(suite / "catalog.json")
+        if args.folders:
+            catalog = [item for item in catalog if item["folder"] in args.folders]
+        def folder_for(item):
+            return item.get("art", item["folder"]) if family == "steampunk-desk" else item["folder"]
+
+        selected = {folder_for(item) for item in catalog}
+        artwork_roots = [assets / name for name in sorted(selected)] if args.folders else [assets]
         originals = {}
-        for path in sorted(assets.rglob("*.png")):
+        for path in sorted(path for root in artwork_roots for path in root.rglob("*.png")):
             if "grid-images" in path.relative_to(assets).parts:
                 continue
             with Image.open(path) as image:
@@ -111,7 +119,7 @@ def main():
             roles[path].add(role)
 
         for item in catalog:
-            asset_folder = item.get("art", item["folder"]) if family == "steampunk-desk" else item["folder"]
+            asset_folder = folder_for(item)
             directory = assets / asset_folder
             config_file = directory / "skin.json"
             scene_file = directory / "scene.json"
@@ -165,8 +173,9 @@ def main():
                         density = min(max(1, safe_h - 13 * dpi) / max(1, sh - 13),
                                       max(1, safe_w - 13 * dpi) / max(1, horizontal["right"] - horizontal["left"]))
                     else:
-                        density = min(max(1, safe_w - 14 * dpi) / max(1, sw - 14),
-                                      max(1, safe_h - 14 * dpi) / max(1, sh - 14))
+                        inset = 2 * min(7, max(0, config.get("frameInset", 7)))
+                        density = min(max(1, safe_w - inset * dpi) / max(1, sw - inset),
+                                      max(1, safe_h - inset * dpi) / max(1, sh - inset))
                     for layer in config.get("layers", []):
                         destination = layer["destination"]
                         edge = destination[3] if layer.get("repeatX") else max(destination[2:])

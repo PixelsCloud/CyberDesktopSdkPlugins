@@ -12,16 +12,10 @@
   ],
   "regions": {
     "plot": [
-      30.5,
-      33.5,
-      99,
-      25
-    ],
-    "footer0": [
-      31.5,
-      62,
-      97,
-      12
+      22,
+      40.5,
+      116,
+      34
     ]
   },
   "layers": [
@@ -43,13 +37,7 @@
     }
   ],
   "parts": {},
-  "styles": {
-    "footer0": {
-      "size": 11,
-      "color": 877618175,
-      "role": "caption"
-    }
-  },
+  "styles": {},
   "armour": [],
   "board": 12,
   "slot": 6,
@@ -63,7 +51,7 @@
     "text_color": 658394623,
     "secondary_color": 1921421567,
     "seconds_color": 1385934079,
-    "font_family": "Chakra Petch"
+    "font_family": "Microsoft YaHei"
   },
   "readabilityRevision": 2,
   "artReviewRevision": 1,

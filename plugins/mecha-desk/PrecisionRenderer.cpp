@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <format>
 #include <numbers>
@@ -6,6 +7,44 @@
 
 namespace aeris_precision {
 using aerisskin::Canvas;
+
+namespace {
+
+void paintCrescent(Canvas& art, aerisskin::Point center, double radius) {
+    // Join the two circular arcs at their tips, with the open side tilted upward.
+    const aerisskin::Point upperTip{center.x - .134 * radius, center.y - .991 * radius};
+    const aerisskin::Point lowerTip{center.x + .885 * radius, center.y + .465 * radius};
+    const double cutoutRadius = .9 * radius;
+    auto moon = art.path();
+    moon.moveTo(lowerTip)
+        .arcTo(upperTip, {radius, radius}, 0, cybercanvas::ArcSweep::Clockwise, cybercanvas::ArcSize::Large)
+        .arcTo(lowerTip, {cutoutRadius, cutoutRadius}, 0, cybercanvas::ArcSweep::CounterClockwise)
+        .close();
+    art.fill(moon, 0xbc8227ff);
+}
+
+void paintMoonPhase(Canvas& art, aerisskin::Point center, double radius, double phase, uint32_t shadow, uint32_t lit) {
+    art.oval(center.x, center.y, radius, radius, shadow);
+    const double terminator = std::cos(phase * 2 * std::numbers::pi);
+    const double side = phase < .5 ? 1 : -1;
+    const auto edge = [&](int step, double projection) {
+        const double y = -radius + step * radius / 16;
+        return aerisskin::Point{center.x + side * projection * std::sqrt(std::max(0., radius * radius - y * y)),
+                                center.y + y};
+    };
+    auto moon = art.path();
+    moon.moveTo(edge(0, 1));
+    for (int step = 1; step <= 32; ++step) {
+        moon.lineTo(edge(step, 1));
+    }
+    for (int step = 31; step >= 0; --step) {
+        moon.lineTo(edge(step, terminator));
+    }
+    moon.close();
+    art.fill(moon, lit);
+}
+
+}  // namespace
 
 Renderer::Renderer(Kind kind, const std::filesystem::path& assets)
     : skin_(std::make_unique<aerisskin::Skin>(assets)), kind_(kind) {}
@@ -47,8 +86,26 @@ aerisskin::View Renderer::view(CdRect safe, cybercanvas::Size world) {
 }
 
 void Renderer::draw(Canvas& c, const State& state, const Options& options, double scale) {
+    const auto dialSurface = skin_->region("dialSurface");
+    const bool separateMoon = dialSurface.width > 0;
     if (options.background) {
         skin_->worldBackdrop(c, false);
+        if (separateMoon) {
+            // Cover the moon baked into the original dial artwork without covering the bezel.
+            skin_->artLayer(c, [&](auto& art) {
+                const double x = dialSurface.x + dialSurface.width / 2;
+                const double y = dialSurface.y + dialSurface.height / 2;
+                const cybercanvas::Size radii{dialSurface.width / 2, dialSurface.height / 2};
+                auto face = art.path();
+                face.moveTo({x + radii.width, y})
+                    .arcTo({x - radii.width, y}, radii)
+                    .arcTo({x + radii.width, y}, radii)
+                    .close();
+                art.masked(face, [&] {
+                    art.gradientBox(dialSurface, 0, 0xf8f8f5ff, 0xf3f3eeff);
+                });
+            });
+        }
     }
     const bool light = kind_ == Kind::Dress;
     const uint32_t ink = skin_->palette("dialInk", skin_->foreground(light ? 0x273e4dff : 0xd9f0e8ff));
@@ -90,7 +147,7 @@ void Renderer::draw(Canvas& c, const State& state, const Options& options, doubl
     }
     if (!skin_->feature("nativeDial")) {
         for (unsigned i = 0; i < 60; ++i) {
-            if (light && i >= 26 && i <= 34) {
+            if (light && !separateMoon && i >= 26 && i <= 34) {
                 continue;
             }
             const double a = i * std::numbers::pi / 30, inner = i % 5 ? .91 : .84;
@@ -110,7 +167,7 @@ void Renderer::draw(Canvas& c, const State& state, const Options& options, doubl
                          std::max(radius * .18, 13. / scale), ink);
         }
     }
-    if ((skin_->feature("nativeDial") || skin_->feature("falconMoon")) && light && options.detail) {
+    if (light && options.detail && (separateMoon || skin_->feature("nativeDial") || skin_->feature("falconMoon"))) {
         skin_->artLayer(c, [&](auto& art) {
             const auto r = skin_->region("moon");
             if (r.width <= 0 || r.height <= 0) {
@@ -118,6 +175,10 @@ void Renderer::draw(Canvas& c, const State& state, const Options& options, doubl
             }
             const double x = r.x + r.width / 2, y = r.y + r.height / 2;
             const double radius = std::min(r.width, r.height) * .46;
+            if (separateMoon) {
+                paintCrescent(art, {x, y}, radius);
+                return;
+            }
             art.clipped(r, [&] {
                 art.oval(x, y, radius, radius, 0xD9BD7AFF);
                 const double shift = std::cos(state.lunarPhase * 2 * std::numbers::pi) * radius * 1.6;
@@ -127,22 +188,7 @@ void Renderer::draw(Canvas& c, const State& state, const Options& options, doubl
     }
     if (skin_->terminal() && light && options.detail) {
         constexpr double moonX = 500, moonY = 755, moonRadius = 82;
-        c.oval(moonX, moonY, moonRadius, moonRadius, 0x172c34ff);
-        const double terminator = std::cos(state.lunarPhase * 2 * std::numbers::pi);
-        const double side = state.lunarPhase < .5 ? 1 : -1;
-        auto moon = c.path();
-        moon.moveTo({moonX, moonY - moonRadius});
-        for (unsigned i = 1; i <= 32; ++i) {
-            const double y = -moonRadius + i * moonRadius / 16;
-            moon.lineTo({moonX + side * std::sqrt(std::max(0., moonRadius * moonRadius - y * y)), moonY + y});
-        }
-        for (int i = 31; i >= 0; --i) {
-            const double y = -moonRadius + i * moonRadius / 16;
-            moon.lineTo(
-                {moonX + side * terminator * std::sqrt(std::max(0., moonRadius * moonRadius - y * y)), moonY + y});
-        }
-        moon.close();
-        c.fill(moon, 0xe2f8ffff);
+        paintMoonPhase(c, {moonX, moonY}, moonRadius, state.lunarPhase, 0x172c34ff, 0xe2f8ffff);
         c.oval(moonX, moonY, moonRadius, moonRadius, 0x00c8d2ff, 4);
     }
     const auto hand = [&](double angle, double length, double weight, uint32_t color) {

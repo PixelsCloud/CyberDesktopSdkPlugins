@@ -92,8 +92,8 @@ struct FlipRenderer::Impl {
     ComPtr<IWICImagingFactory> wic{canvas.nativeImageFactory()};
     ComPtr<ID2D1Factory>& factory = canvas.factory;
     ComPtr<IDWriteFactory> write{canvas.nativeTextFactory()};
-    ComPtr<ID2D1RenderTarget>& target = canvas.target;
-    ComPtr<ID2D1SolidColorBrush>& brush = canvas.brush;
+    ComPtr<ID2D1RenderTarget> target;
+    ComPtr<ID2D1SolidColorBrush> brush;
     std::unique_ptr<cdsdk::WindowsFonts> fonts = std::make_unique<cdsdk::WindowsFonts>(write.Get());
 
     struct Face {
@@ -106,7 +106,7 @@ struct FlipRenderer::Impl {
     struct FaceKey {
         int value = 0, period = 0, footer = -1;
         int role = 0;
-        bool compactGlyph = false, singleDigit = false;
+        bool compactGlyph = false, singleDigit = false, fullDigits = false;
         double width = 0, height = 0;
         auto operator<=>(const FaceKey&) const = default;
     };
@@ -125,6 +125,7 @@ struct FlipRenderer::Impl {
     size_t faceBytes = 0;
     uint64_t use = 0, allocations = 0;
     cybercanvas::ReadableSurface faceSurface;
+    cybercanvas::GradientCache gradients;
     ComPtr<ID2D1RenderTarget> faceOwner;
     ComPtr<ID2D1LinearGradientBrush> castShadow;
     FlipGeometry geometry;
@@ -132,6 +133,7 @@ struct FlipRenderer::Impl {
     void clearFaces() {
         faces.clear();
         faceBytes = 0;
+        gradients.clear();
         faceSurface.reset();
         castShadow.Reset();
     }
@@ -146,6 +148,17 @@ struct FlipRenderer::Impl {
         width = frame.width;
         height = frame.height;
         dpr = frame.device_pixel_ratio;
+    }
+
+    void prepareTarget(cybercanvas::Canvas& output, double density) {
+        target = output.target;
+        brush = output.brush;
+        if (faceOwner != target || dpr != density) {
+            clearFaces();
+            projections = {};
+            faceOwner = target;
+            dpr = density;
+        }
     }
 
     void selectStyle(const Options& options) {
@@ -212,9 +225,9 @@ struct FlipRenderer::Impl {
             const double extent = (std::abs(dx) * area.width + std::abs(dy) * area.height) * .5;
             const D2D1_GRADIENT_STOP stops[]{{0, color(options.cardColor)},
                                              {1, cybercanvas::color(options.appearance.gradientEnd)}};
-            const auto gradient = canvas.linearGradient({area.width * .5 - dx * extent, area.height * .5 - dy * extent},
-                                                        {area.width * .5 + dx * extent, area.height * .5 + dy * extent},
-                                                        stops, destination);
+            const auto gradient =
+                gradients.linear(destination, {area.width * .5 - dx * extent, area.height * .5 - dy * extent},
+                                 {area.width * .5 + dx * extent, area.height * .5 + dy * extent}, stops);
             destination->FillRoundedRectangle(shape, gradient.Get());
         } else {
             auto base = options.cardColor;
@@ -227,7 +240,7 @@ struct FlipRenderer::Impl {
                                              {.49f, color(mix(base, black, dark ? .07 : .04))},
                                              {.5f, color(mix(base, white, dark ? .012 : .045))},
                                              {1, color(mix(base, black, dark ? .055 : .02))}};
-            const auto gradient = canvas.linearGradient({0, 0}, {0, area.height}, stops, destination);
+            const auto gradient = gradients.linear(destination, {0, 0}, {0, area.height}, stops);
             destination->FillRoundedRectangle(shape, gradient.Get());
         }
         paint->SetColor(color(mix(options.cardColor, {255, 255, 255, 255}, .55), .55));
@@ -238,8 +251,8 @@ struct FlipRenderer::Impl {
     }
 
     std::shared_ptr<Face> face(int value, Rect area, const Options& options, bool compactGlyph = false, int period = 0,
-                               int footer = -1, int role = 0, bool singleDigit = false) {
-        const FaceKey key{value, period, footer, role, compactGlyph, singleDigit, area.width, area.height};
+                               int footer = -1, int role = 0, bool singleDigit = false, bool fullDigits = false) {
+        const FaceKey key{value, period, footer, role, compactGlyph, singleDigit, fullDigits, area.width, area.height};
         if (auto found = faces.find(key); found != faces.end()) {
             found->second->used = ++use;
             return found->second;
@@ -255,7 +268,10 @@ struct FlipRenderer::Impl {
                     background(destination, paint.Get(), {0, 0, area.width, area.height}, options);
                 }
                 const auto layout = arrangeFlipFace(area.width, area.height, singleDigit);
-                const Rect digits = compactGlyph ? Rect{0, 0, area.width, area.height} : layout.digits;
+                const Rect digits = compactGlyph ? Rect{0, 0, area.width, area.height}
+                                    : fullDigits
+                                        ? Rect{area.width * .06, area.height * .10, area.width * .88, area.height * .80}
+                                        : layout.digits;
                 label(destination, paint.Get(), singleDigit ? std::to_wstring(value) : number(value), digits,
                       (compactGlyph ? area.height * 1.4 : area.height * .98) * options.sizePercent / 100,
                       compactGlyph ? options.secondary : ink(options), options, !compactGlyph);
@@ -270,7 +286,7 @@ struct FlipRenderer::Impl {
                     label(destination, paint.Get(), number(footer), box, box.height * 1.4 * options.sizePercent / 100,
                           options.secondary, options);
                 }
-                if (!compactGlyph && !singleDigit && area.height >= 120) {
+                if (!fullDigits && !compactGlyph && !singleDigit && area.height >= 120) {
                     const auto text =
                         options.language == "en" ? (role == 0 ? L"HOUR" : L"MINUTE") : (role == 0 ? L"小时" : L"分钟");
                     label(destination, paint.Get(), text, layout.unit, 9,
@@ -308,13 +324,25 @@ struct FlipRenderer::Impl {
                            1, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, source);
     }
 
-    void backplate(Rect area, const Options& options) {
+    void backplate(Rect area, const Options& options, bool fullDigits) {
         if (options.modern && !options.appearance.background) {
             return;
         }
         const auto base = options.cardColor;
         const bool dark = darkSurface(base);
         const double radius = std::clamp(options.cornerRadius, 0., std::min(area.width, area.height) * .5);
+        if (fullDigits) {
+            const auto contour = rectangle(area);
+            const auto shell = D2D1::RoundedRect(contour, float(radius), float(radius));
+            brush->SetColor(color({42, 64, 80, 255}));
+            target->FillRoundedRectangle(shell, brush.Get());
+            const auto bevel = D2D1::RoundedRect(
+                D2D1::RectF(contour.left + .5f, contour.top + .55f, contour.right - .5f, contour.bottom - .65f),
+                float(std::max(0., radius - .5)), float(std::max(0., radius - .5)));
+            brush->SetColor(color({149, 166, 179, 255}));
+            target->DrawRoundedRectangle(bevel, brush.Get(), .8f);
+            return;
+        }
         for (int sheet = 0; sheet < 2; ++sheet) {
             const double inset = 3 - sheet;
             const auto plate = D2D1::RoundedRect(
@@ -333,7 +361,7 @@ struct FlipRenderer::Impl {
                          .6f);
     }
 
-    void hardware(Rect area, const Options& options, bool singleDigit) {
+    void hardware(Rect area, const Options& options, bool singleDigit, bool fullDigits) {
         if (options.modern && !options.appearance.background) {
             return;
         }
@@ -341,24 +369,32 @@ struct FlipRenderer::Impl {
         const bool dark = darkSurface(base);
         const auto seam = mix(base, {0, 0, 0, 255}, dark ? .60 : .46);
         const double middle = area.y + area.height * .5;
-        brush->SetColor(color(seam));
-        target->FillRectangle(
-            D2D1::RectF(float(area.x + .4), float(middle - .65), float(area.x + area.width - .4), float(middle + .65)),
-            brush.Get());
-        brush->SetColor(color(mix(base, {255, 255, 255, 255}, .40), .45));
-        target->DrawLine(D2D1::Point2F(float(area.x + 1), float(middle + 1)),
-                         D2D1::Point2F(float(area.x + area.width - 1), float(middle + 1)), brush.Get(), .5f);
+        if (fullDigits) {
+            brush->SetColor(color({109, 127, 141, 255}, .43));
+            target->DrawLine(D2D1::Point2F(float(area.x + 1), float(middle)),
+                             D2D1::Point2F(float(area.x + area.width - 1), float(middle)), brush.Get(), .6f);
+        } else {
+            brush->SetColor(color(seam));
+            target->FillRectangle(D2D1::RectF(float(area.x + .4), float(middle - .65), float(area.x + area.width - .4),
+                                              float(middle + .65)),
+                                  brush.Get());
+            brush->SetColor(color(mix(base, {255, 255, 255, 255}, .40), .45));
+            target->DrawLine(D2D1::Point2F(float(area.x + 1), float(middle + 1)),
+                             D2D1::Point2F(float(area.x + area.width - 1), float(middle + 1)), brush.Get(), .5f);
+        }
         const double pinWidth = singleDigit ? 3 : 4, pinHeight = singleDigit ? 8 : 10;
         for (const double x : {area.x + .5, area.x + area.width - pinWidth - .5}) {
             const auto pin = D2D1::RoundedRect(D2D1::RectF(float(x), float(middle - pinHeight * .5),
                                                            float(x + pinWidth), float(middle + pinHeight * .5)),
                                                1.5f, 1.5f);
-            const CdColor metal = dark ? CdColor{91, 100, 102, base.a} : CdColor{183, 187, 182, base.a};
+            const CdColor metal = fullDigits ? CdColor{110, 144, 163, base.a}
+                                  : dark     ? CdColor{91, 100, 102, base.a}
+                                             : CdColor{183, 187, 182, base.a};
             const D2D1_GRADIENT_STOP stops[]{{0, color(mix(metal, {0, 0, 0, 255}, .35))},
                                              {.37f, color(mix(metal, {255, 255, 255, 255}, .45))},
                                              {.65f, color(metal)},
                                              {1, color(mix(metal, {0, 0, 0, 255}, .35))}};
-            const auto gradient = canvas.linearGradient({x, middle}, {x + pinWidth, middle}, stops, target.Get());
+            const auto gradient = gradients.linear(target.Get(), {x, middle}, {x + pinWidth, middle}, stops);
             target->FillRoundedRectangle(pin, gradient.Get());
             brush->SetColor(color(seam, options.flipFineDetails ? 1 : .6));
             target->DrawRoundedRectangle(pin, brush.Get(), .6f);
@@ -461,14 +497,15 @@ struct FlipRenderer::Impl {
     }
 
     void card(Rect area, FlipValue state, const Options& options, size_t slot, int period = 0, int beforePeriod = 0,
-              bool compactGlyph = false, int footer = -1, int beforeFooter = -1, int role = 0,
-              bool singleDigit = false) {
+              bool compactGlyph = false, int footer = -1, int beforeFooter = -1, int role = 0, bool singleDigit = false,
+              bool fullDigits = false) {
         if (area.width < 1 || area.height < 1) {
             return;
         }
         if (!compactGlyph) {
-            backplate(area, options);
-            area = {area.x + 1, area.y + 1, std::max(1., area.width - 2), std::max(1., area.height - 5)};
+            backplate(area, options, fullDigits);
+            area = {area.x + 1, area.y + 1, std::max(1., area.width - 2),
+                    std::max(1., area.height - (fullDigits ? 2 : 5))};
         }
         if (!compactGlyph && options.reliefPercent > 0) {
             const double radius = std::clamp(options.cornerRadius, 0., std::min(area.width, area.height) * .5);
@@ -483,17 +520,17 @@ struct FlipRenderer::Impl {
                     brush.Get());
             }
         }
-        auto next = face(state.after, area, options, compactGlyph, period, footer, role, singleDigit);
+        auto next = face(state.after, area, options, compactGlyph, period, footer, role, singleDigit, fullDigits);
         const bool animating = state.progress > 0 && state.progress < 1 &&
                                (state.before != state.after || period != beforePeriod || footer != beforeFooter);
         if (!animating) {
             auto visible = state.progress <= 0 ? face(state.before, area, options, compactGlyph, beforePeriod,
-                                                      beforeFooter, role, singleDigit)
+                                                      beforeFooter, role, singleDigit, fullDigits)
                                                : next;
             target->DrawBitmap(visible->bitmap.Get(), rectangle(area));
         } else {
-            auto previous =
-                face(state.before, area, options, compactGlyph, beforePeriod, beforeFooter, role, singleDigit);
+            auto previous = face(state.before, area, options, compactGlyph, beforePeriod, beforeFooter, role,
+                                 singleDigit, fullDigits);
             half(next->bitmap.Get(), area, false);
             half(previous->bitmap.Get(), area, true);
             const auto motion = compactGlyph ? flipSecondsMotion(state.progress) : flipMotion(state.progress);
@@ -519,7 +556,7 @@ struct FlipRenderer::Impl {
             moving(motion.lower ? *next : *previous, area, motion.lower, motion.angle, slot, !compactGlyph);
         }
         if (!compactGlyph) {
-            hardware(area, options, singleDigit);
+            hardware(area, options, singleDigit, fullDigits);
         }
     }
 };
@@ -576,11 +613,7 @@ bool FlipRenderer::render(Spec spec, const Options& options, Time time, const Fl
         }
         p.geometry = geometry;
         auto painting = p.canvas.frame(frame, {safe.x, safe.y, safe.width, safe.height});
-        if (p.faceOwner != p.target) {
-            p.clearFaces();
-            p.projections = {};
-            p.faceOwner = p.target;
-        }
+        p.prepareTarget(p.canvas, frame.device_pixel_ratio);
         const int period = options.twelveHour ? (time.hour < 12 ? 1 : 2) : 0;
         const bool crossedPeriod =
             pose.values[0].before == 11 && pose.values[0].after == 12 && pose.values[0].before != pose.values[0].after;
@@ -632,6 +665,24 @@ bool FlipRenderer::render(Spec spec, const Options& options, Time time, const Fl
             *error = failure.what();
         }
         return false;
+    }
+}
+
+void FlipRenderer::paintCards(cybercanvas::Canvas& output, const std::array<Rect, 3>& areas, const Options& options,
+                              const FlipPose& pose) {
+    auto& p = *impl;
+    D2D1_MATRIX_3X2_F transform{};
+    output.target->GetTransform(&transform);
+    const double density = std::hypot(transform._11, transform._12) * output.devicePixelRatio();
+    p.prepareTarget(output, std::clamp(density, .5, 4.));
+    p.canvas.resourceAccount(output.resourceAccount());
+    if (p.fonts->select(p.write.Get(), options.fontFamily)) {
+        p.clearFaces();
+    }
+    p.selectStyle(options);
+    p.canvas.fontCollection(p.fonts->collection());
+    for (size_t i = 0; i < (options.seconds ? areas.size() : areas.size() - 1); ++i) {
+        p.card(areas[i], pose.values[i], options, i, 0, 0, false, -1, -1, 0, false, true);
     }
 }
 }  // namespace clockplugin

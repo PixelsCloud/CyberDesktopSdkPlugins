@@ -1,5 +1,5 @@
+#include <algorithm>
 #include <cmath>
-#include <numbers>
 
 #include "plugins/deep-whale/Spectrum.h"
 #include "plugins/deep-whale/SpectrumSprites.h"
@@ -111,29 +111,35 @@ bool MatrixRenderer::render(const cdsdk::Settings& settings, const widgetplugin:
         }
         const bool radial = impl_->spec.form == MatrixForm::Radial;
         const unsigned columns = std::max(24u, unsigned(std::floor(r.width / 4.8)));
-        const double rodWidth = radial ? std::min(r.width, r.height) * .014 : r.width / columns * .58;
+        const double diameter = std::min(r.width, r.height);
+        const double rodWidth = radial ? diameter * .024 : r.width / columns * .58;
         impl_->sprites.begin(c, rodWidth, edge, middle, top, glow, radial);
         const auto rod = [&](cybercanvas::Rect b) {
             impl_->sprites.rod(c, b);
         };
-        const auto gem = [&](double x, double y, double) {
+        const auto gem = [&](double x, double y) {
             impl_->sprites.gem(c, x, y);
         };
+        const bool showPeaks = settings.at("peaks").integer;
         c.clipped(r, [&] {
-            if (impl_->spec.form == MatrixForm::Radial) {
-                const double cx = r.x + r.width / 2, cy = r.y + r.height / 2,
-                             radius = std::min(r.width, r.height) * .23;
-                c.oval(cx, cy, radius - 3, radius - 3, edge, 1.2);
-                for (unsigned i = 0; i < 48; ++i) {
-                    const double v = spectrum.circularSample(i, 48), peak = spectrum.circularSample(i, 48, true);
+            if (radial) {
+                constexpr unsigned spokes = 32;
+                const double cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+                const double base = diameter * .235, extent = diameter * .176;
+                const double ring = diameter * .187;
+                c.oval(cx, cy, ring, ring, (edge & 0xffffff00) | ((edge & 255) * 2 / 5), .8);
+                for (unsigned i = 0; i < spokes; ++i) {
+                    const double level = spectrum.circularSample(i, spokes);
+                    const double height = rodWidth * .8 + extent * level;
                     c.saved([&] {
                         c.translate(cx, cy);
-                        c.rotate(i * 360. / 48);
-                        const double width = std::min(r.width, r.height) * .014;
-                        const double end = radius + radius * (.08 + .60 * v);
-                        rod({-width / 2, -end, width, end - radius});
-                        if (settings.at("peaks").integer) {
-                            gem(0, -radius - radius * (.08 + .60 * peak), width * .8);
+                        c.rotate(i * 360. / spokes);
+                        rod({-rodWidth / 2, -base - height, rodWidth, height});
+                        if (showPeaks) {
+                            const double peak = spectrum.circularSample(i, spokes, true);
+                            if (peak > .08) {
+                                gem(0, -base - rodWidth * 1.9 - extent * std::max(level, peak));
+                            }
                         }
                     });
                 }
@@ -146,8 +152,8 @@ bool MatrixRenderer::render(const cdsdk::Settings& settings, const widgetplugin:
                                  x = r.x + (i + .5) * step;
                     const double h = std::max(1., v * (r.height - 2));
                     rod({x - width / 2, base - h, width, h});
-                    if (settings.at("peaks").integer) {
-                        gem(x, base - peak * (r.height - 2), width * .6);
+                    if (showPeaks) {
+                        gem(x, base - peak * (r.height - 2));
                     }
                 }
             }

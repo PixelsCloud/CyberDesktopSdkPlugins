@@ -70,7 +70,7 @@ struct Geometry {
 };
 
 Geometry arrange(Spec spec, double width, double height, const Options& options);
-cdsdk::Settings defaults(Spec spec);
+cdsdk::Settings defaults(Spec spec, bool useModernAppearance = true);
 Options options(const cdsdk::Settings& values, CdColor themeText);
 std::wstring dateCaption(Time time, const Options& options, bool compact);
 Time currentTime(const Options& options);
@@ -83,7 +83,7 @@ public:
     bool animateDots(Time time, const Options& options, uint64_t now, bool enabled);
     void resetDotMotion();
     void drawElectronic(cybercanvas::Canvas& canvas, Spec spec, const Options& options, Time time,
-                        cybercanvas::Rect area);
+                        cybercanvas::Rect area, cybercanvas::Rect timeArea = {});
     Renderer(const Renderer&) = delete;
     bool render(Spec spec, const Options& options, Time time, const CdFrame& frame, Rect safe = {},
                 std::string* error = nullptr);

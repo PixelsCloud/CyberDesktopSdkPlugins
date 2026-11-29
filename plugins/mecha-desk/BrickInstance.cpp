@@ -76,11 +76,12 @@ CdResult Instance::render(const CdFrame& frame) {
     }
     updates_.beginFrame();
     redraw_.beginFrame();
+    const auto time = cdsdk::Environment::localTime(environment_.snapshot());
     canvas_.render(frame, safe_, [&](auto& canvas, CdRect safe) {
         const auto view = renderer_.view(safe);
         canvas.translate(view.origin.x - safe.x, view.origin.y - safe.y);
         canvas.scale(view.scale, view.scale);
-        renderer_.draw(canvas, model_, settings.at("palette").text, view.scale);
+        renderer_.draw(canvas, model_, settings.at("palette").text, time);
     });
     return CD_OK;
 }

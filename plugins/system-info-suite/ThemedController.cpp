@@ -23,6 +23,10 @@ bool View::poll() {
     return false;
 }
 
+bool View::supportsNeedleMotion() const {
+    return true;
+}
+
 namespace {
 cdsdk::Settings defaults(bool mechanical = false) {
     auto settings =
@@ -94,9 +98,13 @@ struct Instance {
     }
 
     bool motionAllowed() const {
+        if (!spec.mechanical || !renderer->supportsNeedleMotion() || !settings.at("animate").integer ||
+            settings.at("reduced_motion").integer) {
+            return false;
+        }
         BOOL enabled = TRUE;
         SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &enabled, 0);
-        return spec.mechanical && settings.at("animate").integer && !settings.at("reduced_motion").integer && enabled;
+        return enabled != FALSE;
     }
 
     void advance(uint64_t now) {

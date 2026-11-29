@@ -8,65 +8,48 @@
   "columns": 8,
   "rows": 1,
   "scene": [
-    640,
-    100
+    552,
+    88
   ],
   "regions": {
     "plot": [
-      37.04688,
-      43.4375,
-      565.73438,
-      29.5625
+      76,
+      23,
+      455.14,
+      47
     ]
   },
   "layers": [
     {
-      "name": "continuous-rail",
+      "name": "frame",
       "file": "art-0.png",
       "source": [
-        679,
-        93,
-        8,
-        538
+        0,
+        0,
+        1650,
+        261
       ],
       "destination": [
-        46.64312267657992,
-        7,
-        546.7137546468402,
-        86
-      ],
-      "repeatX": true
-    },
-    {
-      "name": "rail-2",
-      "file": "art-0.png",
-      "source": [
-        11,
-        93,
-        248,
-        538
-      ],
-      "destination": [
-        7,
-        7,
-        39.64312267657992,
-        86
+        1,
+        0.5,
+        550,
+        87
       ]
     },
     {
-      "name": "rail-4",
-      "file": "art-0.png",
+      "name": "character",
+      "file": "character.png",
       "source": [
-        1913,
-        93,
-        248,
-        538
+        0,
+        0,
+        148,
+        174
       ],
       "destination": [
-        593.3568773234201,
-        7,
-        39.64312267657992,
-        86
+        1,
+        0.5,
+        74,
+        87
       ]
     }
   ],
@@ -74,8 +57,37 @@
   "defaults": {
     "font_family": "Bree Serif"
   },
-  "compositionNote": "One continuous original rail with complete independent endcaps and character; no clipped crest strips.",
+  "compositionNote": "The enamel rails curve behind the portrait. Painted blue waves and brass details overlap the portrait's pedestal and flow along the outer rails beside the live spectrum.",
   "horizontalCuts": [
-    340
-  ]
+    97,
+    109,
+    121,
+    133,
+    145,
+    157,
+    169,
+    181,
+    193,
+    205,
+    217,
+    229,
+    241,
+    253,
+    265,
+    277,
+    373,
+    385,
+    397,
+    409,
+    421,
+    433,
+    445,
+    457,
+    469,
+    481,
+    493,
+    505,
+    517
+  ],
+  "frameInset": 0.68
 }

@@ -309,7 +309,7 @@ void Renderer::resetDotMotion() {
 }
 
 void Renderer::drawElectronic(cybercanvas::Canvas& canvas, Spec spec, const Options& options, Time time,
-                              cybercanvas::Rect area) {
+                              cybercanvas::Rect area, cybercanvas::Rect timeArea) {
     const cdsdk::LanguageScope languageScope(options.language);
     auto& p = *m_impl;
     p.relief = std::clamp(options.reliefPercent / 100.0, 0.0, 1.0);
@@ -321,7 +321,8 @@ void Renderer::drawElectronic(cybercanvas::Canvas& canvas, Spec spec, const Opti
         auto embedded = options;
         embedded.modern = false;
         p.ensureStroke();
-        p.electronic(spec, embedded, time, area.width, area.height);
+        const Rect localTime{timeArea.x - area.x, timeArea.y - area.y, timeArea.width, timeArea.height};
+        p.electronic(spec, embedded, time, area.width, area.height, true, localTime);
     });
 }
 

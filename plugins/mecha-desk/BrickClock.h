@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <ctime>
 
 #include "plugins/brick-clock/Clock.h"
 #include "plugins/mecha-desk/Skin.h"
@@ -14,7 +15,7 @@ public:
     explicit Renderer(const CdCreateContext&);
     void pause(bool);
     aerisskin::View view(CdRect);
-    void draw(cybercanvas::Canvas&, const Model&, const std::string&, double);
+    void draw(cybercanvas::Canvas&, const Model&, const std::string&, const std::tm&);
 
 private:
     aerisskin::Skin skin_;

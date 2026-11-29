@@ -11,29 +11,11 @@
     200
   ],
   "regions": {
-    "gauge0": [
-      34.631,
-      55.142,
-      43,
-      38
-    ],
-    "gauge1": [
-      82.631,
-      55.142,
-      43,
-      38
-    ],
-    "gauge2": [
-      34.631,
-      103.142,
-      43,
-      38
-    ],
-    "gauge3": [
-      82.631,
-      103.142,
-      43,
-      38
+    "metrics": [
+      38,
+      59,
+      84,
+      106
     ]
   },
   "layers": [
@@ -66,7 +48,7 @@
     "bottom": 7
   },
   "defaults": {
-    "font_family": "Chakra Petch"
+    "font_family": "Microsoft YaHei"
   },
   "readabilityRevision": 2,
   "artReviewRevision": 1,
@@ -74,6 +56,5 @@
   "nativePixelBudget": true,
   "colors": {},
   "textGauge": true,
-  "metricBars": true,
   "whiteFalcon": true
 }

@@ -121,9 +121,13 @@ bool MatrixRenderer::render(const cdsdk::Settings& settings, const widgetplugin:
         }
         if (impl_->spec.form == MatrixForm::Rods) {
             if (skin.feature("screenSpectrum")) {
-                const unsigned count = std::max(2u, unsigned(r.width / 6.8));
+                const bool falcon = skin.feature("whiteFalcon");
+                const unsigned count = std::clamp(unsigned(r.width / (falcon ? 3.6 : 6.8)), 2u, 192u);
                 const double pitch = r.width / count;
+                const double bar = pitch * (falcon ? .52 : .62);
                 const double bottom = r.y + r.height;
+                const bool peaks = settings.at("peaks").integer != 0;
+                const auto peakInk = peaks ? tint("peak_color") : 0;
                 for (unsigned i = 0; i < count; ++i) {
                     const double band = double(i) * (widgetplugin::Spectrum::count - 1) / (count - 1);
                     const double value = std::clamp(double(spectrum.sample(band)), 0., 1.);
@@ -131,10 +135,10 @@ bool MatrixRenderer::render(const cdsdk::Settings& settings, const widgetplugin:
                         continue;
                     }
                     const double height = std::max(1., r.height * value);
-                    const double x = r.x + (i + .19) * pitch;
-                    c.box(x, bottom - height, pitch * .62, height, .3, edge);
-                    if (settings.at("peaks").integer) {
-                        c.box(x, bottom - height, pitch * .62, std::min(1., height), 0, tint("peak_color"));
+                    const double x = r.x + i * pitch + (pitch - bar) / 2;
+                    c.box(x, bottom - height, bar, height, .3, edge);
+                    if (peaks) {
+                        c.box(x, bottom - height, bar, std::min(1., height), 0, peakInk);
                     }
                 }
                 return;

@@ -11,17 +11,11 @@
     100
   ],
   "regions": {
-    "gauge0": [
-      33.5,
-      36,
-      43,
-      38
-    ],
-    "gauge1": [
-      82.5,
-      36,
-      43,
-      38
+    "metrics": [
+      24,
+      37,
+      112,
+      43
     ]
   },
   "layers": [
@@ -54,7 +48,7 @@
     "bottom": 7
   },
   "defaults": {
-    "font_family": "Chakra Petch"
+    "font_family": "Microsoft YaHei"
   },
   "readabilityRevision": 2,
   "artReviewRevision": 1,
@@ -62,6 +56,5 @@
   "nativePixelBudget": true,
   "colors": {},
   "textGauge": true,
-  "metricBars": true,
   "whiteFalcon": true
 }

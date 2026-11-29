@@ -4,727 +4,291 @@
   "files": {
     "art-0.png": {
       "sourceSize": [
-        591,
-        190
+        825,
+        261
       ],
       "variants": [
         {
-          "file": "grid-images/art-0/r0-0-103-190/35x64.png",
+          "file": "grid-images/art-0/r0-0-825-261/244x77.png",
           "size": [
-            35,
-            64
+            244,
+            77
           ],
           "sourceRegion": [
             0,
             0,
-            103,
-            190
+            825,
+            261
           ],
           "profiles": [
             "w72-dpi100"
           ]
         },
         {
-          "file": "grid-images/art-0/r0-0-103-190/40x74.png",
+          "file": "grid-images/art-0/r0-0-825-261/275x87.png",
           "size": [
-            40,
-            74
+            275,
+            87
           ],
           "sourceRegion": [
             0,
             0,
-            103,
-            190
+            825,
+            261
           ],
           "profiles": [
             "w80-dpi100"
           ]
         },
         {
-          "file": "grid-images/art-0/r0-0-103-190/46x84.png",
+          "file": "grid-images/art-0/r0-0-825-261/307x97.png",
           "size": [
-            46,
-            84
+            307,
+            97
           ],
           "sourceRegion": [
             0,
             0,
-            103,
-            190
+            825,
+            261
           ],
           "profiles": [
             "w88-dpi100"
           ]
         },
         {
-          "file": "grid-images/art-0/r0-0-103-190/52x96.png",
+          "file": "grid-images/art-0/r0-0-825-261/366x116.png",
           "size": [
-            52,
-            96
+            366,
+            116
           ],
           "sourceRegion": [
             0,
             0,
-            103,
-            190
+            825,
+            261
           ],
           "profiles": [
             "w72-dpi150"
           ]
         },
         {
-          "file": "grid-images/art-0/r0-0-103-190/60x111.png",
+          "file": "grid-images/art-0/r0-0-825-261/413x131.png",
           "size": [
-            60,
-            111
+            413,
+            131
           ],
           "sourceRegion": [
             0,
             0,
-            103,
-            190
+            825,
+            261
           ],
           "profiles": [
             "w80-dpi150"
           ]
         },
         {
-          "file": "grid-images/art-0/r0-0-103-190/68x126.png",
+          "file": "grid-images/art-0/r0-0-825-261/460x146.png",
           "size": [
-            68,
-            126
+            460,
+            146
           ],
           "sourceRegion": [
             0,
             0,
-            103,
-            190
+            825,
+            261
           ],
           "profiles": [
             "w88-dpi150"
           ]
         },
         {
-          "file": "grid-images/art-0/r0-0-103-190/69x128.png",
+          "file": "grid-images/art-0/r0-0-825-261/487x154.png",
           "size": [
-            69,
-            128
+            487,
+            154
           ],
           "sourceRegion": [
             0,
             0,
-            103,
-            190
+            825,
+            261
           ],
           "profiles": [
             "w72-dpi200"
           ]
         },
         {
-          "file": "grid-images/art-0/r0-0-103-190/80x148.png",
+          "file": "grid-images/art-0/r0-0-825-261/550x174.png",
           "size": [
-            80,
-            148
+            550,
+            174
           ],
           "sourceRegion": [
             0,
             0,
-            103,
-            190
+            825,
+            261
           ],
           "profiles": [
             "w80-dpi200"
           ]
         },
         {
-          "file": "grid-images/art-0/r0-0-103-190/91x168.png",
+          "file": "grid-images/art-0/r0-0-825-261/614x194.png",
           "size": [
-            91,
-            168
+            614,
+            194
           ],
           "sourceRegion": [
             0,
             0,
-            103,
-            190
+            825,
+            261
           ],
           "profiles": [
             "w88-dpi200"
           ]
-        },
+        }
+      ],
+      "roles": [
+        "layer"
+      ]
+    },
+    "character.png": {
+      "sourceSize": [
+        172,
+        174
+      ],
+      "variants": [
         {
-          "file": "grid-images/art-0/r129-0-3-190/1x64.png",
+          "file": "grid-images/character/r0-0-172-174/76x77.png",
           "size": [
-            1,
-            64
+            76,
+            77
           ],
           "sourceRegion": [
-            129,
             0,
-            3,
-            190
+            0,
+            172,
+            174
           ],
           "profiles": [
             "w72-dpi100"
           ]
         },
         {
-          "file": "grid-images/art-0/r129-0-3-190/1x74.png",
+          "file": "grid-images/character/r0-0-172-174/86x87.png",
           "size": [
-            1,
-            74
+            86,
+            87
           ],
           "sourceRegion": [
-            129,
             0,
-            3,
-            190
+            0,
+            172,
+            174
           ],
           "profiles": [
             "w80-dpi100"
           ]
         },
         {
-          "file": "grid-images/art-0/r129-0-3-190/1x84.png",
+          "file": "grid-images/character/r0-0-172-174/97x98.png",
           "size": [
-            1,
-            84
+            97,
+            98
           ],
           "sourceRegion": [
-            129,
             0,
-            3,
-            190
+            0,
+            172,
+            174
           ],
           "profiles": [
             "w88-dpi100"
           ]
         },
         {
-          "file": "grid-images/art-0/r129-0-3-190/2x96.png",
+          "file": "grid-images/character/r0-0-172-174/115x116.png",
           "size": [
-            2,
-            96
+            115,
+            116
           ],
           "sourceRegion": [
-            129,
             0,
-            3,
-            190
+            0,
+            172,
+            174
           ],
           "profiles": [
             "w72-dpi150"
           ]
         },
         {
-          "file": "grid-images/art-0/r129-0-3-190/2x111.png",
+          "file": "grid-images/character/r0-0-172-174/129x131.png",
           "size": [
-            2,
-            111
+            129,
+            131
           ],
           "sourceRegion": [
-            129,
             0,
-            3,
-            190
+            0,
+            172,
+            174
           ],
           "profiles": [
             "w80-dpi150"
           ]
         },
         {
-          "file": "grid-images/art-0/r129-0-3-190/2x126.png",
+          "file": "grid-images/character/r0-0-172-174/144x146.png",
           "size": [
-            2,
-            126
+            144,
+            146
           ],
           "sourceRegion": [
-            129,
             0,
-            3,
-            190
+            0,
+            172,
+            174
           ],
           "profiles": [
             "w88-dpi150"
           ]
         },
         {
-          "file": "grid-images/art-0/r129-0-3-190/2x128.png",
+          "file": "grid-images/character/r0-0-172-174/152x154.png",
           "size": [
-            2,
-            128
+            152,
+            154
           ],
           "sourceRegion": [
-            129,
             0,
-            3,
-            190
+            0,
+            172,
+            174
           ],
           "profiles": [
             "w72-dpi200"
           ]
         },
         {
-          "file": "grid-images/art-0/r129-0-3-190/2x148.png",
+          "file": "grid-images/character/r0-0-172-174/172x174.png",
           "size": [
-            2,
-            148
+            172,
+            174
           ],
           "sourceRegion": [
-            129,
             0,
-            3,
-            190
+            0,
+            172,
+            174
           ],
           "profiles": [
-            "w80-dpi200"
-          ]
-        },
-        {
-          "file": "grid-images/art-0/r129-0-3-190/3x168.png",
-          "size": [
-            3,
-            168
-          ],
-          "sourceRegion": [
-            129,
-            0,
-            3,
-            190
-          ],
-          "profiles": [
-            "w88-dpi200"
-          ]
-        },
-        {
-          "file": "grid-images/art-0/r189-0-88-190/30x64.png",
-          "size": [
-            30,
-            64
-          ],
-          "sourceRegion": [
-            189,
-            0,
-            88,
-            190
-          ],
-          "profiles": [
-            "w72-dpi100"
-          ]
-        },
-        {
-          "file": "grid-images/art-0/r189-0-88-190/34x74.png",
-          "size": [
-            34,
-            74
-          ],
-          "sourceRegion": [
-            189,
-            0,
-            88,
-            190
-          ],
-          "profiles": [
-            "w80-dpi100"
-          ]
-        },
-        {
-          "file": "grid-images/art-0/r189-0-88-190/39x84.png",
-          "size": [
-            39,
-            84
-          ],
-          "sourceRegion": [
-            189,
-            0,
-            88,
-            190
-          ],
-          "profiles": [
-            "w88-dpi100"
-          ]
-        },
-        {
-          "file": "grid-images/art-0/r189-0-88-190/44x96.png",
-          "size": [
-            44,
-            96
-          ],
-          "sourceRegion": [
-            189,
-            0,
-            88,
-            190
-          ],
-          "profiles": [
-            "w72-dpi150"
-          ]
-        },
-        {
-          "file": "grid-images/art-0/r189-0-88-190/51x111.png",
-          "size": [
-            51,
-            111
-          ],
-          "sourceRegion": [
-            189,
-            0,
-            88,
-            190
-          ],
-          "profiles": [
-            "w80-dpi150"
-          ]
-        },
-        {
-          "file": "grid-images/art-0/r189-0-88-190/58x126.png",
-          "size": [
-            58,
-            126
-          ],
-          "sourceRegion": [
-            189,
-            0,
-            88,
-            190
-          ],
-          "profiles": [
-            "w88-dpi150"
-          ]
-        },
-        {
-          "file": "grid-images/art-0/r189-0-88-190/59x128.png",
-          "size": [
-            59,
-            128
-          ],
-          "sourceRegion": [
-            189,
-            0,
-            88,
-            190
-          ],
-          "profiles": [
-            "w72-dpi200"
-          ]
-        },
-        {
-          "file": "grid-images/art-0/r189-0-88-190/69x148.png",
-          "size": [
-            69,
-            148
-          ],
-          "sourceRegion": [
-            189,
-            0,
-            88,
-            190
-          ],
-          "profiles": [
-            "w80-dpi200"
-          ]
-        },
-        {
-          "file": "grid-images/art-0/r189-0-88-190/78x168.png",
-          "size": [
-            78,
-            168
-          ],
-          "sourceRegion": [
-            189,
-            0,
-            88,
-            190
-          ],
-          "profiles": [
-            "w88-dpi200"
-          ]
-        },
-        {
-          "file": "grid-images/art-0/r324-0-267-190/90x64.png",
-          "size": [
-            90,
-            64
-          ],
-          "sourceRegion": [
-            324,
-            0,
-            267,
-            190
-          ],
-          "profiles": [
-            "w72-dpi100"
-          ]
-        },
-        {
-          "file": "grid-images/art-0/r324-0-267-190/104x74.png",
-          "size": [
-            104,
-            74
-          ],
-          "sourceRegion": [
-            324,
-            0,
-            267,
-            190
-          ],
-          "profiles": [
-            "w80-dpi100"
-          ]
-        },
-        {
-          "file": "grid-images/art-0/r324-0-267-190/118x84.png",
-          "size": [
-            118,
-            84
-          ],
-          "sourceRegion": [
-            324,
-            0,
-            267,
-            190
-          ],
-          "profiles": [
-            "w88-dpi100"
-          ]
-        },
-        {
-          "file": "grid-images/art-0/r324-0-267-190/135x96.png",
-          "size": [
-            135,
-            96
-          ],
-          "sourceRegion": [
-            324,
-            0,
-            267,
-            190
-          ],
-          "profiles": [
-            "w72-dpi150"
-          ]
-        },
-        {
-          "file": "grid-images/art-0/r324-0-267-190/156x111.png",
-          "size": [
-            156,
-            111
-          ],
-          "sourceRegion": [
-            324,
-            0,
-            267,
-            190
-          ],
-          "profiles": [
-            "w80-dpi150"
-          ]
-        },
-        {
-          "file": "grid-images/art-0/r324-0-267-190/177x126.png",
-          "size": [
-            177,
-            126
-          ],
-          "sourceRegion": [
-            324,
-            0,
-            267,
-            190
-          ],
-          "profiles": [
-            "w88-dpi150"
-          ]
-        },
-        {
-          "file": "grid-images/art-0/r324-0-267-190/180x128.png",
-          "size": [
-            180,
-            128
-          ],
-          "sourceRegion": [
-            324,
-            0,
-            267,
-            190
-          ],
-          "profiles": [
-            "w72-dpi200"
-          ]
-        },
-        {
-          "file": "grid-images/art-0/r324-0-267-190/208x148.png",
-          "size": [
-            208,
-            148
-          ],
-          "sourceRegion": [
-            324,
-            0,
-            267,
-            190
-          ],
-          "profiles": [
-            "w80-dpi200"
-          ]
-        },
-        {
-          "file": "grid-images/art-0/r324-0-267-190/236x168.png",
-          "size": [
-            236,
-            168
-          ],
-          "sourceRegion": [
-            324,
-            0,
-            267,
-            190
-          ],
-          "profiles": [
-            "w88-dpi200"
-          ]
-        },
-        {
-          "file": "grid-images/art-0/r345-0-3-190/1x64.png",
-          "size": [
-            1,
-            64
-          ],
-          "sourceRegion": [
-            345,
-            0,
-            3,
-            190
-          ],
-          "profiles": [
-            "w72-dpi100"
-          ]
-        },
-        {
-          "file": "grid-images/art-0/r345-0-3-190/1x74.png",
-          "size": [
-            1,
-            74
-          ],
-          "sourceRegion": [
-            345,
-            0,
-            3,
-            190
-          ],
-          "profiles": [
-            "w80-dpi100"
-          ]
-        },
-        {
-          "file": "grid-images/art-0/r345-0-3-190/1x84.png",
-          "size": [
-            1,
-            84
-          ],
-          "sourceRegion": [
-            345,
-            0,
-            3,
-            190
-          ],
-          "profiles": [
-            "w88-dpi100"
-          ]
-        },
-        {
-          "file": "grid-images/art-0/r345-0-3-190/2x96.png",
-          "size": [
-            2,
-            96
-          ],
-          "sourceRegion": [
-            345,
-            0,
-            3,
-            190
-          ],
-          "profiles": [
-            "w72-dpi150"
-          ]
-        },
-        {
-          "file": "grid-images/art-0/r345-0-3-190/2x111.png",
-          "size": [
-            2,
-            111
-          ],
-          "sourceRegion": [
-            345,
-            0,
-            3,
-            190
-          ],
-          "profiles": [
-            "w80-dpi150"
-          ]
-        },
-        {
-          "file": "grid-images/art-0/r345-0-3-190/2x126.png",
-          "size": [
-            2,
-            126
-          ],
-          "sourceRegion": [
-            345,
-            0,
-            3,
-            190
-          ],
-          "profiles": [
-            "w88-dpi150"
-          ]
-        },
-        {
-          "file": "grid-images/art-0/r345-0-3-190/2x128.png",
-          "size": [
-            2,
-            128
-          ],
-          "sourceRegion": [
-            345,
-            0,
-            3,
-            190
-          ],
-          "profiles": [
-            "w72-dpi200"
-          ]
-        },
-        {
-          "file": "grid-images/art-0/r345-0-3-190/2x148.png",
-          "size": [
-            2,
-            148
-          ],
-          "sourceRegion": [
-            345,
-            0,
-            3,
-            190
-          ],
-          "profiles": [
-            "w80-dpi200"
-          ]
-        },
-        {
-          "file": "grid-images/art-0/r345-0-3-190/3x168.png",
-          "size": [
-            3,
-            168
-          ],
-          "sourceRegion": [
-            345,
-            0,
-            3,
-            190
-          ],
-          "profiles": [
+            "w80-dpi200",
             "w88-dpi200"
           ]
         }

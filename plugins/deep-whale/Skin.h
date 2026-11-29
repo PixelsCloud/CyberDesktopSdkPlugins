@@ -19,6 +19,7 @@ using cybercanvas::Rect;
 using cybercanvas::Size;
 
 inline constexpr uint32_t kInk = 0x173b66ff, kIvory = 0x3f5b89ff, kRuby = 0xbfa57dff, kSilver = 0x7f9ab9ff;
+inline constexpr double kClockReadoutInset = 12;
 
 struct View {
     Point origin{};
@@ -52,7 +53,8 @@ public:
     void worldBackdrop(Canvas& canvas, bool clear = true);
     void artLayer(Canvas& canvas, const std::function<void(Canvas&)>& paint);
     void label(Canvas& canvas, const std::wstring& text, Rect bounds, double size = 0, uint32_t ink = kIvory,
-               bool fill = true, std::span<const std::wstring> references = {});
+               bool fill = true, std::span<const std::wstring> references = {}, double minimumLogicalSize = 12,
+               cybercanvas::TextAlign align = cybercanvas::TextAlign::Center);
     void caption(Canvas& canvas, const std::wstring& text, Rect bounds, double size = 0, uint32_t ink = kIvory);
     void reading(Canvas& canvas, const std::wstring& value, const std::wstring& unit, Rect bounds, double size,
                  uint32_t ink = kIvory);

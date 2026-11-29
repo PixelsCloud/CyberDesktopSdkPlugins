@@ -12,16 +12,22 @@
   ],
   "regions": {
     "plot": [
-      71.5,
-      36,
-      113,
-      30
+      64,
+      44.5,
+      124,
+      31
     ],
     "footer0": [
-      197,
-      46,
-      52,
-      12
+      197.5,
+      45,
+      63,
+      15
+    ],
+    "footer1": [
+      197.5,
+      62,
+      63,
+      13
     ]
   },
   "layers": [
@@ -45,8 +51,13 @@
   "parts": {},
   "styles": {
     "footer0": {
+      "size": 13,
+      "color": 405751295,
+      "role": "caption"
+    },
+    "footer1": {
       "size": 11,
-      "color": 877618175,
+      "color": 405751295,
       "role": "caption"
     }
   },
@@ -67,16 +78,16 @@
   "artReviewRevision": 1,
   "typographyRevision": 3,
   "nativePixelBudget": true,
+  "colors": {
+    "matrixInk": 186922751
+  },
+  "falconClockDate": true,
+  "whiteFalcon": true,
   "horizontal": {
     "left": 7,
     "right": 313,
     "cuts": [
       160.0
     ]
-  },
-  "colors": {
-    "matrixInk": 457005311
-  },
-  "falconClockDate": true,
-  "whiteFalcon": true
+  }
 }

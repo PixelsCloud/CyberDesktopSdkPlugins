@@ -1,5 +1,7 @@
 #include <algorithm>
+#include <format>
 #include <numbers>
+#include <string_view>
 
 #include "plugins/mecha-desk/BrickClock.h"
 
@@ -37,7 +39,7 @@ void glyph(cybercanvas::Canvas& c, int digit, uint32_t color) {
 }
 }  // namespace
 
-void Renderer::draw(cybercanvas::Canvas& c, const Model& model, const std::string& colors, double) {
+void Renderer::draw(cybercanvas::Canvas& c, const Model& model, const std::string& colors, const std::tm& time) {
     skin_.worldBackdrop(c, false);
     const uint32_t tint = skin_.terminal()    ? 0x00e7efff
                           : colors == "slate" ? 0x24394cff
@@ -81,5 +83,12 @@ void Renderer::draw(cybercanvas::Canvas& c, const Model& model, const std::strin
             });
         }
     });
+    if (skin_.feature("whiteFalcon")) {
+        skin_.artLayer(c, [&](auto& art) {
+            constexpr std::wstring_view days = L"日一二三四五六";
+            skin_.label(art, std::format(L"{:02}/{:02}", time.tm_mon + 1, time.tm_mday), skin_.region("footer0"));
+            skin_.label(art, std::format(L"周{}", days.at(time.tm_wday)), skin_.region("footer1"));
+        });
+    }
 }
 }  // namespace aeris_brick

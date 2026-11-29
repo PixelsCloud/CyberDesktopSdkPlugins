@@ -35,7 +35,8 @@ public:
     LcdClock();
     ~LcdClock();
     void bind(const CdCreateContext& context);
-    double text(cdsdk::Canvas& canvas, std::wstring_view value, Rect box, const Options& options);
+    double text(cdsdk::Canvas& canvas, std::wstring_view value, Rect box, const Options& options,
+                bool alignStart = false);
     void paint(cdsdk::Canvas& canvas, const cdsdk::WindowsFonts& fonts, Spec spec, const Options& options, Time time,
                LcdClockText text, double width, double height);
 

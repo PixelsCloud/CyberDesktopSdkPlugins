@@ -119,36 +119,6 @@ settings_page {
         }
     }
     fields {
-        id: "date"
-        label: "显示日期"
-        type: TOGGLE
-        section: "信息"
-        bool_default: true
-        localized {
-            key: "en"
-            value { label: "Show date" description: "Affects only this instance." section: "Information" }
-        }
-        localized {
-            key: "zh-TW"
-            value { label: "顯示日期" section: "資訊" }
-        }
-    }
-    fields {
-        id: "weekday"
-        label: "显示星期"
-        type: TOGGLE
-        section: "信息"
-        bool_default: true
-        localized {
-            key: "en"
-            value { label: "Show weekday" description: "Affects only this instance." section: "Information" }
-        }
-        localized {
-            key: "zh-TW"
-            value { label: "顯示星期" section: "資訊" }
-        }
-    }
-    fields {
         id: "date_format"
         label: "日期格式"
         type: CHOICE
@@ -323,22 +293,6 @@ settings_page {
                 description: "調節文字、刻度、指標的投影和細微高光；0 為平面繪製。"
                 section: "外觀"
             }
-        }
-    }
-    fields {
-        id: "font_family"
-        label: "字体"
-        type: FONT
-        section: "外观"
-        max_length: 128
-        text_default: "Chakra Petch"
-        localized {
-            key: "en"
-            value { label: "Font" description: "Affects only this instance." section: "Appearance" }
-        }
-        localized {
-            key: "zh-TW"
-            value { label: "字型" section: "外觀" }
         }
     }
     fields {

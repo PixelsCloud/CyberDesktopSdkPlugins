@@ -2,6 +2,8 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
+#include <string>
 
 #include "plugins/brick-clock/Clock.h"
 #include "plugins/deep-whale/Skin.h"
@@ -14,7 +16,8 @@ public:
     explicit Renderer(const CdCreateContext&);
     void pause(bool);
     whaleskin::View view(CdRect);
-    void draw(cybercanvas::Canvas&, const Model&, const std::string&, double);
+    void draw(cybercanvas::Canvas&, const Model&, const std::string&, const std::wstring& date,
+              const std::wstring& weekday);
 
 private:
     whaleskin::Skin skin_;
@@ -46,6 +49,8 @@ private:
     cdsdk::UpdateLoop updates_;
     CdRect safe_{};
     std::optional<uint64_t> lastSecond_;
+    int dateKey_ = 0;
+    std::wstring date_, weekday_;
     bool hidden_ = false;
 };
 }  // namespace deep_brick

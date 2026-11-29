@@ -20,11 +20,11 @@ void led(Rect r, CdColor color, const Options& options, double radius = 0) {
     panel(r, color, radius);
 }
 
-double lcdText(const std::wstring& value, Rect box, const Options& options) {
+double lcdText(const std::wstring& value, Rect box, const Options& options, bool alignStart = false) {
     if (!lcd) {
         lcd = std::make_unique<LcdClock>();
     }
-    return lcd->text(canvas, value, box, options);
+    return lcd->text(canvas, value, box, options, alignStart);
 }
 
 void pixelText(const std::wstring& value, Rect box, const Options& options, bool round = false) {
@@ -61,9 +61,10 @@ void pixelText(const std::wstring& value, Rect box, const Options& options, bool
     }
 }
 
-void electronic(Spec spec, const Options& options, Time time, double w, double h) {
+void electronic(Spec spec, const Options& options, Time time, double w, double h, bool embedded = false,
+                Rect timeArea = {}) {
     const bool pixel = isPixel(spec.display), round = spec.display == Display::PixelRound,
-               footer = options.date || options.weekday || options.seconds && spec.columns == 2;
+               footer = options.date || options.weekday || (options.seconds && spec.columns == 2 && !embedded);
     const double radius = options.modern ? std::clamp(options.appearance.radius, 0., std::min(w, h) * .25)
                                          : std::clamp(options.cornerRadius, 0., std::min(w - 4, h - 5) * .5);
     const double pad = options.modern ? std::max(6., std::ceil(radius * .2928932188134524))
@@ -99,7 +100,7 @@ void electronic(Spec spec, const Options& options, Time time, double w, double h
             }
         }
         auto value = timeText(time, options);
-        if (options.seconds && spec.columns == 4) {
+        if (options.seconds && (spec.columns == 4 || embedded)) {
             value += L":" + two(time.second);
         }
         const double contentPad = pixel ? 4 : pad + 2;
@@ -120,7 +121,8 @@ void electronic(Spec spec, const Options& options, Time time, double w, double h
                 pixelText(value, main, options, round);
             }
         } else {
-            captionLeft = lcdText(value, main, options);
+            const bool alignStart = timeArea.width > 0;
+            captionLeft = lcdText(value, alignStart ? timeArea : main, options, alignStart);
         }
         if (footer) {
             const double y = h - pad - bottom;

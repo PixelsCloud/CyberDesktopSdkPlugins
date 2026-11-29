@@ -12,16 +12,16 @@
   ],
   "regions": {
     "gauge0": [
-      30,
-      29,
-      48,
-      52
+      23,
+      35.5,
+      54,
+      44
     ],
     "quality": [
-      79.5,
-      45.5,
-      53,
-      19
+      82,
+      41,
+      56,
+      33
     ]
   },
   "layers": [
@@ -45,11 +45,11 @@
   "parts": {},
   "styles": {
     "quality": {
-      "size": 10,
+      "size": 21,
       "color": 405751295,
       "role": "caption",
       "overflow": "ellipsis",
-      "minimumSize": 8
+      "minimumSize": 11
     }
   },
   "armour": [],
@@ -62,7 +62,7 @@
     "bottom": 7
   },
   "defaults": {
-    "font_family": "Chakra Petch"
+    "font_family": "Microsoft YaHei"
   },
   "readabilityRevision": 2,
   "artReviewRevision": 1,

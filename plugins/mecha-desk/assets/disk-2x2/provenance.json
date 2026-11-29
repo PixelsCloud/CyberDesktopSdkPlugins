@@ -1,7 +1,7 @@
 {
-  "source": "White Falcon redesign; approved ImageGen artwork, native art-only composition",
-  "file": "white-falcon-timer.art.png",
-  "sha256": "23d1a88ab2a544ace6e8f8a9ddd9aa52e0ffb640f02b5a387ccb33db9b155df2",
+  "source": "White Falcon disk mecha; approved ImageGen design with transparent art and blank readouts",
+  "file": "white-falcon-disk-mecha.png",
+  "sha256": "58821a7f8f93decd72d2e2158187de5ba3019fd80f0836d0f6ecf145d234beb8",
   "crop": [
     0,
     0,

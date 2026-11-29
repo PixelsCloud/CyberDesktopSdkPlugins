@@ -64,10 +64,10 @@ bool Renderer::render(bool timer, const Model& model, const PhysicalSand* sand, 
                 .cubicTo(p(.48, .49), p(.45, .47), p(.36, .43))
                 .cubicTo(p(0, .29), p(-.12, .20), p(.10, 0))
                 .close();
-            const D2D1_GRADIENT_STOP stops[]{{0, cybercanvas::color(0xe9f7ffff)},
-                                             {.35f, cybercanvas::color(0xa9ceeaff)},
-                                             {.7f, cybercanvas::color(0x7fa8d1ff)},
-                                             {1, cybercanvas::color(0xd3eaf6ff)}};
+            const D2D1_GRADIENT_STOP stops[]{{0, cybercanvas::color(0x234261ff)},
+                                             {.35f, cybercanvas::color(0x193957ff)},
+                                             {.7f, cybercanvas::color(0x112a46ff)},
+                                             {1, cybercanvas::color(0x22405fff)}};
             const auto glass = canvas.linearGradient({r.x, r.y}, {r.x + r.width, r.y + r.height}, stops);
             canvas.target->FillGeometry(vessel.geometry(canvas.factory.Get()), glass.Get());
             canvas.stroke(vessel, 0xf6fcffee, {.width = std::max(.4, r.width * .015)});
@@ -90,15 +90,17 @@ bool Renderer::render(bool timer, const Model& model, const PhysicalSand* sand, 
                                   {r.width * .43, r.height * .47});
                     canvas.stroke(other, whaleskin::kSilver, {.width = r.width * .025});
                 }
+                const auto tint = uint32_t(settings.at("sand_color").integer);
+                const double grainRadius = std::max(.32, r.width * .023);
+                const double glowRadius = grainRadius * 1.3;
+                const double glow = settings.at("glow").integer / 100.;
+                const auto glowAlpha = uint32_t((tint & 0xff) * glow * (90. / 255.));
+                const auto glowTint = (tint & 0xffffff00) | glowAlpha;
                 const auto dot = [&](double x, double y) {
-                    const auto tint = uint32_t(settings.at("sand_color").integer);
-                    const double glow = settings.at("glow").integer / 100.;
-                    if (glow > 0) {
-                        canvas.oval(x, y, std::max(.25, r.width * .011), std::max(.25, r.width * .011),
-                                    (tint & 0xffffff00) | uint32_t(glow * 90));
+                    if (glowAlpha > 0) {
+                        canvas.oval(x, y, glowRadius, glowRadius, glowTint);
                     }
-                    canvas.oval(x, y, std::max(.25, r.width * .019), std::max(.25, r.width * .019),
-                                uint32_t(settings.at("sand_color").integer));
+                    canvas.oval(x, y, grainRadius, grainRadius, tint);
                 };
                 if (sand) {
                     for (const auto& grain : sand->sample()) {
@@ -127,7 +129,6 @@ bool Renderer::render(bool timer, const Model& model, const PhysicalSand* sand, 
                 canvas.strokeBox(title, 3, whaleskin::kRuby, {.width = .6});
             }
             skin_->label(canvas, std::wstring(text.begin(), text.end()), title, title.height * .95, configured);
-            skin_->progress(canvas, skin_->region("progress"), 1 - model.progress());
         }
     });
 }

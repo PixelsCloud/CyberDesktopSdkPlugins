@@ -69,14 +69,16 @@
   "parts": {},
   "styles": {
     "title": {
-      "size": 17,
-      "color": 405751295,
-      "role": "caption"
-    },
-    "festival": {
-      "size": 11,
+      "size": 19,
       "color": 405751295,
       "role": "caption",
+      "bold": true
+    },
+    "festival": {
+      "size": 13,
+      "color": 405751295,
+      "role": "caption",
+      "bold": true,
       "overflow": "ellipsis",
       "minimumSize": 9
     }
@@ -95,7 +97,10 @@
   "artReviewRevision": 1,
   "typographyRevision": 3,
   "nativePixelBudget": true,
-  "colors": {},
+  "colors": {
+    "selection": 392461567,
+    "selectionInk": 4294233087
+  },
   "lunarAnnotations": true,
   "cleanCalendar": true,
   "whiteFalcon": true

@@ -16,7 +16,7 @@ layouts {
 footprint_rules { min_cells: 2 max_cells: 2 max_columns: 2 max_rows: 1 }
 description: "拉丝钢机架、透明玻璃与实时颗粒流沙，支持自动翻转。"
 settings_page {
-    title: "机械沙漏设置"
+    title: "白隼沙漏设置"
     description: "点击沙漏重置，点击右侧倒计时暂停或继续。拖动不会触发点击。"
     fields {
         id: "duration"
@@ -39,7 +39,7 @@ settings_page {
     fields { id: "repeat" label: "自动翻转循环" type: TOGGLE section: "沙漏" bool_default: true }
     fields { id: "running" label: "启用流动" type: TOGGLE section: "沙漏" bool_default: true }
     fields { id: "sand_color" label: "沙粒颜色" type: COLOR section: "配色" color_default: 4038944255 }
-    fields { id: "text_color" label: "倒计时颜色" type: COLOR section: "配色" color_default: 3656444159 }
+    fields { id: "text_color" label: "倒计时颜色" type: COLOR section: "配色" color_default: 405750527 }
     fields {
         id: "glow"
         label: "柔和辉光"

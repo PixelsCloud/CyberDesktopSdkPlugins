@@ -17,6 +17,7 @@ public:
     virtual void bind(const CdCreateContext&, std::function<void()>) = 0;
     virtual void pause(bool) = 0;
     virtual bool poll();
+    virtual bool supportsNeedleMotion() const;
     virtual bool render(Spec, const Options&, Values, const CdFrame&, CdRect) = 0;
 };
 

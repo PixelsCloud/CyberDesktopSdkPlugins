@@ -72,16 +72,6 @@
     "rows": 2
   },
   {
-    "id": "com.cyberdesktop.deepwhale.lunar.2x1",
-    "folder": "lunar-2x1",
-    "family": "lunar",
-    "kind": 0,
-    "sourceId": "com.cyberdesktop.calendar.lunar.mechanical.1x2",
-    "art": "b02-5",
-    "columns": 2,
-    "rows": 1
-  },
-  {
     "id": "com.cyberdesktop.deepwhale.lunar.2x2",
     "folder": "lunar-2x2",
     "family": "lunar",
@@ -459,16 +449,6 @@
     "sourceId": "com.cyberdesktop.clock.lcd.1x4",
     "art": "b13-1",
     "columns": 4,
-    "rows": 1
-  },
-  {
-    "id": "com.cyberdesktop.deepwhale.countdown.2x1",
-    "folder": "countdown-2x1",
-    "family": "productivity",
-    "kind": 2,
-    "sourceId": "com.cyberdesktop.countdown.1x2",
-    "art": "b13-3",
-    "columns": 2,
     "rows": 1
   },
   {

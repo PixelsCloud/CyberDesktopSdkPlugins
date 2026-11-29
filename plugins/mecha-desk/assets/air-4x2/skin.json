@@ -13,27 +13,27 @@
   "regions": {
     "gauge0": [
       35.216,
-      80.041,
+      82.5,
       86,
       86
     ],
     "gauge1": [
-      172.352,
-      141.973,
-      48,
-      30
+      171.852,
+      140.973,
+      49,
+      32
     ],
     "gauge2": [
-      238.73,
-      141.973,
-      48,
-      30
+      238.23,
+      140.973,
+      49,
+      32
     ],
     "quality": [
-      35.216,
-      150.554,
-      86,
-      12
+      46.216,
+      146.054,
+      64,
+      13
     ]
   },
   "layers": [
@@ -57,7 +57,7 @@
   "parts": {},
   "styles": {
     "quality": {
-      "size": 10,
+      "size": 11,
       "color": 405751295,
       "role": "caption",
       "overflow": "ellipsis",
@@ -74,7 +74,7 @@
     "bottom": 7
   },
   "defaults": {
-    "font_family": "Chakra Petch"
+    "font_family": "Microsoft YaHei"
   },
   "readabilityRevision": 2,
   "artReviewRevision": 1,
@@ -83,5 +83,6 @@
   "colors": {},
   "ringGauge": true,
   "textGauge": true,
-  "whiteFalcon": true
+  "whiteFalcon": true,
+  "fullRing": true
 }

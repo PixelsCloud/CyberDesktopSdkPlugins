@@ -250,26 +250,6 @@ settings_page {
         }
     }
     fields {
-        id: "font_family"
-        label: "字体（日期 / 星期）"
-        type: FONT
-        section: "外观"
-        max_length: 128
-        text_default: "Chakra Petch"
-        localized {
-            key: "en"
-            value {
-                label: "Font (date / weekday)"
-                description: "Digits retain the seven-segment or LED matrix design."
-                section: "Appearance"
-            }
-        }
-        localized {
-            key: "zh-TW"
-            value { label: "字型（日期 / 星期）" section: "外觀" }
-        }
-    }
-    fields {
         id: "language"
         label: "语言"
         type: CHOICE

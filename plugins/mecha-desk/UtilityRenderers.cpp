@@ -1,7 +1,10 @@
+#include <sdk/Appearance.h>
+
 #include <algorithm>
 #include <cmath>
 #include <format>
 #include <numbers>
+#include <string_view>
 
 #include "plugins/mecha-desk/Skin.h"
 #include "plugins/mecha-desk/controllers/air/AirQuality.h"
@@ -105,6 +108,8 @@ bool Renderer::render(Kind kind, const cdsdk::Settings& settings, std::string_vi
         const double pitchX = isClock(kind) ? pitch : r.width / cols, pitchY = isClock(kind) ? pitch : r.height / rows;
         const double left = r.x + (r.width - cols * pitchX) / 2, top = r.y + (r.height - rows * pitchY) / 2;
         const double brightness = settings.at("brightness").number / 100;
+        const bool clockDate = isClock(kind) && skin_->feature("falconClockDate");
+        const auto clockInk = clockDate ? skin_->palette("matrixInk", 0x1b3d58ff) : 0;
         const auto paintCells = [&] {
             sprites_.begin(canvas, size, settings.at("glow").number);
             for (unsigned x = 0; x < cols; ++x) {
@@ -118,9 +123,8 @@ bool Renderer::render(Kind kind, const cdsdk::Settings& settings, std::string_vi
                     const bool cap = !isClock(kind) && settings.at("peaks").integer && peak > .01 &&
                                      rows - y == std::round(peak * rows);
                     const auto base =
-                        isClock(kind) && skin_->feature("falconClockDate")
-                            ? skin_->palette("matrixInk", 0x1b3d58ff)
-                            : cellColor(kind, settings, rows - y - 1, rows, isClock(kind) ? x >= 27 : cap);
+                        clockDate ? clockInk
+                                  : cellColor(kind, settings, rows - y - 1, rows, isClock(kind) ? x >= 27 : cap);
                     const auto dim = [&](uint32_t rgba, double factor) {
                         const auto channel = [&](unsigned shift) {
                             return uint32_t(std::clamp(((rgba >> shift) & 255) * factor, 0., 255.));
@@ -151,9 +155,13 @@ bool Renderer::render(Kind kind, const cdsdk::Settings& settings, std::string_vi
         } else {
             paintCells();
         }
-        if (skin_->feature("falconClockDate")) {
+        if (clockDate) {
             const auto t = cdsdk::Environment::localTime(environment_.snapshot());
             label(*skin_, canvas, "footer0", std::format(L"{:02}/{:02}", t.tm_mon + 1, t.tm_mday));
+            if (skin_->region("footer1").width > 0) {
+                constexpr std::wstring_view days = L"日一二三四五六";
+                label(*skin_, canvas, "footer1", std::format(L"周{}", days.at(t.tm_wday)));
+            }
         } else if (skin_->terminal()) {
             const auto t = cdsdk::Environment::localTime(environment_.snapshot());
             const auto clock = skin_->region("clock");
@@ -288,12 +296,23 @@ bool Canvas::render(Spec spec, const cdsdk::Settings& settings, const Spectrum& 
             }
         } else if (spec.kind == Kind::InputStats) {
             const bool valid = inputStats.status & CD_INPUT_STATS_ACTIVE;
+            const auto counters = skin_->region("counters");
             const auto positions =
                 counterDrums ? counterDrums->sample(GetTickCount64()) : widgetplugin::CounterDrums::Positions{};
             for (unsigned channel = 0; channel < 2; ++channel) {
-                const auto r = skin_->region(channel ? "mouse" : "keyboard");
-                const auto registered = skin_->region(channel ? "mouseIcon" : "keyboardIcon");
-                const auto icon = registered.width > 0 ? registered : Rect{r.x - 32, r.y + (r.height - 17) / 2, 22, 17};
+                auto r = skin_->region(channel ? "mouse" : "keyboard");
+                auto icon = skin_->region(channel ? "mouseIcon" : "keyboardIcon");
+                if (counters.width > 0) {
+                    const double cellWidth = counters.width / 2;
+                    const double groupWidth = std::min(92., cellWidth - 8);
+                    const double left = counters.x + (channel + .5) * cellWidth - groupWidth / 2;
+                    const double center = counters.y + counters.height / 2;
+                    constexpr double iconSide = 20., gap = 6., readoutHeight = 21.;
+                    icon = {left, center - iconSide / 2, iconSide, iconSide};
+                    r = {left + iconSide + gap, center - readoutHeight / 2, groupWidth - iconSide - gap, readoutHeight};
+                } else if (icon.width <= 0) {
+                    icon = {r.x - 32, r.y + (r.height - 17) / 2, 22, 17};
+                }
                 skin_->icon(canvas, icon, channel ? "mouse" : "keyboard",
                             skin_->palette("inputIcon", aerisskin::kIvory));
                 if (settings.at("show_total").integer) {
@@ -380,6 +399,10 @@ bool Renderer::poll() {
     return skin_->poll();
 }
 
+bool Renderer::supportsNeedleMotion() const {
+    return skin_->region("metrics").width <= 0;
+}
+
 Renderer::Renderer() : skin_(std::make_unique<Skin>()) {}
 
 Renderer::~Renderer() = default;
@@ -401,10 +424,14 @@ bool Renderer::render(Spec spec, const Options& options, Values values, const Cd
     skin_->font(options.fontFamily);
     return skin_->render(frame, safe, [&](auto& canvas) {
         const unsigned count = spec.columns == 1 ? 1 : spec.rows == 1 ? unsigned(spec.columns) : 4;
+        const auto panel = skin_->region("metrics");
+        const unsigned columns = unsigned(spec.columns);
+        const double width = panel.width / columns, height = panel.height / unsigned(spec.rows);
         const std::array<double, 4> v{values.cpu, values.gpu, values.ram, values.temperature};
         const auto motion = options.interpolate ? options.needles : values;
         const std::array<double, 4> needles{motion.cpu, motion.gpu, motion.ram, motion.temperature};
         const std::array<std::wstring, 4> titles{L"CPU", L"GPU", L"内存", L"温度"};
+        const std::array<std::wstring, 4> panelTitles{L"CPU", L"GPU", L"RAM", L"TEMP"};
         const uint32_t flags[]{CD_SYSTEM_CPU_VALID, CD_SYSTEM_GPU_VALID, CD_SYSTEM_MEMORY_VALID,
                                CD_SYSTEM_CPU_TEMPERATURE_VALID};
         for (unsigned i = 0; i < count; ++i) {
@@ -413,9 +440,12 @@ bool Renderer::render(Spec spec, const Options& options, Values values, const Cd
                                      : options.primary == "temperature" ? 3
                                                                         : 0;
             const unsigned metric = count == 1 ? primary : count == 2 ? (i == 0 ? 0 : 2) : i;
-            skin_->gauge(canvas, skin_->region("gauge" + std::to_string(i)), needles[metric] / 100,
+            const auto bounds =
+                panel.width > 0 ? Rect{panel.x + (i % columns) * width, panel.y + (i / columns) * height, width, height}
+                                : skin_->region("gauge" + std::to_string(i));
+            skin_->gauge(canvas, bounds, needles[metric] / 100,
                          number(v[metric], values.valid & flags[metric]) + (metric == 3 ? L"°C" : L"%"),
-                         titles[metric]);
+                         (panel.width > 0 ? panelTitles : titles)[metric]);
         }
     });
 }
@@ -457,7 +487,7 @@ bool Renderer::render(Spec spec, const cdsdk::Settings& settings, const Data& da
     skin_->appearance(settings);
     return skin_->render(frame, safe, [&](auto& canvas) {
         if (spec.kind == Kind::Timer) {
-            const bool english = settings.at("language").text == "en";
+            const bool english = skin_->feature("englishTimerLabels") || settings.at("language").text == "en";
             const auto total = settings.at(data.resting ? "break_minutes" : "focus_minutes").integer * 60;
             skin_->gauge(canvas, skin_->region("gauge"), double(data.remaining) / std::max<int64_t>(1, total), L"",
                          L"");
@@ -494,8 +524,14 @@ bool Renderer::render(Spec spec, const cdsdk::Settings& settings, const Data& da
                                heading, heading.height * .8);
             }
             const uint64_t magnitude = data.days < 0 ? uint64_t(-(data.days + 1)) + 1 : uint64_t(data.days);
-            label(*skin_, canvas, "count", std::to_wstring(magnitude), 1.1);
-            label(*skin_, canvas, "unit", spec.columns <= 2 ? L"D" : english ? L"days" : L"天", .8);
+            const auto count = std::to_wstring(magnitude);
+            const auto unit = spec.columns <= 2 ? L"D" : english ? L"days" : L"天";
+            if (skin_->feature("whiteFalcon") && spec.columns == 4) {
+                skin_->metric(canvas, count, unit, skin_->region("count"), 34, 13, 0x182f45ff);
+            } else {
+                label(*skin_, canvas, "count", count, 1.1);
+                label(*skin_, canvas, "unit", unit, .8);
+            }
             const auto target = skin_->region("target");
             const auto date = settings.at("date").text;
             skin_->caption(
@@ -508,6 +544,12 @@ bool Renderer::render(Spec spec, const cdsdk::Settings& settings, const Data& da
                          : L""),
                 target, target.height * .8);
         } else if (spec.kind == Kind::Disk) {
+            if (skin_->feature("diskPlatterReadout")) {
+                label(*skin_, canvas, "title", wide(settings.at("drive").text));
+                label(*skin_, canvas, "free",
+                      data.valid ? std::format(L"Free {} GB", data.available >> 30) : L"Unavailable");
+                return;
+            }
             if (skin_->terminal()) {
                 label(*skin_, canvas, "title", wide(settings.at("drive").text));
             }
@@ -639,12 +681,30 @@ bool Renderer::render(Spec, const cdsdk::Settings& settings, const Snapshot& dat
         const bool traditional = settings.at("language").text == "zh-TW";
         const int category = std::clamp(level(data.aqi), 0, 5);
         label(*skin_, canvas, "city", weatherplugin::wide(data.city), .72);
-        const uint32_t status = data.valid ? levelColor(category) : 0x827577ff;
+        const bool falcon = skin_->feature("whiteFalcon");
+        const bool validAqi = data.valid && std::isfinite(data.aqi) && data.aqi >= 0;
+        const uint32_t status = validAqi ? cdsdk::mixColor(0x142a3fff, levelColor(category), .58) : 0x637485ff;
         const std::array<double, 4> indices{data.aqi, data.pollutants[0], data.pollutants[1], data.pollutants[2]};
         const std::array<std::wstring, 4> titles{L"AQI", L"PM2.5", L"PM10", L"O3"};
         for (unsigned i = 0; i < indices.size(); ++i) {
-            skin_->gauge(canvas, skin_->region("gauge" + std::to_string(i)), indices[i] / (i ? 100 : 300),
-                         number(indices[i], data.valid && indices[i] >= 0), titles[i]);
+            const auto region = skin_->region("gauge" + std::to_string(i));
+            const auto value = number(indices[i], data.valid && indices[i] >= 0);
+            if (!falcon) {
+                skin_->gauge(canvas, region, indices[i] / (i ? 100 : 300), value, titles[i]);
+                continue;
+            }
+            if (region.width <= 0) {
+                continue;
+            }
+            const bool ring = i == 0 && skin_->feature("fullRing");
+            const double center = region.y + region.height / 2;
+            if (ring) {
+                skin_->gauge(canvas, region, validAqi ? indices[i] / 500 : 0., L"", L"", status);
+            }
+            const Rect heading{region.x, center - (ring ? 23. : 15.), region.width, 13};
+            const Rect readout{region.x, center - (ring ? 8. : 1.), region.width, ring ? 29. : 19.};
+            skin_->label(canvas, titles[i], heading, 11., 0x405b72ff);
+            skin_->label(canvas, value, readout, ring ? 29. : 17., i == 0 ? status : 0x18344bff);
         }
         const auto quality = skin_->region("quality");
         constexpr std::array<const wchar_t*, 6> zh{L"优", L"良", L"轻度污染", L"中度污染", L"重度污染", L"严重污染"};

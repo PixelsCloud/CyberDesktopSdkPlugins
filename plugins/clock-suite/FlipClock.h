@@ -7,6 +7,10 @@
 
 #include "plugins/clock-suite/Clock.h"
 
+namespace cybercanvas {
+class Canvas;
+}
+
 namespace clockplugin {
 struct FlipValue {
     int before = 0, after = 0;
@@ -68,6 +72,7 @@ public:
     void trimCaches();
     bool render(Spec, const Options&, Time, const FlipPose&, const CdFrame&, Rect safe = {},
                 std::string* error = nullptr);
+    void paintCards(cybercanvas::Canvas&, const std::array<Rect, 3>&, const Options&, const FlipPose&);
 
 private:
     struct Impl;

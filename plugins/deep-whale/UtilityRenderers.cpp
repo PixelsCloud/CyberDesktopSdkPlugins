@@ -575,20 +575,31 @@ bool Renderer::render(Spec spec, const cdsdk::Settings& settings, const Data& da
             skin_->button(canvas, skin_->region("reset"), "rotate-ccw");
         } else if (spec.kind == Kind::Countdown) {
             const bool english = settings.at("language").text == "en";
-            const auto state = data.days < 0    ? (english ? L"Elapsed" : L"已过")
-                               : data.days == 0 ? (english ? L"Today" : L"今天")
-                                                : (english ? L"Remaining" : L"剩余");
-            const auto heading = skin_->region("title");
-            skin_->caption(canvas, std::wstring(state) + L" · " + wide(settings.at("title").text), heading,
-                           heading.height * .8);
+            const auto row = skin_->region("readout");
+            const double column = row.width / 3;
+            const Rect titleArea{row.x + 2, row.y, column - 4, row.height};
+            const Rect countArea{titleArea.x + column, row.y, titleArea.width, row.height};
+            const Rect dateArea{countArea.x + column, row.y, titleArea.width, row.height};
             const uint64_t magnitude = data.days < 0 ? uint64_t(-(data.days + 1)) + 1 : uint64_t(data.days);
-            label(*skin_, canvas, "count", std::to_wstring(magnitude), 1.1);
-            label(*skin_, canvas, "unit", english ? L"days" : L"天", .8);
-            const auto target = skin_->region("target");
-            skin_->caption(canvas,
-                           wide(settings.at("date").text) +
-                               (settings.at("annual").integer ? (english ? L" · annual" : L" · 每年") : L""),
-                           target, target.height * .8);
+            std::wstring count;
+            if (data.days == 0) {
+                count = english ? L"Today" : L"今天";
+            } else if (english) {
+                count = std::format(L"{} {}{}", magnitude, magnitude == 1 ? L"day" : L"days",
+                                    data.days < 0 ? L" ago" : L"");
+            } else {
+                count = std::format(L"{}{} 天", data.days < 0 ? L"已过 " : L"", magnitude);
+            }
+            const auto& date = settings.at("date").text;
+            const bool annual = settings.at("annual").integer != 0;
+            const auto title = wide(settings.at("title").text);
+            if (title.size() <= 6) {
+                skin_->label(canvas, title, titleArea, 16);
+            } else {
+                skin_->caption(canvas, title, titleArea, 15);
+            }
+            skin_->label(canvas, count, countArea, 22);
+            skin_->label(canvas, wide(annual && date.size() == 10 ? date.substr(5) : date), dateArea, 15);
         } else if (spec.kind == Kind::Disk) {
             const double used = data.total ? 1 - double(data.free) / data.total : 0;
             skin_->gauge(canvas, skin_->region("gauge"), used, L"", L"");

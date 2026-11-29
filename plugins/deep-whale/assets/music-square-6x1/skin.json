@@ -8,72 +8,70 @@
   "columns": 6,
   "rows": 1,
   "scene": [
-    480,
-    100
+    414,
+    88
   ],
   "regions": {
     "plot": [
-      59.29978586723769,
-      44.56745182012848,
-      361.4004282655246,
-      34.25267665952891
+      93.5,
+      21,
+      294.0,
+      47
     ]
   },
   "layers": [
     {
-      "name": "continuous-rail",
+      "name": "frame",
       "file": "art-0.png",
       "source": [
-        543,
-        125,
-        8,
-        467
+        0,
+        0,
+        1236,
+        261
       ],
       "destination": [
-        59.29978586723769,
-        7,
-        361.4004282655246,
-        86
-      ],
-      "repeatX": true
-    },
-    {
-      "name": "rail-2",
-      "file": "art-0.png",
-      "source": [
-        27,
-        125,
-        284,
-        467
-      ],
-      "destination": [
-        7,
-        7,
-        52.29978586723769,
-        86
+        1,
+        0.5,
+        412,
+        87
       ]
     },
     {
-      "name": "rail-4",
-      "file": "art-0.png",
+      "name": "character",
+      "file": "character.png",
       "source": [
-        1862,
-        125,
-        284,
-        467
+        0,
+        0,
+        182,
+        174
       ],
       "destination": [
-        420.7002141327623,
-        7,
-        52.29978586723769,
-        86
+        1,
+        0.5,
+        91,
+        87
       ]
     }
   ],
   "designUid": "b06-3",
   "defaults": {},
-  "compositionNote": "One continuous original rail with complete independent endcaps and character; no clipped crest strips.",
+  "compositionNote": "The enamel rails curve behind the portrait. Painted blue waves and brass details overlap the portrait's pedestal and flow along the outer rails beside the live spectrum.",
   "horizontalCuts": [
-    240
-  ]
+    115,
+    127,
+    139,
+    151,
+    163,
+    223,
+    235,
+    247,
+    307,
+    319,
+    331,
+    343,
+    355,
+    367,
+    379
+  ],
+  "frameInset": 0.44
 }

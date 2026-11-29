@@ -1,11 +1,11 @@
 {
-  "source": "White Falcon redesign; approved ImageGen artwork, native art-only composition",
-  "file": "white-falcon-dial.art.png",
-  "sha256": "aa0d30f33b2288f8f0411e494f233baa976d7de41402ffa08204f79bc6e6e6bb",
+  "source": "AERIS POLAR approved local artwork",
+  "file": "11-analog-digital.art.png",
+  "sha256": "33cdd7a4c3a087f29b6dab873c955cb007472a09533f8d4e9b251a724f48f086",
   "crop": [
-    0,
-    0,
-    480,
-    600
+    626,
+    537,
+    997,
+    955
   ]
 }

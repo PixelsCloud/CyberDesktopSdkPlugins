@@ -1,6 +1,7 @@
 #include <sdk/WindowsFonts.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <format>
 #include <numbers>
@@ -48,9 +49,13 @@ uint32_t rgba(CdColor c) {
 struct BasicFace::Impl {
     aerisskin::Skin skin;
     const BasicSpec& spec;
+    std::unique_ptr<clockplugin::FlipRenderer> flip;
 
     explicit Impl(const CdCreateContext& context, const BasicSpec& value) : spec(value) {
         skin.bind(context);
+        if (spec.kind == BasicKind::Flip && skin.feature("whiteFalcon")) {
+            flip = std::make_unique<clockplugin::FlipRenderer>();
+        }
     }
 };
 
@@ -70,9 +75,31 @@ bool BasicFace::render(const cdsdk::Settings& settings, clockplugin::Time t, con
                        const CdFrame& frame, CdRect safe) {
     auto& skin = impl_->skin;
     skin.appearance(settings);
-    const auto options = clockplugin::options(settings, {39, 62, 77, 255});
+    auto options = clockplugin::options(settings, {39, 62, 77, 255});
+    if (impl_->flip) {
+        options.fontFamily = "Microsoft YaHei";
+        options.reliefPercent = 0;
+    }
     const int hour = options.twelveHour ? (t.hour % 12 ? t.hour % 12 : 12) : t.hour;
     return skin.render(frame, safe, [&](auto& c) {
+        if (impl_->flip) {
+            const auto panel = skin.region("cards");
+            std::array<clockplugin::Rect, 3> cards;
+            for (unsigned i = 0; i < cards.size(); ++i) {
+                if (panel.width <= 0) {
+                    const auto face = skin.region("readout" + std::to_string(i));
+                    cards[i] = {face.x, face.y, face.width, face.height};
+                } else if (impl_->spec.columns == 2) {
+                    constexpr double height = 32.;
+                    cards[i] = {panel.x, panel.y + (i + .5) * panel.height / 3 - height / 2, panel.width, height};
+                } else {
+                    constexpr double width = 64.;
+                    cards[i] = {panel.x + (i + .5) * panel.width / 3 - width / 2, panel.y, width, panel.height};
+                }
+            }
+            impl_->flip->paintCards(c, cards, options, pose);
+            return;
+        }
         const auto r = skin.region("plot");
         const auto digitsInk = skin.feature("lightClock") ? aerisskin::kIvory : 0xd9f0e8ff;
         const double second = t.second + (options.smooth ? t.millisecond / 1000. : 0);
@@ -115,6 +142,10 @@ bool BasicFace::render(const cdsdk::Settings& settings, clockplugin::Time t, con
             const double w = std::min(r.height / 2, (r.width - 2) / units), h = w * 2;
             const double total = units * w;
             double x = r.x + (r.width - total) / 2;
+            if (skin.feature("whiteFalcon") && text.front() == L'1') {
+                // A leading 1 lights only the right side of its slot.
+                x -= w * .4;
+            }
             for (wchar_t digit : text) {
                 if (digit == L':') {
                     for (double y : {.32, .68}) {
@@ -216,6 +247,7 @@ bool BasicFace::render(const cdsdk::Settings& settings, clockplugin::Time t, con
             }
         }
         constexpr const wchar_t* days[]{L"日", L"一", L"二", L"三", L"四", L"五", L"六"};
+        const bool separateWeekday = skin.region("footer1").width > 0;
         for (unsigned i = 0; i < 2; ++i) {
             const auto f = skin.region("footer" + std::to_string(i));
             if ((!options.date && !options.weekday) || f.width <= 0) {
@@ -226,7 +258,7 @@ bool BasicFace::render(const cdsdk::Settings& settings, clockplugin::Time t, con
                 footer = skin.terminal() && f.width < 36 ? std::format(L"{:02}", t.day)
                                                          : std::format(L"{:02}/{:02}", t.month, t.day);
             }
-            if (options.weekday && (i == 1 || (f.width >= 100 && skin.region("footer1").width <= 0) || !options.date)) {
+            if (options.weekday && (i == 1 || (!separateWeekday && (f.width >= 100 || !options.date)))) {
                 if (!footer.empty()) {
                     footer += L" · ";
                 }

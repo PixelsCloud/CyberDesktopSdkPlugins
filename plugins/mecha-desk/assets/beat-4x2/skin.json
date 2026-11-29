@@ -10,7 +10,14 @@
     320,
     200
   ],
-  "regions": {},
+  "regions": {
+    "waveform": [
+      123,
+      155.5,
+      74,
+      21
+    ]
+  },
   "layers": [
     {
       "name": "body",

@@ -13,21 +13,21 @@
   "regions": {
     "gauge0": [
       66.5,
-      33,
+      39,
       61,
-      48
+      42
     ],
     "gauge1": [
       130.5,
-      33,
+      39,
       61,
-      48
+      42
     ],
     "gauge2": [
       194.5,
-      33,
+      39,
       61,
-      48
+      42
     ]
   },
   "layers": [
@@ -60,20 +60,20 @@
     "bottom": 7
   },
   "defaults": {
-    "font_family": "Chakra Petch"
+    "font_family": "Microsoft YaHei"
   },
   "readabilityRevision": 2,
   "artReviewRevision": 1,
   "typographyRevision": 3,
   "nativePixelBudget": true,
+  "colors": {},
+  "textGauge": true,
+  "whiteFalcon": true,
   "horizontal": {
     "left": 7,
     "right": 313,
     "cuts": [
       160.0
     ]
-  },
-  "colors": {},
-  "textGauge": true,
-  "whiteFalcon": true
+  }
 }

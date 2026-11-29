@@ -8,104 +8,61 @@
   "columns": 4,
   "rows": 1,
   "scene": [
-    320,
-    100
+    277,
+    88
   ],
   "regions": {
     "plot": [
-      36.736011477761835,
-      50.18507890961263,
-      190.26398852223815,
-      26.527977044476327
+      24.7,
+      22,
+      163.9,
+      46
     ]
   },
   "layers": [
     {
-      "name": "rail-0",
+      "name": "frame",
       "file": "art-0.png",
       "source": [
-        476,
-        8,
-        8,
-        697
+        0,
+        0,
+        825,
+        261
       ],
       "destination": [
-        53.516499282639884,
-        7,
-        49.72473457675754,
-        86
-      ],
-      "repeatX": true
-    },
-    {
-      "name": "rail-1",
-      "file": "art-0.png",
-      "source": [
-        1267,
-        8,
-        8,
-        697
-      ],
-      "destination": [
-        142.6038163558106,
-        7,
-        49.72473457675753,
-        86
-      ],
-      "repeatX": true
-    },
-    {
-      "name": "rail-2",
-      "file": "art-0.png",
-      "source": [
-        3,
-        8,
-        377,
-        697
-      ],
-      "destination": [
-        7,
-        7,
-        46.516499282639884,
-        86
+        1,
+        0.5,
+        275,
+        87
       ]
     },
     {
-      "name": "rail-3",
-      "file": "art-0.png",
+      "name": "character",
+      "file": "character.png",
       "source": [
-        698,
-        8,
-        319,
-        697
+        0,
+        0,
+        172,
+        174
       ],
       "destination": [
-        103.24123385939743,
-        7,
-        39.360114777618364,
-        86
-      ]
-    },
-    {
-      "name": "rail-4",
-      "file": "art-0.png",
-      "source": [
-        1190,
-        8,
-        978,
-        697
-      ],
-      "destination": [
-        192.32855093256813,
-        7,
-        120.67144906743185,
-        86
+        190,
+        0.5,
+        86,
+        87
       ]
     }
   ],
   "designUid": "b06-2",
   "defaults": {},
   "horizontalCuts": [
-    170
-  ]
+    34,
+    46,
+    58,
+    70,
+    82,
+    94
+  ],
+  "frameInset": 0.51,
+  "compositionNote": "The enamel rails curve behind the portrait. Painted blue waves and brass details overlap the portrait's pedestal and flow along the outer rails beside the live spectrum."
 }

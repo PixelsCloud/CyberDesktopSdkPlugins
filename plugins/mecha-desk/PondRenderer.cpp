@@ -1,8 +1,11 @@
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <fstream>
 #include <nlohmann/json.hpp>
 #include <numbers>
 #include <stdexcept>
+#include <string_view>
 
 #include "plugins/koi-suite/FishArtwork.h"
 #include "plugins/mecha-desk/Pond.h"
@@ -14,6 +17,61 @@ namespace {
 constexpr std::array<PondSpec, 3> kPonds{{{{"com.cyberdesktop.koi.2x4", 4, 2}, {0, 0, 1080, 448}, 3},
                                           {{"com.cyberdesktop.koi.4x4", 4, 4}, {0, 0, 720, 912}, 5},
                                           {{"com.cyberdesktop.koi.3x6", 6, 3}, {0, 0, 1120, 448}, 5}}};
+
+struct FloatingPlant {
+    std::string_view part;
+    aerisskin::Point center;
+    double diameter;
+    double projection;
+};
+
+constexpr FloatingPlant kFloatingPlants[]{
+    {"lotusLeaf", {100, 129.5}, 20, .50}, {"lotusLeaf", {113, 139}, 23, .49}, {"lotusLeaf", {249, 94}, 21, .49},
+    {"lotusLeaf", {236, 107}, 31, .53},   {"lotusLeaf", {272, 111}, 25, .50}, {"lotusLeaf", {250, 125}, 37, .55},
+    {"lotusFlower", {258, 106}, 23, .74},
+};
+
+void paintFloatingPlants(aerisskin::Canvas& canvas, aerisskin::Skin& skin, double time) {
+    double phase = 0;
+    for (const auto& plant : kFloatingPlants) {
+        const double x = time * .37 + phase, y = time * .29 + phase * 1.25;
+        const aerisskin::Point center{plant.center.x + 2.5 * std::sin(x), plant.center.y + 1.4 * std::cos(y)};
+        canvas.oval(center.x + .8, center.y + 1.3, plant.diameter * .47, plant.diameter * plant.projection * .46,
+                    0x05344055);
+        canvas.saved([&] {
+            canvas.translate(center.x, center.y);
+            canvas.scale(1, plant.projection);
+            canvas.rotate(phase * 32 + 9 * std::sin(x + y));
+            const double side = plant.diameter;
+            skin.part(canvas, plant.part, {-side / 2, -side / 2, side, side}, true);
+        });
+        phase += 1.13;
+    }
+}
+
+void paintOutlet(aerisskin::Canvas& canvas, aerisskin::Rect outlet, double time) {
+    const double cx = outlet.x + outlet.width / 2, cy = outlet.y + outlet.height;
+    for (unsigned ring = 0; ring < 4; ++ring) {
+        const double phase = std::fmod(time * .71 + ring * .25, 1.);
+        const double radius = 2.4 + phase * 37;
+        const double strength = std::sin(std::numbers::pi * phase) * (1 - phase);
+        canvas.oval(cx, cy, radius, radius * .48, 0xc1f8ff00 | uint32_t(strength * 178), .65);
+    }
+    auto flow = canvas.path();
+    flow.moveTo({outlet.x + .6, outlet.y})
+        .lineTo({outlet.x + outlet.width - .6, outlet.y})
+        .lineTo({cx + 2.2, cy})
+        .lineTo({cx - 2.2, cy})
+        .close();
+    canvas.fill(flow, 0x90ddec65);
+    for (int strand = -1; strand <= 1; ++strand) {
+        const double phase = std::fmod(time * 2.6 + (strand + 1) * .32, 1.);
+        const double top = outlet.y + phase * outlet.height * .73;
+        const double offset = strand * 2.;
+        canvas.line(cx + offset, top, cx + offset * .57, std::min(cy, top + 4.2), 0xe6fdffe0, .62);
+    }
+    canvas.oval(cx, cy, 2.6, 1.1, 0xdcfeffa8, .64);
+}
 }  // namespace
 
 const PondSpec& pondSpec(std::string_view id) {
@@ -169,7 +227,13 @@ bool PondFace::render(const koiplugin::Scene& scene, const koiplugin::Appearance
     return skin.render(frame, safe, [&](auto& canvas) {
         impl_->prepare(canvas.factory.Get());
         const auto r = skin.region("water");
+        const auto outlet = skin.region("outlet");
         canvas.masked(impl_->water.Get(), [&] {
+            if (outlet.width > 0) {
+                canvas.gradientBox(r, 0, 0x154558ff, 0x10a4b7ff);
+                skin.part(canvas, "waterSurface", r, true);
+                canvas.gradientBox(r, 0, 0x06305f9f, 0x00649067);
+            }
             if (appearance.night > 0) {
                 canvas.box(r.x, r.y, r.width, r.height, 0, 0x09244400 | uint32_t(appearance.night * 125));
             }
@@ -205,6 +269,11 @@ bool PondFace::render(const koiplugin::Scene& scene, const koiplugin::Appearance
                                size, 0xffdf9d00 | uint32_t(blessing.opacity() * 255), false);
                 }
             });
+            if (outlet.width > 0) {
+                paintOutlet(canvas, outlet, appearance.motionTime);
+                paintFloatingPlants(canvas, skin, appearance.motionTime);
+                skin.part(canvas, "pipe", skin.region("pipe"), true);
+            }
         });
         if (skin.terminal()) {
             const auto info = skin.region("info");

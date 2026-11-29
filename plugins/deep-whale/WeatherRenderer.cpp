@@ -45,9 +45,7 @@ bool Renderer::render(Spec, const cdsdk::Settings& settings, const Snapshot& dat
               data.valid ? std::format(L"{}°{}", int(std::round(displayTemperature(data.temperature, imperial))),
                                        imperial ? L"F" : L"C")
                          : L"--°",
-              skin_->rows() == 2      ? .95
-              : skin_->columns() == 2 ? .80
-                                      : .70);
+              .88);
         field(*skin_, canvas, "humidity",
               (english ? L"Humidity " : L"湿度 ") + (data.valid ? std::format(L"{}%", int(data.humidity)) : L"--%"),
               .65);
@@ -85,8 +83,14 @@ bool Renderer::render(Spec, const cdsdk::Settings& settings, const Snapshot& dat
             const std::array<std::wstring, 3> days =
                 english ? std::array<std::wstring, 3>{L"Today", L"Tmrrw", L"+2d"}
                         : std::array<std::wstring, 3>{L"今天", L"明天", traditional ? L"後天" : L"后天"};
-            skin_->label(canvas, days[i], {r.x, r.y, r.width, 12}, 12, whaleskin::kIvory, false);
-            skin_->weather(canvas, {r.x + r.width * .19, r.y + 12, r.width * .62, r.height - 24},
+            constexpr double textHeight = 12;
+            constexpr double badgeRadius = 8;
+            const double iconX = r.x + r.width / 2;
+            const double iconY = r.y + r.height / 2;
+            const whaleskin::Rect symbol{iconX - badgeRadius, iconY - badgeRadius, badgeRadius * 2, badgeRadius * 2};
+            skin_->label(canvas, days[i], {r.x, r.y, r.width, textHeight}, 11, whaleskin::kIvory, false);
+            canvas.oval(iconX, iconY, badgeRadius + 1, badgeRadius + 1, 0x314e76ff);
+            skin_->weather(canvas, symbol,
                            data.valid && i < data.days.size() ? iconName(data.days[i].code, true) : "not-available",
                            "forecast" + std::to_string(i));
             skin_->label(canvas,
@@ -94,7 +98,7 @@ bool Renderer::render(Spec, const cdsdk::Settings& settings, const Snapshot& dat
                              ? std::format(L"{}/{}°", int(std::round(displayTemperature(data.days[i].low, imperial))),
                                            int(std::round(displayTemperature(data.days[i].high, imperial))))
                              : L"--/--°",
-                         {r.x, r.y + r.height - 12, r.width, 12}, 13, whaleskin::kIvory, false);
+                         {r.x, r.y + r.height - textHeight, r.width, textHeight}, 12, whaleskin::kIvory, false);
         }
     });
 }

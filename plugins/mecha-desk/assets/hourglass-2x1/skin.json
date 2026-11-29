@@ -12,34 +12,34 @@
   ],
   "regions": {
     "glass": [
-      7,
-      7,
-      49,
-      86
+      20,
+      25,
+      30,
+      50
     ],
     "title": [
-      84,
-      37,
-      42,
-      15
+      66,
+      36.5,
+      73,
+      28
     ],
     "progress": [
-      82.5,
-      52.6,
-      45,
-      2.8
+      82,
+      70,
+      27,
+      1.4
     ],
-    "toggle": [
-      89,
+    "pauseHit": [
       60,
-      12,
-      12
+      33,
+      87,
+      35
     ],
-    "reset": [
-      110,
-      60,
-      12,
-      12
+    "resetHit": [
+      17,
+      23,
+      37,
+      54
     ]
   },
   "layers": [
@@ -62,19 +62,21 @@
   ],
   "parts": {
     "glass": {
-      "file": "@shared/hourglass.art.png",
+      "file": "@shared/white-falcon-hourglass-glass.png",
       "source": [
-        177,
-        15,
-        482,
-        702
-      ]
+        0,
+        0,
+        90,
+        150
+      ],
+      "stripWarmPixels": false
     }
   },
   "styles": {
     "title": {
-      "size": 19,
-      "color": 405751295,
+      "size": 27,
+      "color": 405750527,
+      "lightPanel": true,
       "role": "display"
     }
   },
@@ -88,7 +90,7 @@
     "bottom": 7
   },
   "defaults": {
-    "text_color": 3656444159
+    "text_color": 405750527
   },
   "readabilityRevision": 2,
   "artReviewRevision": 1,

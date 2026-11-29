@@ -107,21 +107,6 @@ settings_page {
         }
     }
     fields {
-        id: "font_family"
-        label: "字体"
-        type: FONT
-        section: "设置"
-        text_default: "Chakra Petch"
-        localized {
-            key: "en"
-            value { label: "Font" section: "Settings" }
-        }
-        localized {
-            key: "zh-TW"
-            value { label: "字型" section: "設定" }
-        }
-    }
-    fields {
         id: "language"
         label: "语言"
         type: CHOICE

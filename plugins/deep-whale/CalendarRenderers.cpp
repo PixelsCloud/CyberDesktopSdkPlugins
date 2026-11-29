@@ -271,8 +271,9 @@ bool Renderer::render(Spec spec, const cdsdk::Settings& settings, View view, con
                              weekday(date) == 0 || weekday(date) == 6 ? uint32_t(settings.at("accent_color").integer)
                                                                       : uint32_t(settings.at("text_color").integer),
                              false);
-                skin_->label(canvas, english ? std::to_wstring(converted.day) : converted.dayName,
-                             {d.x, d.y + d.height * .50, d.width, d.height * .50}, 12, whaleskin::kIvory, false);
+                const Rect annotation{d.x + 1.5, d.y + d.height * .53, d.width - 3, d.height * .44};
+                skin_->label(canvas, english ? std::to_wstring(converted.day) : converted.dayName, annotation, 8.6,
+                             whaleskin::kIvory, false, {}, 8);
             }
         } else {
             field(*skin_, canvas, "title",

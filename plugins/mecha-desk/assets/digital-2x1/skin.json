@@ -12,22 +12,16 @@
   ],
   "regions": {
     "readout0": [
-      28,
-      32,
-      104,
-      28
-    ],
-    "footer0": [
-      31.5,
-      62,
-      97,
-      12
+      25,
+      41,
+      110,
+      33
     ],
     "plot": [
-      28,
-      32,
-      104,
-      28
+      25,
+      41,
+      110,
+      33
     ]
   },
   "layers": [
@@ -54,11 +48,6 @@
       "size": 28,
       "color": 405751295,
       "role": "display"
-    },
-    "footer0": {
-      "size": 11,
-      "color": 877618175,
-      "role": "caption"
     }
   },
   "armour": [],
@@ -74,7 +63,7 @@
     "text_color": 658394623,
     "secondary_color": 1921421567,
     "seconds_color": 1385934079,
-    "font_family": "Chakra Petch"
+    "font_family": "Microsoft YaHei"
   },
   "readabilityRevision": 2,
   "artReviewRevision": 1,

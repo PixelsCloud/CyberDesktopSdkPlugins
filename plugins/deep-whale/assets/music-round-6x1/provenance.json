@@ -1,7 +1,47 @@
 [
   {
-    "source": "design/blue-whale-suite/artwork/complete/remaining-b06-4.png",
+    "source": "Deep Whale clock and countdown artwork",
+    "composition": "The enamel rails curve behind the portrait. Painted blue waves and brass details overlap the portrait's pedestal and flow along the outer rails beside the live spectrum.",
+    "details": [
+      {
+        "source": "plugins/deep-whale/assets/flip-4x1/art-0.png",
+        "sha256": "13d8808fdca84e2a3b6240ae081a030989cf118da14cc718c182393c42e6d647"
+      },
+      {
+        "source": "plugins/deep-whale/assets/split-flap-4x1/art-0.png",
+        "sha256": "c3a4696e758b73f4d242ba840af673e3d73c4d0d6178c4bdab8fac6ea2c7a0b5"
+      },
+      {
+        "source": "OpenAI ImageGen",
+        "sourcePart": "pearls-1",
+        "sourceSha256": "8e4bf60fbf6527743d204162e425cd1e5c7ba002d6bd1dddfde185f9e4b177df"
+      },
+      {
+        "source": "OpenAI ImageGen",
+        "sourcePart": "pearls-2",
+        "sourceSha256": "af2e414b4617fceede24135a34063794ff74eb141c3ebe138fef0c63f5103a56"
+      },
+      {
+        "source": "OpenAI ImageGen",
+        "sourcePart": "pearls-3",
+        "sourceSha256": "dcd9dfe7d72281c363b4bc51bd661b70b57565baad99f0fb9e59bef5f25d60c8"
+      },
+      {
+        "source": "OpenAI ImageGen",
+        "sourcePart": "water-1",
+        "sourceSha256": "93fdd2f13bc03109d38fa88ec9df68541884290398b44950dacf570ff44fd844"
+      }
+    ],
     "file": "art-0.png",
-    "sha256": "2eb768f9022c0768d1e895c2874469041d3ddffa8b37437d521ebe3f2468b97f"
+    "sha256": "63b72ee2e19d8db8215e2d0bbefb6f6d5748a17e7095e6881e1b1649f98661fd"
+  },
+  {
+    "source": "OpenAI ImageGen",
+    "pose": "focused, wielding a conductor baton",
+    "sourceSha256": "4359f321b7dc15bd7b6d74d051a7d2776904f081cfb68e301aa947069c988c6f",
+    "pedestalWave": "water-1",
+    "pedestalWaveSha256": "93fdd2f13bc03109d38fa88ec9df68541884290398b44950dacf570ff44fd844",
+    "file": "character.png",
+    "sha256": "b00940ff88682aacd1b3a6212c4e6456878dced88d64ba288dba8a67ffdf0093"
   }
 ]

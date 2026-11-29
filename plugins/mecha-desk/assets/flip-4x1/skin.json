@@ -11,35 +11,17 @@
     100
   ],
   "regions": {
-    "readout0": [
-      61,
-      35,
-      50,
-      34
-    ],
-    "readout1": [
-      135,
-      35,
-      50,
-      34
-    ],
-    "readout2": [
-      203,
-      35,
-      50,
-      34
-    ],
-    "plot": [
-      61,
-      35,
-      50,
-      34
+    "cards": [
+      48,
+      33,
+      224,
+      41
     ]
   },
   "layers": [
     {
       "name": "body",
-      "file": "@shared/white-falcon-flip-wide.art.png",
+      "file": "@shared/white-falcon-carriage.art.png",
       "source": [
         0,
         0,
@@ -55,23 +37,7 @@
     }
   ],
   "parts": {},
-  "styles": {
-    "readout0": {
-      "size": 28,
-      "color": 405751295,
-      "role": "display"
-    },
-    "readout1": {
-      "size": 28,
-      "color": 405751295,
-      "role": "display"
-    },
-    "readout2": {
-      "size": 28,
-      "color": 405751295,
-      "role": "display"
-    }
-  },
+  "styles": {},
   "armour": [],
   "board": 12,
   "slot": 3,
@@ -83,7 +49,7 @@
   },
   "defaults": {
     "text_color": 658394623,
-    "font_family": "Chakra Petch"
+    "font_family": "Microsoft YaHei"
   },
   "readabilityRevision": 2,
   "artReviewRevision": 1,

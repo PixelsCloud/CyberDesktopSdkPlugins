@@ -1,7 +1,47 @@
 [
   {
-    "source": "design/blue-whale-suite/artwork/complete/remaining-b10-5.png",
+    "source": "Deep Whale clock and countdown artwork",
+    "composition": "The enamel rails curve behind the portrait. Painted blue waves and brass details overlap the portrait's pedestal and flow along the outer rails beside the live spectrum.",
+    "details": [
+      {
+        "source": "plugins/deep-whale/assets/flip-4x1/art-0.png",
+        "sha256": "13d8808fdca84e2a3b6240ae081a030989cf118da14cc718c182393c42e6d647"
+      },
+      {
+        "source": "plugins/deep-whale/assets/split-flap-4x1/art-0.png",
+        "sha256": "c3a4696e758b73f4d242ba840af673e3d73c4d0d6178c4bdab8fac6ea2c7a0b5"
+      },
+      {
+        "source": "OpenAI ImageGen",
+        "sourcePart": "marine-1",
+        "sourceSha256": "bb8baed9f5285b0657283ea7403d2ab828467b5e26958679e0412e239f6ab0dc"
+      },
+      {
+        "source": "OpenAI ImageGen",
+        "sourcePart": "marine-2",
+        "sourceSha256": "43ab6aad7eafcfdacdd63c6f2de8bc38d0dcb154d740373420c0cc6e6e0eb7f3"
+      },
+      {
+        "source": "OpenAI ImageGen",
+        "sourcePart": "water-1",
+        "sourceSha256": "93fdd2f13bc03109d38fa88ec9df68541884290398b44950dacf570ff44fd844"
+      },
+      {
+        "source": "OpenAI ImageGen",
+        "sourcePart": "water-2",
+        "sourceSha256": "62e8c074275f411cf363913b77818cbfaca257df0f1d1421889db1a140ddba92"
+      }
+    ],
     "file": "art-0.png",
-    "sha256": "33adb458ffa81316594445886096757c0c898544155e347da68fdc4ec95bfdf8"
+    "sha256": "33d473318bc1efd2e000e0b427d064f6dd2f02c22375327cdf6c80bcc181264b"
+  },
+  {
+    "source": "OpenAI ImageGen",
+    "pose": "playing a small lyre",
+    "sourceSha256": "2a12bf78b6cc7bf7023fdf27fa83cb69a74209ab6831be9c59e4d48a5b0de4a3",
+    "pedestalWave": "water-2",
+    "pedestalWaveSha256": "62e8c074275f411cf363913b77818cbfaca257df0f1d1421889db1a140ddba92",
+    "file": "character.png",
+    "sha256": "adb2804778b1313ffb44917d6d69260fc405b8c0776a55c29f2ab7461b99c6f1"
   }
 ]

@@ -1,6 +1,8 @@
 #include <algorithm>
 #include <cmath>
+#include <format>
 
+#include "plugins/clock-suite/Clock.h"
 #include "plugins/deep-whale/BrickClock.h"
 
 namespace deep_brick {
@@ -53,7 +55,17 @@ bool Instance::synchronize(bool animate) {
     }
     lastSecond_ = second;
     const auto time = cdsdk::Environment::localTime(environment);
-    return model_.setTime(time.tm_hour, time.tm_min, time.tm_sec, animate);
+    const int year = time.tm_year + 1900, month = time.tm_mon + 1, day = time.tm_mday;
+    const int dateKey = year * 10000 + month * 100 + day;
+    const bool dateChanged = dateKey_ != dateKey;
+    if (dateChanged) {
+        dateKey_ = dateKey;
+        date_ = std::format(L"{:04}-{:02}-{:02}", year, month, day);
+        clockplugin::Options caption;
+        caption.date = false;
+        weekday_ = clockplugin::dateCaption({.weekday = time.tm_wday}, caption, false);
+    }
+    return model_.setTime(time.tm_hour, time.tm_min, time.tm_sec, animate) || dateChanged;
 }
 
 void Instance::schedule() {
@@ -80,7 +92,7 @@ CdResult Instance::render(const CdFrame& frame) {
         const auto view = renderer_.view(safe);
         canvas.translate(view.origin.x - safe.x, view.origin.y - safe.y);
         canvas.scale(view.scale, view.scale);
-        renderer_.draw(canvas, model_, settings.at("palette").text, view.scale);
+        renderer_.draw(canvas, model_, settings.at("palette").text, date_, weekday_);
     });
     return CD_OK;
 }

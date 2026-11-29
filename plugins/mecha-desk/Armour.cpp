@@ -115,5 +115,19 @@ void drawArmour(aerisskin::Skin& skin, cybercanvas::Canvas& c, const std::vector
             skin.part(c, part.name, {b.x - px, b.y - py, b.width, b.height}, true);
         });
     }
+    const auto wave = skin.region("waveform");
+    if (wave.width > 0 && wave.height > 0) {
+        constexpr unsigned columns = 17;
+        const double pitch = wave.width / columns;
+        const double width = pitch * .52;
+        const double center = wave.y + wave.height / 2;
+        for (unsigned i = 0; i < columns; ++i) {
+            const double band = double(i) * (widgetplugin::Spectrum::count - 1) / (columns - 1);
+            const auto value = std::clamp(double(spectrum.sample(band)), 0., 1.);
+            const double height = width + (wave.height - width) * value;
+            const double x = wave.x + (i + .5) * pitch - width / 2;
+            c.box(x, center - height / 2, width, height, width / 2, 0xddf6ff00 | uint32_t(96. + 159. * value));
+        }
+    }
 }
 }  // namespace aeris_spectrum

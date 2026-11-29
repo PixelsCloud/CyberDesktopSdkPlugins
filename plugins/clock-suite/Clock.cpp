@@ -38,7 +38,7 @@ PixelGrid arrangePixelGrid(int glyphColumns, Rect box, double sizePercent) {
     return grid;
 }
 
-cdsdk::Settings defaults(Spec spec) {
+cdsdk::Settings defaults(Spec spec, bool useModernAppearance) {
     const auto colorway = spec.flip                             ? cdsdk::WidgetColorway::Iris
                           : spec.display == Display::Lcd        ? cdsdk::WidgetColorway::Honey
                           : spec.display == Display::PixelRound ? cdsdk::WidgetColorway::Rose
@@ -82,7 +82,7 @@ cdsdk::Settings defaults(Spec spec) {
                                           : 0xF8F8F8FF},
           {"glow_strength", CD_SETTING_NUMBER, 0, 70, "", 0, 100},
           {"background_corner_radius", CD_SETTING_INTEGER, 5, 0, "", 0, 32}}},
-        spec.id && std::string_view(spec.id).starts_with("com.cyberdesktop.clock."), colorway);
+        useModernAppearance && spec.id && std::string_view(spec.id).starts_with("com.cyberdesktop.clock."), colorway);
     if (spec.id && std::string_view(spec.id).starts_with("com.cyberdesktop.clock.analog.") &&
         ((spec.rows == 1 && (spec.columns == 2 || spec.columns == 4)) || (spec.rows == 2 && spec.columns == 2))) {
         settings.define({{"background_corner_radius", CD_SETTING_INTEGER, 14, 0, "", 0, 32}});

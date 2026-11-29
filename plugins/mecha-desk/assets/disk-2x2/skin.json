@@ -11,29 +11,23 @@
     200
   ],
   "regions": {
-    "gauge": [
-      44.483,
-      46.811,
-      86,
-      86
-    ],
-    "usage": [
-      89.768,
-      151.275,
-      38,
-      16
+    "title": [
+      62,
+      31,
+      27,
+      12
     ],
     "free": [
-      48.861,
-      151.275,
-      38,
-      16
+      35,
+      133.5,
+      80,
+      15
     ]
   },
   "layers": [
     {
       "name": "body",
-      "file": "@shared/white-falcon-timer.art.png",
+      "file": "white-falcon-disk-mecha.png",
       "source": [
         0,
         0,
@@ -50,38 +44,36 @@
   ],
   "parts": {},
   "styles": {
-    "usage": {
-      "size": 10,
-      "color": 405751295,
-      "role": "caption",
-      "overflow": "ellipsis",
-      "minimumSize": 8
+    "title": {
+      "size": 12.5,
+      "color": 338246911,
+      "role": "field-text data-text",
+      "bold": true,
+      "lightPanel": true
     },
     "free": {
-      "size": 10,
-      "color": 405751295,
-      "role": "caption",
-      "overflow": "ellipsis",
-      "minimumSize": 8
+      "size": 13,
+      "color": 4160487423,
+      "role": "field-text data-text",
+      "bold": true
     }
   },
   "armour": [],
   "board": 5,
   "slot": 1,
   "designMargins": {
-    "left": 7,
-    "right": 7,
-    "top": 7,
-    "bottom": 7
+    "left": 12,
+    "top": 19,
+    "right": 8,
+    "bottom": 17
   },
   "defaults": {
-    "font_family": "Chakra Petch"
+    "font_family": "Microsoft YaHei"
   },
   "readabilityRevision": 2,
   "artReviewRevision": 1,
   "typographyRevision": 3,
+  "whiteFalcon": true,
   "nativePixelBudget": true,
-  "colors": {},
-  "ringGauge": true,
-  "whiteFalcon": true
+  "diskPlatterReadout": true
 }

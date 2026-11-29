@@ -4,12 +4,12 @@
   "files": {
     "art-0.png": {
       "sourceSize": [
-        324,
-        410
+        1115,
+        1411
       ],
       "variants": [
         {
-          "file": "grid-images/art-0/r0-0-324-410/119x150.png",
+          "file": "grid-images/art-0/r0-0-1115-1411/119x150.png",
           "size": [
             119,
             150
@@ -17,15 +17,15 @@
           "sourceRegion": [
             0,
             0,
-            324,
-            410
+            1115,
+            1411
           ],
           "profiles": [
             "w72-dpi100"
           ]
         },
         {
-          "file": "grid-images/art-0/r0-0-324-410/134x170.png",
+          "file": "grid-images/art-0/r0-0-1115-1411/134x170.png",
           "size": [
             134,
             170
@@ -33,15 +33,15 @@
           "sourceRegion": [
             0,
             0,
-            324,
-            410
+            1115,
+            1411
           ],
           "profiles": [
             "w80-dpi100"
           ]
         },
         {
-          "file": "grid-images/art-0/r0-0-324-410/150x190.png",
+          "file": "grid-images/art-0/r0-0-1115-1411/150x190.png",
           "size": [
             150,
             190
@@ -49,15 +49,15 @@
           "sourceRegion": [
             0,
             0,
-            324,
-            410
+            1115,
+            1411
           ],
           "profiles": [
             "w88-dpi100"
           ]
         },
         {
-          "file": "grid-images/art-0/r0-0-324-410/177x224.png",
+          "file": "grid-images/art-0/r0-0-1115-1411/177x224.png",
           "size": [
             177,
             224
@@ -65,15 +65,15 @@
           "sourceRegion": [
             0,
             0,
-            324,
-            410
+            1115,
+            1411
           ],
           "profiles": [
             "w72-dpi150"
           ]
         },
         {
-          "file": "grid-images/art-0/r0-0-324-410/202x255.png",
+          "file": "grid-images/art-0/r0-0-1115-1411/202x255.png",
           "size": [
             202,
             255
@@ -81,15 +81,15 @@
           "sourceRegion": [
             0,
             0,
-            324,
-            410
+            1115,
+            1411
           ],
           "profiles": [
             "w80-dpi150"
           ]
         },
         {
-          "file": "grid-images/art-0/r0-0-324-410/225x285.png",
+          "file": "grid-images/art-0/r0-0-1115-1411/225x285.png",
           "size": [
             225,
             285
@@ -97,15 +97,15 @@
           "sourceRegion": [
             0,
             0,
-            324,
-            410
+            1115,
+            1411
           ],
           "profiles": [
             "w88-dpi150"
           ]
         },
         {
-          "file": "grid-images/art-0/r0-0-324-410/236x299.png",
+          "file": "grid-images/art-0/r0-0-1115-1411/236x299.png",
           "size": [
             236,
             299
@@ -113,15 +113,15 @@
           "sourceRegion": [
             0,
             0,
-            324,
-            410
+            1115,
+            1411
           ],
           "profiles": [
             "w72-dpi200"
           ]
         },
         {
-          "file": "grid-images/art-0/r0-0-324-410/269x340.png",
+          "file": "grid-images/art-0/r0-0-1115-1411/269x340.png",
           "size": [
             269,
             340
@@ -129,15 +129,15 @@
           "sourceRegion": [
             0,
             0,
-            324,
-            410
+            1115,
+            1411
           ],
           "profiles": [
             "w80-dpi200"
           ]
         },
         {
-          "file": "grid-images/art-0/r0-0-324-410/300x380.png",
+          "file": "grid-images/art-0/r0-0-1115-1411/300x380.png",
           "size": [
             300,
             380
@@ -145,8 +145,8 @@
           "sourceRegion": [
             0,
             0,
-            324,
-            410
+            1115,
+            1411
           ],
           "profiles": [
             "w88-dpi200"

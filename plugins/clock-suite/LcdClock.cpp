@@ -22,6 +22,8 @@ namespace clockplugin {
 using Microsoft::WRL::ComPtr;
 
 namespace {
+constexpr std::array<unsigned, 10> kSegmentMasks{0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f};
+
 uint32_t rgba(CdColor c) {
     return (uint32_t(c.r) << 24) | (uint32_t(c.g) << 16) | (uint32_t(c.b) << 8) | c.a;
 }
@@ -106,6 +108,7 @@ LcdClockLayout arrangeLcdClock(Spec spec, const Options& options, double width, 
 
 struct LcdClock::Impl {
     std::array<ComPtr<ID2D1PathGeometry>, 7> segments;
+    std::array<float, kSegmentMasks.size()> leadingEdges{};
     ComPtr<ID2D1Factory> segmentFactory;
     cdsdk::Icons icons;
 
@@ -140,11 +143,19 @@ struct LcdClock::Impl {
              {{{.03f, 1.12f}, {.12f, 1.04f}, {.20f, 1.15f}, {.18f, 1.80f}, {.10f, 1.91f}, {.02f, 1.83f}}},
              {{{.05f, .18f}, {.15f, .10f}, {.22f, .22f}, {.20f, .85f}, {.12f, .96f}, {.04f, .86f}}},
              {{{.13f, 1}, {.24f, .92f}, {.74f, .92f}, {.85f, 1}, {.74f, 1.08f}, {.24f, 1.08f}}}}};
+        leadingEdges.fill(1);
         for (size_t i = 0; i < segments.size(); ++i) {
             auto path = canvas.path();
             path.moveTo({points[i][0].x, points[i][0].y});
+            float left = points[i][0].x;
             for (size_t vertex = 1; vertex < points[i].size(); ++vertex) {
                 path.lineTo({points[i][vertex].x, points[i][vertex].y});
+                left = std::min(left, points[i][vertex].x);
+            }
+            for (size_t digit = 0; digit < kSegmentMasks.size(); ++digit) {
+                if (kSegmentMasks[digit] & (1u << i)) {
+                    leadingEdges[digit] = std::min(leadingEdges[digit], left);
+                }
             }
             path.close();
             segments[i] = path.geometry(factory.Get());
@@ -155,14 +166,13 @@ struct LcdClock::Impl {
         const auto& target = canvas.target;
         const auto& brush = canvas.brush;
         segmentShapes(canvas);
-        constexpr unsigned bits[]{0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f};
         D2D1_MATRIX_3X2_F previous;
         target->GetTransform(&previous);
         target->SetTransform(D2D1::Matrix3x2F::Scale(float(r.width), float(r.height / 2)) *
                              D2D1::Matrix3x2F::Translation(float(r.x), float(r.y)) * previous);
         const double glow = std::clamp(options.glowPercent / 100., 0., 1.);
         for (size_t i = 0; i < 7; ++i) {
-            const bool lit = (bits[std::clamp(digit, 0, 9)] & (1u << i)) != 0;
+            const bool lit = (kSegmentMasks[std::clamp(digit, 0, 9)] & (1u << i)) != 0;
             if (lit && glow > 0) {
                 for (int layer = 5; layer >= 1; --layer) {
                     brush->SetColor(nativeColor(options.accent, glow * .05 * (6 - layer)));
@@ -175,7 +185,8 @@ struct LcdClock::Impl {
         target->SetTransform(previous);
     }
 
-    double lcdText(cdsdk::Canvas& canvas, std::wstring_view value, Rect box, const Options& options) {
+    double lcdText(cdsdk::Canvas& canvas, std::wstring_view value, Rect box, const Options& options,
+                   bool alignStart = false) {
         double units = 0;
         for (auto c : value) {
             units += c == L':' ? .35 : 1.14;
@@ -184,7 +195,11 @@ struct LcdClock::Impl {
         const double digitWidth =
                          std::min(box.width / std::max(1., units), box.height * .48) * options.sizePercent / 100.,
                      digitHeight = digitWidth * 2;
-        double x = box.x + (box.width - units * digitWidth) * .5;
+        double x = alignStart ? box.x : box.x + (box.width - units * digitWidth) * .5;
+        if (alignStart && !value.empty() && value.front() >= L'0' && value.front() <= L'9') {
+            segmentShapes(canvas);
+            x -= leadingEdges[size_t(value.front() - L'0')] * digitWidth;
+        }
         const double left = x + digitWidth * .02;
         const double y = box.y + (box.height - digitHeight) * .5;
         for (auto c : value) {
@@ -212,8 +227,9 @@ void LcdClock::bind(const CdCreateContext& context) {
     impl_->icons.bind(context);
 }
 
-double LcdClock::text(cdsdk::Canvas& canvas, std::wstring_view value, Rect box, const Options& options) {
-    return impl_->lcdText(canvas, value, box, options);
+double LcdClock::text(cdsdk::Canvas& canvas, std::wstring_view value, Rect box, const Options& options,
+                      bool alignStart) {
+    return impl_->lcdText(canvas, value, box, options, alignStart);
 }
 
 void LcdClock::paint(cdsdk::Canvas& canvas, const cdsdk::WindowsFonts& fonts, Spec spec, const Options& options,

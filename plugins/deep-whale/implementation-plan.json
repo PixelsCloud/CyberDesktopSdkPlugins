@@ -120,7 +120,7 @@
       "kind": "lunar",
       "columns": 2,
       "rows": 1,
-      "status": "implemented",
+      "status": "retired",
       "pluginId": "com.cyberdesktop.deepwhale.lunar.2x1"
     },
     {
@@ -731,7 +731,7 @@
       "kind": "countdown",
       "columns": 2,
       "rows": 1,
-      "status": "implemented",
+      "status": "retired",
       "pluginId": "com.cyberdesktop.deepwhale.countdown.2x1"
     },
     {

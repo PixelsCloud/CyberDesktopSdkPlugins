@@ -108,11 +108,11 @@ settings_page {
         }
     }
     fields {
-        id: "date"
+        id: "show_calendar_date"
         label: "显示日期"
         type: TOGGLE
         section: "信息"
-        bool_default: false
+        bool_default: true
         localized {
             key: "en"
             value { label: "Show date" description: "Affects only this instance." section: "Information" }

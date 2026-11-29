@@ -1,6 +1,7 @@
 #include <sdk/WindowsFonts.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <format>
 #include <numbers>
@@ -19,12 +20,14 @@ const BasicSpec& basicSpec(std::string_view id) {
 }
 
 cdsdk::Settings basicDefaults(const BasicSpec& spec) {
-    auto settings = clockplugin::defaults(spec.clock());
+    // The illustrated faces expose their own palette fields in the descriptor.
+    auto settings = clockplugin::defaults(spec.clock(), false);
+    settings.define({{spec.dateSetting(), CD_SETTING_TOGGLE, spec.hasInlineDate()},
+                     {spec.secondsSetting(), CD_SETTING_TOGGLE,
+                      spec.kind == BasicKind::Analog || spec.kind == BasicKind::Lcd || spec.columns == 4}});
     const CdSettingValue values[]{
         {sizeof(CdSettingValue), CD_SETTING_TOGGLE, "theme_colors", 0},
-        {sizeof(CdSettingValue), CD_SETTING_TOGGLE, "date", 0},
         {sizeof(CdSettingValue), CD_SETTING_TOGGLE, "weekday", 0},
-        {sizeof(CdSettingValue), CD_SETTING_TOGGLE, "seconds", spec.kind == BasicKind::Analog || spec.columns == 4},
         {sizeof(CdSettingValue), CD_SETTING_COLOR, "text_color", 0x3f5b89ff},
         {sizeof(CdSettingValue), CD_SETTING_COLOR, "secondary_color", 0x89a5bcff},
         {sizeof(CdSettingValue), CD_SETTING_COLOR, "seconds_color", 0xbfa57dff},
@@ -74,7 +77,10 @@ void BasicFace::pause(bool paused) {
 bool BasicFace::render(const cdsdk::Settings& settings, clockplugin::Time time, const clockplugin::FlipPose& pose,
                        const CdFrame& frame, CdRect safe) {
     impl_->skin.appearance(settings);
-    const auto options = clockplugin::options(settings, {63, 91, 137, 255});
+    const auto& spec = impl_->spec;
+    auto options = clockplugin::options(settings, {63, 91, 137, 255});
+    options.date = settings.at(spec.dateSetting()).integer != 0;
+    options.seconds = settings.at(spec.secondsSetting()).integer != 0;
     return impl_->skin.render(frame, safe, [&](auto& c) {
         auto& skin = impl_->skin;
         const auto full = skin.region("plot");
@@ -82,9 +88,16 @@ bool BasicFace::render(const cdsdk::Settings& settings, clockplugin::Time time, 
         const double artScale = std::max(.001, std::min((safe.width - 14) / (impl_->spec.columns * 80. - 14),
                                                         (safe.height - 14) / (impl_->spec.rows * 100. - 14)));
         const double displayHeight = full.height * artScale;
-        const bool footer =
-            (options.date || options.weekday) && displayHeight >= (impl_->spec.kind == BasicKind::Analog ? 60 : 48);
+        const bool sideCaption = spec.hasInlineDate() && (options.date || options.weekday);
+        const bool footer = !sideCaption && (options.date || options.weekday) &&
+                            displayHeight >= (impl_->spec.kind == BasicKind::Analog ? 60 : 48);
         const bool compactFooter = displayHeight < 80;
+        const double split = full.x + full.width * .54, gap = 6;
+        const double inset = whaleskin::kClockReadoutInset;
+        if (sideCaption) {
+            r.x += inset;
+            r.width = split - gap - r.x;
+        }
         if (footer && impl_->spec.kind != BasicKind::Analog) {
             r.height *= compactFooter ? .66 : .78;
         }
@@ -112,6 +125,37 @@ bool BasicFace::render(const cdsdk::Settings& settings, clockplugin::Time time, 
             }
         };
         const auto ink = rgba(options.primary), secondary = rgba(options.secondary), accent = rgba(options.accent);
+        const auto drawSideCaption = [&] {
+            if (!sideCaption) {
+                return;
+            }
+            const cybercanvas::Rect area{split + gap, full.y, full.x + full.width - inset - split - gap, full.height};
+
+            auto captionOptions = options;
+            const auto color = secondary == 0x89a5bcff ? 0x526b86ff : secondary;
+            if (options.date) {
+                captionOptions.language = "en";  // A numeric date fits both wide faces and all interface languages.
+                captionOptions.weekday = false;
+                auto dateArea = area;
+                if (options.weekday) {
+                    dateArea.height *= .60;
+                    dateArea.y += area.height * .04;
+                }
+                skin.label(c, clockplugin::dateCaption(time, captionOptions, false), dateArea, area.height * .65, color,
+                           false, {}, 12, cybercanvas::TextAlign::End);
+            }
+            if (options.weekday) {
+                captionOptions = options;
+                captionOptions.date = false;
+                auto weekdayArea = area;
+                if (options.date) {
+                    weekdayArea.y += area.height * .63;
+                    weekdayArea.height *= .32;
+                }
+                skin.label(c, clockplugin::dateCaption(time, captionOptions, false), weekdayArea,
+                           area.height * (options.date ? .32 : .61), color, false, {}, 12, cybercanvas::TextAlign::End);
+            }
+        };
         const int hour = options.twelveHour ? (time.hour % 12 ? time.hour % 12 : 12) : time.hour;
         if (impl_->spec.kind == BasicKind::Analog) {
             const double radius = std::min(r.width, r.height) * .48 * std::min(1., options.sizePercent / 100),
@@ -148,13 +192,25 @@ bool BasicFace::render(const cdsdk::Settings& settings, clockplugin::Time time, 
                 hand(second / 60., .91, std::max(.23, radius * .009), accent);
             }
             c.oval(cx, cy, radius * .065, radius * .065, accent);
+            const auto readout = skin.region("readout");
+            if (readout.width > 0) {
+                const std::array<std::wstring, 1> reference{L"88:88"};
+                skin.label(c, std::format(L"{:02}:{:02}", hour, time.minute), readout, 18, 0xf6e4baff, false,
+                           reference);
+            }
             return;
         }
         if (impl_->spec.kind == BasicKind::Lcd) {
             auto display = options;
             display.themeColors = false;
             display.date = display.weekday = false;
-            impl_->lcd.drawElectronic(c, impl_->spec.clock(), display, time, r);
+            if (sideCaption) {
+                const cybercanvas::Rect digitArea{r.x, r.y + 5, r.width, r.height - 10};
+                impl_->lcd.drawElectronic(c, spec.clock(), display, time, full, digitArea);
+            } else {
+                impl_->lcd.drawElectronic(c, spec.clock(), display, time, r);
+            }
+            drawSideCaption();
             drawFooter();
             return;
         }
@@ -220,8 +276,10 @@ bool BasicFace::render(const cdsdk::Settings& settings, clockplugin::Time time, 
             const auto text = std::format(L"{:02}:{:02}", hour, time.minute) +
                               (showSeconds ? std::format(L":{:02}", time.second) : L"");
             const std::array<std::wstring, 1> reference{showSeconds ? L"88:88:88" : L"88:88"};
-            skin.label(c, text, clock, clock.height * .87 * options.sizePercent / 100, ink, false, reference);
+            skin.label(c, text, clock, clock.height * (sideCaption ? .97 : .87) * options.sizePercent / 100, ink, false,
+                       reference, 12, sideCaption ? cybercanvas::TextAlign::Start : cybercanvas::TextAlign::Center);
         }
+        drawSideCaption();
         drawFooter();
     });
 }

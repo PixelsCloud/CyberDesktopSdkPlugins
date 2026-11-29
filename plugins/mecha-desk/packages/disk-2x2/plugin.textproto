@@ -34,18 +34,18 @@ settings_page {
     description: "单击控件操作；拖动移位不触发点击。每块砖独立保存配置。"
     fields {
         id: "drive"
-        label: "盘符（如 C:\\）"
+        label: "磁盘"
         type: TEXT
         section: "内容"
         max_length: 3
         text_default: "C:\\"
         localized {
             key: "en"
-            value { label: "Drive root (e.g. C:\\)" section: "Content" }
+            value { label: "Drive" section: "Content" }
         }
         localized {
             key: "zh-TW"
-            value { label: "磁碟機代號（如 C:\\）" section: "內容" }
+            value { label: "磁碟機" section: "內容" }
         }
     }
     fields {
@@ -64,22 +64,6 @@ settings_page {
         localized {
             key: "zh-TW"
             value { label: "取樣間隔（秒）" section: "內容" }
-        }
-    }
-    fields {
-        id: "font_family"
-        label: "字体"
-        type: FONT
-        section: "内容"
-        max_length: 128
-        text_default: "Chakra Petch"
-        localized {
-            key: "en"
-            value { label: "Font" section: "Content" }
-        }
-        localized {
-            key: "zh-TW"
-            value { label: "字型" section: "內容" }
         }
     }
     fields {

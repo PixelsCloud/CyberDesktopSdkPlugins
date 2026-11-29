@@ -13,6 +13,18 @@
 
 namespace aerisskin {
 namespace {
+constexpr char kWhiteFalconFont[] = "Microsoft YaHei";
+
+bool lacksContrastOnLightPanel(uint32_t ink) {
+    const double opacity = (ink & 255) / 255.;
+    const auto linearChannel = [=](unsigned shift) {
+        const double channel = 1 - opacity * (1 - ((ink >> shift) & 255) / 255.);
+        return channel <= .04045 ? channel / 12.92 : std::pow((channel + .055) / 1.055, 2.4);
+    };
+    const double luminance = .2126 * linearChannel(24) + .7152 * linearChannel(16) + .0722 * linearChannel(8);
+    return luminance > .16;
+}
+
 Rect box(const nlohmann::json& j) {
     return {j.at(0), j.at(1), j.at(2), j.at(3)};
 }
@@ -72,7 +84,7 @@ struct Skin::Impl {
     std::string fontName = "Chakra Petch", selectedName;
     std::wstring locale = L"zh-CN";
     uint32_t ink = kIvory, accent = kRuby;
-    bool background = true;
+    bool background = true, whiteFalcon = false;
     std::vector<cdsdk::Controls::Item> items;
     std::function<void(const std::string&)> report;
     View artView, worldView;
@@ -91,6 +103,8 @@ struct Skin::Impl {
         config = nlohmann::json::parse(file);
         assets = directory;
         folder = config.at("folder");
+        whiteFalcon = config.value("whiteFalcon", false);
+        fontName = whiteFalcon ? kWhiteFalconFont : "Chakra Petch";
         columns = config.at("columns");
         rows = config.at("rows");
         scene = {config.at("scene").at(0), config.at("scene").at(1)};
@@ -278,6 +292,14 @@ struct Skin::Impl {
     }
 
     void fonts(Canvas& c) {
+        if (!fontName.empty() && fontName != "Chakra Petch") {
+            if (!selected) {
+                selected = std::make_unique<cdsdk::WindowsFonts>(c.nativeTextFactory());
+            }
+            selected->select(c.nativeTextFactory(), fontName);
+            c.fontCollection(selected->collection());
+            return;
+        }
         if (!latin) {
             latin = std::make_unique<cdsdk::WindowsFonts>(
                 c.nativeTextFactory(), cdsdk::bundledFontPath(L"assets/fonts/Aeris/ChakraPetch-Medium.ttf"));
@@ -308,15 +330,7 @@ struct Skin::Impl {
             cybercanvas::require(factory->CreateFontCollectionFromFontSet(set.Get(), collection.GetAddressOf()));
             cybercanvas::require(collection.As(&combined));
         }
-        if (fontName.empty() || fontName == "Chakra Petch") {
-            c.fontCollection(combined.Get());
-            return;
-        }
-        if (!selected) {
-            selected = std::make_unique<cdsdk::WindowsFonts>(c.nativeTextFactory());
-        }
-        selected->select(c.nativeTextFactory(), fontName);
-        c.fontCollection(selected->collection());
+        c.fontCollection(combined.Get());
     }
 
     cybercanvas::TextStyle textStyle(Canvas& canvas, const std::wstring& text, double size) {
@@ -383,7 +397,9 @@ void Skin::onChange(std::function<void()> callback) {
 }
 
 void Skin::font(std::string name) {
-    impl_->fontName = std::move(name);
+    if (!impl_->whiteFalcon) {
+        impl_->fontName = std::move(name);
+    }
 }
 
 void Skin::appearance(const cdsdk::Settings& settings) {
@@ -608,6 +624,7 @@ void Skin::label(Canvas& c, const std::wstring& text, Rect r, double size, uint3
     ink = foreground(ink);
     std::string role, overflow;
     double minimumSize = 0;
+    bool bold = false;
     if (impl_->config.contains("styles")) {
         for (const auto& [name, value] : impl_->config.at("styles").items()) {
             const auto registered = region(name);
@@ -616,21 +633,31 @@ void Skin::label(Canvas& c, const std::wstring& text, Rect r, double size, uint3
                 .1) {
                 size = value.at("size").get<double>();
                 const uint32_t authored = foreground(impl_->config.at("defaults").value("text_color", kIvory));
-                ink = impl_->ink == authored ? value.at("color").get<uint32_t>() : impl_->ink;
+                const auto styleInk = value.at("color").get<uint32_t>();
+                ink = impl_->ink == authored ||
+                              (value.value("lightPanel", false) && lacksContrastOnLightPanel(impl_->ink))
+                          ? styleInk
+                          : impl_->ink;
                 role = value.value("role", "");
                 overflow = value.value("overflow", "");
                 minimumSize = value.value("minimumSize", 0.);
+                bold = value.value("bold", false);
                 break;
             }
         }
     }
     auto style = impl_->textStyle(c, text, size > 0 ? size : r.height * .77);
+    style.bold = bold;
     const bool mechanicalDigit =
         impl_->folder.starts_with("spring-clock-") && text.size() == 1 && text.front() >= L'0' && text.front() <= L'9';
-    if ((role.find("display") != std::string::npos || mechanicalDigit) &&
-        (impl_->fontName.empty() || impl_->fontName == "Chakra Petch")) {
-        style.family = impl_->displayFont->family();
-        style.weight = cybercanvas::FontWeight::SemiBold;
+    if (role.find("display") != std::string::npos || mechanicalDigit) {
+        const bool bundled = impl_->fontName.empty() || impl_->fontName == "Chakra Petch";
+        if (bundled) {
+            style.family = impl_->displayFont->family();
+        }
+        if (bundled || impl_->whiteFalcon) {
+            style.weight = cybercanvas::FontWeight::SemiBold;
+        }
     }
     auto displayed = text;
     auto fitted = c.fitTextInk(displayed, style, r, references);
@@ -789,7 +816,8 @@ void Skin::part(Canvas& c, std::string_view name, Rect target, bool artCoordinat
     const auto snapshot = impl_->images.get(slot);
     if (snapshot.image) {
         auto image = snapshot.image;
-        if (name == "glass") {
+        const auto& spec = impl_->config.at("parts").at(std::string(name));
+        if (name == "glass" && spec.value("stripWarmPixels", true)) {
             if (impl_->glassSource != image->id()) {
                 auto pixels = image->pixels();
                 for (size_t i = 0; i < pixels.size(); i += 4) {
@@ -810,7 +838,6 @@ void Skin::part(Canvas& c, std::string_view name, Rect target, bool artCoordinat
             }
             image = impl_->glass;
         }
-        const auto& spec = impl_->config.at("parts").at(std::string(name));
         const auto paint = [&] {
             const auto draw = [&] {
                 if (spec.value("tile", false)) {
@@ -1020,10 +1047,12 @@ void Skin::gauge(Canvas& c, Rect r, double fraction, const std::wstring& value, 
         if (ring) {
             const double cx = r.x + r.width / 2, cy = r.y + r.height / 2;
             const double radius = r.width / 2 - 3;
+            const bool fullRing = feature("fullRing");
             const auto drawArc = [&](double amount, uint32_t color) {
                 auto curve = c.path();
                 const auto point = [&](double progress) {
-                    const auto angle = (140 + 260 * progress) * std::numbers::pi / 180;
+                    const auto angle = fullRing ? (-90 + 360 * progress) * std::numbers::pi / 180
+                                                : (140 + 260 * progress) * std::numbers::pi / 180;
                     return Point{cx + radius * std::cos(angle), cy + radius * std::sin(angle)};
                 };
                 curve.moveTo(point(0))
@@ -1031,7 +1060,11 @@ void Skin::gauge(Canvas& c, Rect r, double fraction, const std::wstring& value, 
                     .arcTo(point(amount), {radius, radius});
                 c.stroke(curve, color, {.width = 3.2});
             };
-            drawArc(1., 0xadc2d0ff);
+            if (fullRing) {
+                c.oval(cx, cy, radius, radius, 0xcbd9e2ff, 3.2);
+            } else {
+                drawArc(1., 0xadc2d0ff);
+            }
             if (fraction > 0) {
                 drawArc(fraction, accent == kRuby ? 0x187994ff : accent);
             }

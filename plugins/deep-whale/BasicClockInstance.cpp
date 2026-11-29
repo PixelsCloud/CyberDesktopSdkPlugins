@@ -48,9 +48,8 @@ CdResult BasicClockInstance::schedule(const cdsdk::Settings& values) {
         (spec_.kind == BasicKind::Flip && timeline_.active(now.monotonic_ms, values.at("flip_duration").number)) ||
         (spec_.kind == BasicKind::Analog && values.at("seconds").integer &&
          values.at("seconds_motion").text == "smooth");
-    const uint64_t period = animated                                                          ? 33
-                            : values.at("seconds").integer || spec_.kind == BasicKind::Analog ? 1000
-                                                                                              : 60000;
+    const bool ticksEachSecond = values.at(spec_.secondsSetting()).integer || spec_.kind == BasicKind::Analog;
+    const uint64_t period = animated ? 33 : ticksEachSecond ? 1000 : 60000;
     return timer_.replace(animated ? 33 : uint32_t(std::max(uint64_t(16), period - now.unix_ms % period)), tick, this);
 }
 

@@ -12,16 +12,16 @@
   ],
   "regions": {
     "plot": [
-      52,
-      33,
+      37,
+      35.5,
       170,
       36
     ],
     "footer0": [
-      221.5,
-      46,
-      49,
-      12
+      198,
+      38,
+      76,
+      32
     ]
   },
   "layers": [
@@ -45,7 +45,7 @@
   "parts": {},
   "styles": {
     "footer0": {
-      "size": 11,
+      "size": 23,
       "color": 877618175,
       "role": "caption"
     }
@@ -63,7 +63,7 @@
     "text_color": 658394623,
     "secondary_color": 1921421567,
     "seconds_color": 1385934079,
-    "font_family": "Chakra Petch"
+    "font_family": "Microsoft YaHei"
   },
   "readabilityRevision": 2,
   "artReviewRevision": 1,

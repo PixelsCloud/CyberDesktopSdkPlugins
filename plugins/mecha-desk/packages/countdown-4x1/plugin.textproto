@@ -90,22 +90,6 @@ settings_page {
         }
     }
     fields {
-        id: "font_family"
-        label: "字体"
-        type: FONT
-        section: "内容"
-        max_length: 128
-        text_default: "Chakra Petch"
-        localized {
-            key: "en"
-            value { label: "Font" section: "Content" }
-        }
-        localized {
-            key: "zh-TW"
-            value { label: "字型" section: "內容" }
-        }
-    }
-    fields {
         id: "language"
         label: "语言"
         type: CHOICE

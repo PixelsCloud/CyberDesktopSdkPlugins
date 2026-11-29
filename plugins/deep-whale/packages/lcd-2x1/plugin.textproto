@@ -93,11 +93,11 @@ settings_page {
         }
     }
     fields {
-        id: "seconds"
+        id: "show_seconds_inline"
         label: "显示秒数 / 秒针"
         type: TOGGLE
         section: "时间"
-        bool_default: false
+        bool_default: true
         localized {
             key: "en"
             value { label: "Show seconds / second hand" description: "Affects only this instance." section: "Time" }

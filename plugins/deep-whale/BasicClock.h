@@ -21,6 +21,9 @@ struct BasicSpec {
     unsigned columns, rows;
 
     clockplugin::Spec clock() const;
+    bool hasInlineDate() const;
+    const char* dateSetting() const;
+    const char* secondsSetting() const;
 };
 
 const BasicSpec& basicSpec(std::string_view id);

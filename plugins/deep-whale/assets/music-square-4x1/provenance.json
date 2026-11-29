@@ -1,7 +1,47 @@
 [
   {
-    "source": "design/blue-whale-suite/artwork/complete/remaining-b06-1.png",
+    "source": "Deep Whale clock and countdown artwork",
+    "composition": "The enamel rails curve behind the portrait. Painted blue waves and brass details overlap the portrait's pedestal and flow along the outer rails beside the live spectrum.",
+    "details": [
+      {
+        "source": "plugins/deep-whale/assets/countdown-4x1/art-0.png",
+        "sha256": "2ed4795db3d0ddfc1e7ba14088e4e271b3063ce7106c5ec639ad1227a4e418fa"
+      },
+      {
+        "source": "plugins/deep-whale/assets/digital-4x1/art-0.png",
+        "sha256": "a469a0c71ba7fd7087209ffa6299c8a71a5ddba3808a3cb9f06044591a4ef85c"
+      },
+      {
+        "source": "OpenAI ImageGen",
+        "sourcePart": "marine-3",
+        "sourceSha256": "3fedb8f4a552bc8302e97b498e91e214b56f1ce0adaff8918c566d5a40218365"
+      },
+      {
+        "source": "OpenAI ImageGen",
+        "sourcePart": "pearls-2",
+        "sourceSha256": "af2e414b4617fceede24135a34063794ff74eb141c3ebe138fef0c63f5103a56"
+      },
+      {
+        "source": "OpenAI ImageGen",
+        "sourcePart": "water-1",
+        "sourceSha256": "93fdd2f13bc03109d38fa88ec9df68541884290398b44950dacf570ff44fd844"
+      },
+      {
+        "source": "OpenAI ImageGen",
+        "sourcePart": "water-3",
+        "sourceSha256": "154c325496c36b1c9bebf4a184f9b657171c5b36e11489739c120d1fbb938d7d"
+      }
+    ],
     "file": "art-0.png",
-    "sha256": "e8e38be4ffc831e0d1cfec24d1aa7867a4010d9bdf1f7056a6bf8b5f96002f19"
+    "sha256": "4046d0bcd7be987672bb05b6f3f723371a7942b421a27b57d2c3f764c9718774"
+  },
+  {
+    "source": "OpenAI ImageGen",
+    "pose": "wide-eyed, peeking over a shell",
+    "sourceSha256": "f46e93377471a4a31e543745f8676929e54cbb900afb264b050e6046ffc05479",
+    "pedestalWave": "water-1",
+    "pedestalWaveSha256": "93fdd2f13bc03109d38fa88ec9df68541884290398b44950dacf570ff44fd844",
+    "file": "character.png",
+    "sha256": "47c445f811d020305ae4a972e70bb40eb23bb5ea7121e08790cce2f9cbf478c1"
   }
 ]

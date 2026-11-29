@@ -13,7 +13,8 @@ auto SpectrumSprites::begin(cybercanvas::Canvas& c, double width, uint32_t edge,
     const unsigned tile = unsigned(std::ceil((width * 1.8 + (glow > 0 ? 2 : 0)) * density_)) + 2;
     span_ = tile / density_;
     padding_ = (span_ - width) / 2;
-    cap_ = std::clamp(unsigned(std::ceil((padding_ + width * .13) * density_)), 1u, tile / 2);
+    const double rounding = radial ? .5 : .13;
+    cap_ = std::clamp(unsigned(std::ceil((padding_ + width * rounding) * density_)), 1u, tile / 2);
     tile_ = tile;
     const auto key = std::make_tuple(width, density_, edge, middle, top, glow, radial);
     if (!key_ || *key_ != key) {
@@ -31,9 +32,9 @@ auto SpectrumSprites::begin(cybercanvas::Canvas& c, double width, uint32_t edge,
         const auto brush = layer.linearGradient({pad, pad}, {pad + body, pad}, stops);
         layer.target->FillRoundedRectangle(
             D2D1::RoundedRect(D2D1::RectF(float(pad), float(pad), float(pad + body), float(pad + body)),
-                              float(body * .13), float(body * .13)),
+                              float(body * rounding), float(body * rounding)),
             brush.Get());
-        const double cx = tile * 1.5, cy = tile * .5, side = width * (radial ? .8 : .6) * density_;
+        const double cx = tile * 1.5, cy = tile * .5, side = width * (radial ? .42 : .6) * density_;
         auto peak = layer.path();
         peak.moveTo({cx, cy - side}).lineTo({cx + side, cy}).lineTo({cx, cy + side}).lineTo({cx - side, cy}).close();
         layer.fill(peak, top);
