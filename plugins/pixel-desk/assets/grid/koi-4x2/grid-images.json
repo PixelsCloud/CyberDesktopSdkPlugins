@@ -4,8 +4,8 @@
   "files": {
     "body.png": {
       "sourceSize": [
-        734,
-        383
+        1467,
+        766
       ],
       "sampling": "nearest",
       "variants": [
@@ -15,7 +15,6 @@
             263,
             137
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w72-dpi100"
           ]
@@ -26,7 +25,6 @@
             295,
             154
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w80-dpi100"
           ]
@@ -37,7 +35,6 @@
             320,
             167
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w72-dpi125"
           ]
@@ -48,7 +45,6 @@
             327,
             171
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w88-dpi100"
           ]
@@ -59,7 +55,6 @@
             368,
             192
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w80-dpi125"
           ]
@@ -70,7 +65,6 @@
             395,
             206
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w72-dpi150"
           ]
@@ -81,7 +75,6 @@
             400,
             209
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w88-dpi125"
           ]
@@ -92,7 +85,6 @@
             443,
             231
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w80-dpi150"
           ]
@@ -103,7 +95,6 @@
             451,
             235
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w72-dpi175"
           ]
@@ -114,7 +105,6 @@
             491,
             256
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w88-dpi150"
           ]
@@ -125,7 +115,6 @@
             515,
             269
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w80-dpi175"
           ]
@@ -136,7 +125,6 @@
             526,
             274
           ],
-          "pixelUnit": 4,
           "profiles": [
             "w72-dpi200"
           ]
@@ -147,7 +135,6 @@
             564,
             294
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w88-dpi175"
           ]
@@ -158,7 +145,6 @@
             590,
             308
           ],
-          "pixelUnit": 4,
           "profiles": [
             "w80-dpi200"
           ]
@@ -169,7 +155,6 @@
             654,
             341
           ],
-          "pixelUnit": 4,
           "profiles": [
             "w88-dpi200"
           ]
@@ -180,7 +165,6 @@
             734,
             383
           ],
-          "pixelUnit": 1,
           "profiles": [
             "native-fallback"
           ]

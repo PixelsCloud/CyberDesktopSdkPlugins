@@ -140,6 +140,7 @@ Model::Model(const Assets& assets, ID3D11Device* device, int width, int height,
         }
         textureMipLevels_.append(levels);
     }
+    geometryBytes_ = vertices * 32 + indices * 2;
     const quint64 estimatedGpuBytes = textureGpuBytes_ +
                                       quint64(width) * height * 4 * (8 + quint64(GetModel()->GetOffscreenCount()) * 2) +
                                       vertices * 32 + indices * 2;
@@ -260,30 +261,7 @@ Model::Model(const Assets& assets, ID3D11Device* device, int width, int height,
     // character's texture atlas. Masks also need enough pixels at the actual DPI.
     renderer->IsPremultipliedAlpha(true);
     renderer->SetAnisotropy(4);
-    while (maskEdge_ < std::max(width, height) && maskEdge_ < 1024) {
-        maskEdge_ *= 2;
-    }
-    // Cubism's count getters dereference the corresponding mask manager.
-    // Models without that kind of masking never create the manager.
-    const int drawableMaskCount = GetModel()->IsUsingMasking() ? renderer->GetDrawableRenderTextureCount() : 0;
-    const int offscreenMaskCount =
-        GetModel()->IsUsingMaskingForOffscreen() ? renderer->GetOffscreenRenderTextureCount() : 0;
-    const quint64 maskCount = quint64(drawableMaskCount) + offscreenMaskCount;
-    const auto maskBytes = [&] {
-        return maskCount * 2 * quint64(maskEdge_) * maskEdge_ * 4;
-    };
-    while (maskEdge_ > 256 && estimatedGpuBytes + maskBytes() > 512ull * 1024 * 1024) {
-        maskEdge_ /= 2;
-    }
-    if (estimatedGpuBytes + maskBytes() > 512ull * 1024 * 1024) {
-        throw Failure("Model clipping masks exceed the GPU budget");
-    }
-    if (drawableMaskCount > 0) {
-        renderer->SetDrawableClippingMaskBufferSize(float(maskEdge_), float(maskEdge_));
-    }
-    if (offscreenMaskCount > 0) {
-        renderer->SetOffscreenClippingMaskBufferSize(float(maskEdge_), float(maskEdge_));
-    }
+    resizeRenderer(width, height);
     for (int i = 0; i < assets.textures.size(); ++i) {
         const auto& image = assets.textures[i];
         std::vector<QImage> levels{image};
@@ -380,6 +358,48 @@ bool Model::performMotion(const QString& name, unsigned priority) {
     actionPriority_ = priority;
     startMotion(name, int(priority));
     return true;
+}
+
+void Model::resizeRenderer(int width, int height) {
+    const auto estimatedGpuBytes = textureGpuBytes_ + geometryBytes_ +
+                                   quint64(width) * height * 4 * (8 + quint64(GetModel()->GetOffscreenCount()) * 2);
+    auto* renderer = GetRenderer<Csm::Rendering::CubismRenderer_D3D11>();
+    int targetMask = 256;
+    while (targetMask < std::max(width, height) && targetMask < 1024) {
+        targetMask *= 2;
+    }
+    // Cubism's count getters dereference the corresponding mask manager.
+    // Models without that kind of masking never create the manager.
+    const int drawableMaskCount = GetModel()->IsUsingMasking() ? renderer->GetDrawableRenderTextureCount() : 0;
+    const int offscreenMaskCount =
+        GetModel()->IsUsingMaskingForOffscreen() ? renderer->GetOffscreenRenderTextureCount() : 0;
+    const quint64 maskCount = quint64(drawableMaskCount) + offscreenMaskCount;
+    const auto maskBytes = [&] {
+        return maskCount * 2 * quint64(targetMask) * targetMask * 4;
+    };
+    while (targetMask > 256 && estimatedGpuBytes + maskBytes() > 512ull * 1024 * 1024) {
+        targetMask /= 2;
+    }
+    if (estimatedGpuBytes + maskBytes() > 512ull * 1024 * 1024) {
+        throw Failure("Model clipping masks exceed the GPU budget");
+    }
+    if (maskEdge_ == targetMask) {
+        return;
+    }
+    maskEdge_ = targetMask;
+    if (drawableMaskCount > 0) {
+        renderer->SetDrawableClippingMaskBufferSize(float(maskEdge_), float(maskEdge_));
+    }
+    if (offscreenMaskCount > 0) {
+        renderer->SetOffscreenClippingMaskBufferSize(float(maskEdge_), float(maskEdge_));
+    }
+}
+
+void Model::resize(int width, int height) {
+    resizeRenderer(width, height);
+    GetRenderer<Csm::Rendering::CubismRenderer_D3D11>()->SetRenderTargetSize(width, height);
+    width_ = width;
+    height_ = height;
 }
 
 void Model::draw(ID3D11DeviceContext* context, ID3D11RenderTargetView* target, float delta) {

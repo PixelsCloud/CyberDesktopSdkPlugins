@@ -104,8 +104,8 @@ settings_page {
         }
     }
 
-    fields { id: "hand_color" label: "时分针颜色" type: COLOR section: "配色" color_default: 4125609471 }
-    fields { id: "seconds_color" label: "秒针颜色" type: COLOR section: "配色" color_default: 3346882815 }
+    fields { id: "hand_color" label: "时分针颜色" type: COLOR section: "配色" color_default: 4286732799 }
+    fields { id: "seconds_color" label: "秒针颜色" type: COLOR section: "配色" color_default: 2045238527 }
 }
 tags: "像素"
 tags: "时钟"

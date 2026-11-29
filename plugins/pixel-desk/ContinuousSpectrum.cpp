@@ -10,12 +10,38 @@
 
 #include "plugins/pixel-desk/PixelImages.h"
 #include "plugins/pixel-desk/PixelLayout.h"
+#include "plugins/pixel-desk/PixelPanels.h"
 #include "plugins/pixel-desk/PixelParts.h"
 #include "plugins/widget-suite/MechanicalSpectrum.h"
 
 namespace pixeldesk {
 using cybercanvas::Canvas;
 using Microsoft::WRL::ComPtr;
+
+namespace {
+constexpr double kRadialBase = 48;
+constexpr double kRadialTravel = 84;
+constexpr double kRadialPitch = kRadialTravel / kSpectrumGridRows;
+
+constexpr double kRadialCellWidth = 7.5, kRadialBorder = 2;
+constexpr double kRadialHalfSprite = kRadialCellWidth / 2 + kRadialBorder;
+
+void drawRadialCells(Canvas& layer, double center, double top, uint32_t color, double glow = 0) {
+    for (unsigned row = 0; row < kSpectrumGridRows; ++row) {
+        // The inner circumference has less room between spokes.
+        const double width =
+            std::min(kRadialCellWidth, (kRadialBase + kRadialTravel - (row + .5) * kRadialPitch) * .082);
+        const double x = center - width / 2;
+        const double y = top + kRadialPitch * (row + .08);
+        const double height = kRadialPitch * .84;
+        if (glow > 0) {
+            layer.box(x - 1, y - .5, width + 2, height + 1, 0,
+                      (color & 0xffffff00) | uint32_t((color & 255) * glow * .16));
+        }
+        layer.box(x, y, width, height, 0, color);
+    }
+}
+}  // namespace
 
 struct ContinuousSpectrum::Impl {
     using Key =
@@ -33,45 +59,53 @@ struct ContinuousSpectrum::Impl {
     cybercanvas::Size world;
     uint64_t builds = 0;
 
-    unsigned bands() const {
-        return radial() ? 60 : spec.columns == 8 ? 64 : spec.columns == 6 ? 38 : 48;
+    unsigned columns = 0;
+    double firstCenter = 0, pitch = 0, barWidth = 0, halo = 0;
+    static constexpr double baseline = 143, travel = 110;
+
+    void layoutColumns(double dpi) {
+        const double scale = view.scale * dpi, origin = view.origin.x * dpi;
+        const double left = std::ceil(origin + 91 * scale);
+        const double right = std::floor(origin + (world.width - (spec.columns == 6 ? 52 : 91)) * scale);
+        const int step = std::max(2, int(std::round(14 * scale)));
+        const int width = std::clamp(int(std::round(step * .62)), 1, step - 1);
+        const int gap = step - width;
+        columns = unsigned(std::max(0, int(right - left) + gap) / step);
+        const double padding = std::floor((right - left - columns * double(step) + gap) / 2);
+        firstCenter = (left + padding + width * .5 - origin) / scale;
+        pitch = step / scale;
+        barWidth = width / scale;
+        halo = 1 / scale;
     }
 
-    double baseline() const {
-        return spec.columns == 8 ? 193 : spec.columns == 6 ? 143 : 102;
-    }
-
-    double travel() const {
-        return spec.columns == 8 ? 170 : spec.columns == 6 ? 123 : 62;
-    }
-
-    double left() const {
-        return spec.columns == 8 ? 25 : spec.columns == 6 ? 96 : 34;
-    }
-
-    double span() const {
-        return spec.columns == 8 ? 2016 : spec.columns == 6 ? 823 : 419;
-    }
-
-    double barWidth() const {
-        return spec.columns == 8 ? 22 : spec.columns == 6 ? 16 : 5;
-    }
-
-    cybercanvas::Rect artwork() const {
-        if (!radial() && spec.columns == 8) {
-            return {1, 193, 2064, 25};
-        }
-        if (!radial() && spec.columns == 6) {
-            return {2, 74, 997, 111};
-        }
-        return {-2, -2, world.width + 4, world.height + 4};
+    void rail(Canvas& layer) const {
+        constexpr cybercanvas::Rect source{0, 0, 997, 111};
+        layer.saved([&] {
+            layer.translate(0, 74);
+            const auto drawRail = [&] {
+                panelStrip(layer, *body, source, world.width, 96, 922, false, 240);
+            };
+            if (spec.columns == 6) {
+                drawRail();
+            } else {
+                layer.clipped({0, 0, world.width - 96, source.height}, drawRail);
+                layer.translate(world.width, 0);
+                layer.scale(-1, 1);
+                layer.clipped({0, 0, 96, source.height}, [&] {
+                    layer.imageAligned(*body, source,
+                                       {.fit = cybercanvas::ImageFit::Stretch,
+                                        .clip = false,
+                                        .sampling = cybercanvas::ImageSampling::Nearest});
+                });
+            }
+        });
     }
 
     Impl(const CdCreateContext& context, const MatrixSpec& value) : spec(value) {
         images.bind(context);
         canvas.bindGpu(context);
         path = std::filesystem::path(std::u8string_view(reinterpret_cast<const char8_t*>(context.plugin_directory))) /
-               "assets/body.png";
+               (spec.form == MatrixForm::Rods && spec.columns != 6 ? "assets/rail.png" : "assets/body.png");
     }
 
     bool radial() const {
@@ -79,13 +113,11 @@ struct ContinuousSpectrum::Impl {
     }
 
     void prepare(const cdsdk::Settings& settings, double width, double height, double dpi) {
-        world = radial()            ? cybercanvas::Size{353, 355}
-                : spec.columns == 8 ? cybercanvas::Size{2066, 219}
-                : spec.columns == 6 ? cybercanvas::Size{997, 185}
-                                    : cybercanvas::Size{487, 131};
+        constexpr double inset = 2 * (kOuterInset + 1);
+        world = radial() ? cybercanvas::Size{353, 355}
+                         : cybercanvas::Size{std::max(260., (width - inset) * 185 / std::max(1., height - inset)), 185};
         view = cybercanvas::sceneViewport(fitBody(width, height, world.width, world.height), world);
-        const auto edge =
-            uint32_t(std::clamp(std::ceil(std::max(world.width + 4, world.height + 4) * view.scale * dpi), 1., 4096.));
+        const auto edge = uint32_t(std::clamp(std::ceil((radial() ? 359. : 997.) * view.scale * dpi), 1., 4096.));
         pixeldesk::requestPixelImage(images, "body", path, 1, edge, dpi);
         images.poll();
         body = images.get("body").image;
@@ -99,27 +131,32 @@ struct ContinuousSpectrum::Impl {
         if (key == next && owner == canvas.target) {
             return;
         }
+        if (!radial()) {
+            layoutColumns(dpi);
+        }
         cybercanvas::OffscreenSurface surface;
         canvas.renderLayer(surface, {uint32_t(std::ceil(width * dpi)), uint32_t(std::ceil(height * dpi)), dpi},
                            [&](Canvas& layer) {
                                layer.translate(view.origin.x, view.origin.y);
                                layer.scale(view.scale, view.scale);
-                               if (body) {
-                                   layer.imageAligned(*body, artwork(),
+                               if (body && !radial()) {
+                                   rail(layer);
+                               } else if (body) {
+                                   layer.imageAligned(*body, {-2, -2, world.width + 4, world.height + 4},
                                                       {.fit = cybercanvas::ImageFit::Stretch,
                                                        .clip = false,
                                                        .sampling = cybercanvas::ImageSampling::Nearest});
                                }
-                               for (unsigned i = 0; i < bands(); ++i) {
+                               for (unsigned i = 0; i < (radial() ? 60u : columns); ++i) {
                                    if (radial()) {
                                        layer.saved([&] {
                                            layer.translate(176.5, 179);
                                            layer.rotate(i * 6.);
-                                           layer.box(-1.5, -49, 3, 3, 0, 0x466c68ff);
+                                           drawRadialCells(layer, 0, -kRadialBase - kRadialTravel, 0x466c6848);
                                        });
                                    } else {
-                                       const double x = left() + (i + .5) * span() / bands();
-                                       layer.box(x - barWidth() / 2, baseline() - 2, barWidth(), 2, 0, 0x466c68ff);
+                                       const double x = firstCenter + i * pitch;
+                                       layer.box(x - barWidth / 2, baseline - 2, barWidth, 2, 0, 0x466c68ff);
                                    }
                                }
                            });
@@ -132,29 +169,30 @@ struct ContinuousSpectrum::Impl {
             }
             return color;
         };
-        const double rodWidth = radial() ? 4 : barWidth(), length = radial() ? 92 : travel() + 4;
+        const double rodWidth = radial() ? kRadialCellWidth : barWidth, length = radial() ? kRadialTravel : travel;
+        const double border = radial() ? 2 : halo;
         for (unsigned zone = 0; zone < (radial() ? 3u : 1u); ++zone) {
             cybercanvas::OffscreenSurface sprite;
             canvas.renderLayer(sprite,
-                               {uint32_t(std::ceil((rodWidth + 4) * view.scale * dpi)),
-                                uint32_t(std::ceil((length + 4) * view.scale * dpi)), dpi},
+                               {uint32_t(radial() ? std::ceil((rodWidth + 4) * view.scale * dpi)
+                                                  : std::round((rodWidth + 2 * halo) * view.scale * dpi)),
+                                uint32_t(std::ceil((length + 2 * border) * view.scale * dpi)), dpi},
                                [&](Canvas& layer) {
                                    layer.scale(view.scale, view.scale);
                                    const uint32_t raw =
                                        ink(radial() ? std::array{"color", "color_middle", "color_top"}[zone] : "color");
                                    const double glow = settings.at("glow").number / 40;
-                                   if (glow > 0) {
-                                       layer.box(0, 0, rodWidth + 4, length + 4, 0,
-                                                 (raw & 0xffffff00) | uint32_t((raw & 255) * glow * .16));
-                                   }
-                                   layer.box(2, 2, rodWidth, length, 0, raw);
                                    if (radial()) {
-                                       layer.box(2 + rodWidth * .3, 2, rodWidth * .7, length, 0,
-                                                 (raw & 0xffffff00) | uint32_t((raw & 255) * .6));
+                                       drawRadialCells(layer, kRadialHalfSprite, kRadialBorder, raw, glow);
                                    } else {
-                                       layer.box(2, 2, rodWidth, length * .55, 0, ink("color_middle"));
-                                       layer.box(2, 2, rodWidth, length * .25, 0, ink("color_top"));
-                                       layer.box(2, 2, 1, length, 0, 0xf5e7cd35);
+                                       if (glow > 0) {
+                                           layer.box(0, 0, rodWidth + 2 * border, length + 2 * border, 0,
+                                                     (raw & 0xffffff00) | uint32_t((raw & 255) * glow * .16));
+                                       }
+                                       layer.box(border, border, rodWidth, length, 0, raw);
+                                       layer.box(border, border, rodWidth, length * .55, 0, ink("color_middle"));
+                                       layer.box(border, border, rodWidth, length * .25, 0, ink("color_top"));
+                                       layer.box(border, border, std::min(halo, barWidth), length, 0, 0xf5e7cd35);
                                    }
                                });
             if (radial()) {
@@ -185,9 +223,10 @@ struct ContinuousSpectrum::Impl {
         layer.saved([&] {
             layer.translate(view.origin.x, view.origin.y);
             layer.scale(view.scale, view.scale);
-            const unsigned count = bands();
+            const unsigned count = radial() ? 60 : columns;
             const bool circular = radial();
             const auto sample = circular ? widgetplugin::mechanicalCircularBand : widgetplugin::mechanicalBand;
+            const bool showPeaks = settings.at("peaks").integer;
             for (unsigned i = 0; i < count; ++i) {
                 const double level = sample(spectrum, i, count, false);
                 const double held = sample(spectrum, i, count, true);
@@ -195,39 +234,45 @@ struct ContinuousSpectrum::Impl {
                     if (circular) {
                         layer.translate(176.5, 179);
                         layer.rotate(i * 360. / count);
-                        layer.clipped({-4, -134, 8, 86}, [&] {
-                            if (level > 0) {
-                                const float top = float(-48 - 84 * level);
-                                const double side = std::sin(i * 2 * std::numbers::pi / count);
-                                const unsigned zone = side > .33 ? 2 : side < -.33 ? 0 : 1;
-                                layer.target->DrawBitmap(radialRods[zone].Get(), D2D1::RectF(-4, top - 2, 4, top + 94),
-                                                         1, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
-                            }
-                        });
-                        if (settings.at("peaks").integer && held > .01) {
-                            const float y = float(-48 - 84 * held - 5);
+                        if (level > 0) {
+                            const double height =
+                                std::ceil(std::clamp(level, 0., 1.) * kSpectrumGridRows) * kRadialPitch;
+                            const double side = std::sin(i * 2 * std::numbers::pi / count);
+                            const unsigned zone = side > .33 ? 2 : side < -.33 ? 0 : 1;
+                            layer.clipped(
+                                {-kRadialHalfSprite, -kRadialBase - height, 2 * kRadialHalfSprite, height}, [&] {
+                                    layer.target->DrawBitmap(
+                                        radialRods[zone].Get(),
+                                        D2D1::RectF(-kRadialHalfSprite, -kRadialBase - kRadialTravel - kRadialBorder,
+                                                    kRadialHalfSprite, -kRadialBase + kRadialBorder),
+                                        1, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
+                                });
+                        }
+                        if (showPeaks && held > .01) {
+                            const double height =
+                                std::ceil(std::clamp(held, 0., 1.) * kSpectrumGridRows) * kRadialPitch;
+                            const float y = float(-kRadialBase - height - 5);
                             layer.target->DrawBitmap(peak.Get(), D2D1::RectF(-4, y - 4, 4, y + 4), 1,
                                                      D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
                         }
                     } else {
-                        const float x = float(left() + (i + .5) * span() / count);
+                        const float x = float(firstCenter + i * pitch);
                         if (level > 0) {
-                            const double top = baseline() - travel() * level;
-                            layer.clipped({x - (barWidth() + 4) / 2, top, barWidth() + 4, baseline() - top}, [&] {
-                                layer.target->DrawBitmap(
-                                    rod.Get(),
-                                    D2D1::RectF(float(x - (barWidth() + 4) / 2), float(baseline() - travel() - 4),
-                                                float(x + (barWidth() + 4) / 2), float(baseline() + 4)),
-                                    1, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
-                            });
+                            const double top = baseline - travel * level;
+                            layer.clipped(
+                                {x - (barWidth + 2 * halo) / 2, top, barWidth + 2 * halo, baseline - top}, [&] {
+                                    layer.target->DrawBitmap(
+                                        rod.Get(),
+                                        D2D1::RectF(float(x - (barWidth + 2 * halo) / 2),
+                                                    float(baseline - travel - halo),
+                                                    float(x + (barWidth + 2 * halo) / 2), float(baseline + halo)),
+                                        1, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
+                                });
                         }
-                        if (settings.at("peaks").integer && held > .01) {
-                            const float y = float(baseline() - travel() * held - (spec.columns >= 6 ? 10 : 6));
-                            layer.target->DrawBitmap(
-                                peak.Get(),
-                                D2D1::RectF(x - (spec.columns >= 6 ? 6.f : 4.f), y - (spec.columns >= 6 ? 6.f : 4.f),
-                                            x + (spec.columns >= 6 ? 6.f : 4.f), y + (spec.columns >= 6 ? 6.f : 4.f)),
-                                1, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
+                        if (showPeaks && held > .01) {
+                            const float y = float(baseline - travel * held - 9);
+                            layer.target->DrawBitmap(peak.Get(), D2D1::RectF(x - 4.f, y - 4.f, x + 4.f, y + 4.f), 1,
+                                                     D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
                         }
                     }
                 });
@@ -264,6 +309,10 @@ bool ContinuousSpectrum::render(const cdsdk::Settings& settings, const widgetplu
     }
     impl_->canvas.render(frame, safe, [&](auto& layer, CdRect area) {
         impl_->prepare(settings, area.width, area.height, frame.device_pixel_ratio);
+        if (!impl_->radial()) {
+            const double dpi = frame.device_pixel_ratio;
+            layer.translate(std::round(area.x * dpi) / dpi - area.x, std::round(area.y * dpi) / dpi - area.y);
+        }
         impl_->draw(layer, settings, spectrum);
     });
     return true;

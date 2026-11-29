@@ -2,6 +2,7 @@
 
 #include <sdk/PluginApi.h>
 
+#include <chrono>
 #include <functional>
 #include <memory>
 
@@ -26,6 +27,8 @@ public:
 };
 
 using ViewFactory = std::unique_ptr<View> (*)();
-CdResult create(Spec, const CdCreateContext*, CdInstanceApi*, uint32_t, ViewFactory, const char* defaultFont = nullptr);
+using CountdownResolver = void (*)(Data&, const cdsdk::Settings&, std::chrono::sys_days);
+CdResult create(Spec, const CdCreateContext*, CdInstanceApi*, uint32_t, ViewFactory, const char* defaultFont = nullptr,
+                CountdownResolver calendar = nullptr);
 }  // namespace themed
 }  // namespace productivity

@@ -2,7 +2,6 @@
 #include <sdk/Language.h>
 #include <sdk/Update.h>
 #include <sdk/cpp/Plugin.h>
-#include <sxtwl.h>
 
 #include <algorithm>
 #include <array>
@@ -17,6 +16,7 @@
 #include <string_view>
 #include <vector>
 
+#include "plugins/lunar-suite/PublicHolidays.h"
 #include "plugins/mechanical-desk/Skin.h"
 #include "plugins/mechanical-desk/controllers/productivity/Productivity.h"
 
@@ -25,80 +25,9 @@ namespace {
 using namespace std::chrono;
 using mechanicaldesk::Canvas;
 
-enum class Festival { NewYear, Spring, Qingming, Labor, DragonBoat, MidAutumn, National };
-
-struct Holiday {
-    Festival name = Festival::NewYear;
-    sys_days start{}, end{};
-};
-
-constexpr Holiday holiday(Festival name, year_month_day start, year_month_day end) {
-    return {name, sys_days{start}, sys_days{end}};
-}
-
-using Calendar = std::array<Holiday, 7>;
-
-// General Office of the State Council, notices 2025 No. 7 and 2026 No. 10.
-// https://www.gov.cn/zhengce/zhengceku/202511/content_7047091.htm
-// https://www.gov.cn/zhengce/content/202611/content_7085101.htm
-constexpr Calendar kCalendar2026{
-    holiday(Festival::NewYear, 2026y / January / 1, 2026y / January / 3),
-    holiday(Festival::Spring, 2026y / February / 15, 2026y / February / 23),
-    holiday(Festival::Qingming, 2026y / April / 4, 2026y / April / 6),
-    holiday(Festival::Labor, 2026y / May / 1, 2026y / May / 5),
-    holiday(Festival::DragonBoat, 2026y / June / 19, 2026y / June / 21),
-    holiday(Festival::MidAutumn, 2026y / September / 25, 2026y / September / 27),
-    holiday(Festival::National, 2026y / October / 1, 2026y / October / 7),
-};
-
-constexpr Calendar kCalendar2027{
-    holiday(Festival::NewYear, 2027y / January / 1, 2027y / January / 3),
-    holiday(Festival::Spring, 2027y / February / 5, 2027y / February / 13),
-    holiday(Festival::Qingming, 2027y / April / 3, 2027y / April / 5),
-    holiday(Festival::Labor, 2027y / May / 1, 2027y / May / 5),
-    holiday(Festival::DragonBoat, 2027y / June / 9, 2027y / June / 9),
-    holiday(Festival::MidAutumn, 2027y / September / 15, 2027y / September / 15),
-    holiday(Festival::National, 2027y / October / 1, 2027y / October / 7),
-};
-
-sys_days lunarDate(year y, uint8_t m, int d) {
-    const std::unique_ptr<Day> result(sxtwl::fromLunar(int(y), m, d));
-    return sys_days{year{result->getSolarYear()} / result->getSolarMonth() / result->getSolarDay()};
-}
-
-sys_days qingmingDate(year y) {
-    constexpr uint8_t qingming = 7;  // sxtwl enumerates the solar terms from the winter solstice.
-    for (int day = 3; day <= 6; ++day) {
-        const std::unique_ptr<Day> result(sxtwl::fromSolar(int(y), 4, day));
-        if (result->hasJieQi() && result->getJieQi() == qingming) {
-            return sys_days{y / April / day};
-        }
-    }
-    throw std::runtime_error("Chinese calendar did not return Qingming");
-}
-
-Calendar calendarFor(year y) {
-    if (y == 2026y) {
-        return kCalendar2026;
-    }
-    if (y == 2027y) {
-        return kCalendar2027;
-    }
-
-    // The statutory dates remain available offline when an annual adjustment
-    // notice is unavailable. https://app.www.gov.cn/govdata/gov/202411/12/521605/article.html
-    const auto spring = lunarDate(y, 1, 1);
-    const auto qingming = qingmingDate(y);
-    const auto dragonBoat = lunarDate(y, 5, 5);
-    const auto midAutumn = lunarDate(y, 8, 15);
-    return {holiday(Festival::NewYear, y / January / 1, y / January / 1),
-            Holiday{Festival::Spring, spring - days(1), spring + days(2)},
-            Holiday{Festival::Qingming, qingming, qingming},
-            holiday(Festival::Labor, y / May / 1, y / May / 2),
-            Holiday{Festival::DragonBoat, dragonBoat, dragonBoat},
-            Holiday{Festival::MidAutumn, midAutumn, midAutumn},
-            holiday(Festival::National, y / October / 1, y / October / 3)};
-}
+using publicholidays::Calendar;
+using publicholidays::Festival;
+using publicholidays::Holiday;
 
 std::wstring festivalBadge(Festival festival, std::string_view language) {
     using Badge = std::array<std::wstring_view, 3>;
@@ -207,14 +136,15 @@ private:
         if (today != today_) {
             const auto currentYear = year_month_day(today).year();
             if (currentYear != calendarYear_) {
-                calendar_ = calendarFor(currentYear);
+                calendar_ = publicholidays::chinaCalendar(currentYear);
                 calendarYear_ = currentYear;
             }
             const auto next = std::find_if(calendar_.begin(), calendar_.end(), [&](const Holiday& candidate) {
                 return today <= candidate.end;
             });
             const auto newYear = (currentYear + years(1)) / January / 1;
-            holiday_ = next != calendar_.end() ? *next : holiday(Festival::NewYear, newYear, newYear);
+            holiday_ =
+                next != calendar_.end() ? *next : Holiday{Festival::NewYear, sys_days{newYear}, sys_days{newYear}};
             today_ = today;
             redraw_.invalidate();
         }

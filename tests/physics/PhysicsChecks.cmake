@@ -1,7 +1,6 @@
 include_guard(GLOBAL)
 if(TARGET cd_sdk_tool_support)
-    add_executable(cd_background_models_tests EXCLUDE_FROM_ALL "${CMAKE_CURRENT_LIST_DIR}/BackgroundModelsTest.cpp"
-        "${CMAKE_CURRENT_LIST_DIR}/../../plugins/redline-desk/Kinetics.cpp")
+    add_executable(cd_background_models_tests EXCLUDE_FROM_ALL "${CMAKE_CURRENT_LIST_DIR}/BackgroundModelsTest.cpp")
     target_link_libraries(cd_background_models_tests PRIVATE cd_beat_machine_core cd_hourglass_core cd_streetlink_physics_model
         cd_marble_clock_core cd_brick_clock_core cd_deep_whale_beat_scene
         CyberDesktopSDK::BackgroundReference)
@@ -10,8 +9,7 @@ if(TARGET cd_sdk_tool_support)
     set_target_properties(cd_background_models_tests PROPERTIES AUTOMOC OFF AUTOUIC OFF AUTORCC OFF
         MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" DISABLE_PRECOMPILE_HEADERS ON UNITY_BUILD OFF)
     add_executable(cd_physics_capacity_tests EXCLUDE_FROM_ALL "${CMAKE_CURRENT_LIST_DIR}/ModelCapacityTests.cpp"
-        "${CMAKE_CURRENT_LIST_DIR}/../../plugins/streetlink-desk/Physics.cpp"
-        "${CMAKE_CURRENT_LIST_DIR}/../../plugins/redline-desk/Kinetics.cpp")
+        "${CMAKE_CURRENT_LIST_DIR}/../../plugins/streetlink-desk/Physics.cpp")
     target_link_libraries(cd_physics_capacity_tests PRIVATE cd_sdk_tool_support cd_beat_machine_core cd_marble_clock_core
         cd_physics_toys_core cd_hourglass_core cd_brick_clock_core cd_deep_whale_beat_scene cd_artwork_rendering
         cd_streetlink_physics_model nlohmann_json::nlohmann_json)

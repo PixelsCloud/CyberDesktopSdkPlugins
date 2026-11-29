@@ -27,6 +27,7 @@ public:
     Model(const Assets& assets, ID3D11Device* device, int width, int height,
           const std::function<void(const QString&)>& progress);
     ~Model() override;
+    void resize(int width, int height);
     void configure(const QJsonObject& options);
     void pointer(float x, float y, bool tap);
     bool performMotion(const QString& name, unsigned priority);
@@ -42,6 +43,7 @@ private:
     using Motion = std::unique_ptr<Csm::ACubismMotion, MotionDeleter>;
 
     void startMotion(const QString& name, int priority);
+    void resizeRenderer(int width, int height);
     std::unique_ptr<Csm::CubismModelSettingJson> settings_;
     std::vector<Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>> textures_;
     std::map<QString, Motion> motions_;
@@ -61,9 +63,10 @@ private:
     int nextIdle_ = 0, nextTap_ = 0;
     unsigned actionPriority_ = 0;
     int width_, height_;
+    quint64 geometryBytes_ = 0;
     double followRemainder_ = 0;
     float transitionElapsed_ = 0, transitionOpacity_ = 1;
-    int maskEdge_ = 256;
+    int maskEdge_ = 0;
     quint64 textureGpuBytes_ = 0;
 };
 }  // namespace cd::live2d

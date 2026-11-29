@@ -183,10 +183,10 @@ const PondSpec& pondFolder(std::string_view folder) {
 cdsdk::Settings pondDefaults(const PondSpec& spec) {
     auto values =
         koiplugin::defaults({spec.plate.id, int(spec.plate.rows), int(spec.plate.columns), int(spec.fishCount)});
-    const CdSettingValue defaults[]{{sizeof(CdSettingValue), CD_SETTING_TOGGLE, "blessings", 0},
-                                    {sizeof(CdSettingValue), CD_SETTING_CHOICE, "lighting", 0, 0, "day"},
-                                    {sizeof(CdSettingValue), CD_SETTING_COLOR, "color", 0xec794cff}};
-    if (values.apply(defaults, 3) != CD_OK) {
+    values.define({{"blessings", CD_SETTING_TOGGLE, 0},
+                   {"lighting", CD_SETTING_CHOICE, 0, 0, "day", 0, 0, {"theme", "day", "night"}}});
+    const CdSettingValue color{sizeof(CdSettingValue), CD_SETTING_COLOR, "color", 0xec794cff};
+    if (values.apply(&color, 1) != CD_OK) {
         throw std::logic_error("Invalid pixel pond defaults");
     }
     return values;

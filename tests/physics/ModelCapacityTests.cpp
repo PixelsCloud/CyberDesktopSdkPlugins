@@ -15,7 +15,6 @@
 #include "plugins/hourglass-suite/PhysicalSand.h"
 #include "plugins/marble-clock/Model.h"
 #include "plugins/physics-toys/Model.h"
-#include "plugins/redline-desk/Kinetics.h"
 #include "plugins/streetlink-desk/Physics.h"
 #include "sdk/tools/Runtime.h"
 
@@ -127,18 +126,6 @@ int main(int argc, char** argv) try {
         chips.sample(brick.stats());
     }
     report["brick-clock"].push_back(chips.report("20 chips per digit; all six digits carving"));
-    for (int kind = 0; kind < 4; ++kind) {
-        redline::KineticModel model(kind, {480, 200});
-        Peak peak;
-        for (unsigned frame = 0; frame < 240; ++frame) {
-            if (frame % 30 == 0) {
-                model.strike(frame / 30);
-            }
-            model.advance(1. / 60);
-            peak.sample(model.stats());
-        }
-        report["redline-kinetics"].push_back(peak.report("kind=" + std::to_string(kind)));
-    }
     for (const auto* kind : {"beat-machine", "clock.marble"}) {
         for (const auto* size : {"4x2", "6x2"}) {
             const auto id = std::string("com.cyberdesktop.streetlink.") + kind + "." + size;

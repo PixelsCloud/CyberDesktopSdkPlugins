@@ -1,6 +1,8 @@
 #include <sdk/Language.h>
 #include <sdk/WindowsFonts.h>
 
+#include <algorithm>
+
 #include "plugins/pixel-desk/BasicClock.h"
 #include "plugins/pixel-desk/PixelDigits.h"
 #include "plugins/pixel-desk/PixelParts.h"
@@ -75,31 +77,41 @@ struct CountdownFace::Impl {
     }
 
     void inlineCount(cybercanvas::Canvas& layer, const std::wstring& heading, const std::string& number, bool english,
-                     cybercanvas::Rect area) {
-        cybercanvas::TextStyle style;
-        style.family = fonts->family();
-        style.locale = cdsdk::drawingLocale();
-        style.size = 26;
-        style.bold = true;
-        style.align = cybercanvas::TextAlign::Start;
-        style.vertical = cybercanvas::VerticalAlign::Top;
-        const double cells = double(number.size() * 6 - 1), suffixWidth = english ? 57 : 30, gap = 18;
-        const double numberWidth = std::min(cells * area.height / 7 + 7 + suffixWidth, area.width * .48);
-        const double titleWidth = std::min(layer.measureText(heading, style).width, area.width - numberWidth - gap);
-        const double left = area.x + (area.width - titleWidth - gap - numberWidth) / 2;
-        const double digitHeight = std::min(area.height, (numberWidth - 7 - suffixWidth) / cells * 7);
-        const double baseline = area.y + (area.height + digitHeight) / 2;
-        style.ellipsis = true;
-        const auto title = layer.nativeTextLayout(heading, style, {titleWidth, 64});
-        DWRITE_LINE_METRICS line{};
-        UINT32 lines = 0;
-        cybercanvas::require(title->GetLineMetrics(&line, 1, &lines));
+                     const std::wstring& target, cybercanvas::Rect area) {
+        const double dateWidth = std::min(target.size() > 5 ? 180. : 104., area.width * .34);
+        constexpr double gap = 9;
+        const double remaining = area.width - dateWidth - 2 * gap;
+        const double suffixWidth = english ? 45 : 25;
+        const double countWidth =
+            std::clamp(double(number.size()) * 6 * area.height / 7 + suffixWidth + 7, remaining * .43, remaining * .58);
+        const double titleWidth = remaining - countWidth;
+        cybercanvas::TextStyle titleStyle;
+        titleStyle.family = fonts->family();
+        titleStyle.locale = cdsdk::drawingLocale();
+        titleStyle.size = 31;
+        titleStyle.bold = true;
+        titleStyle.wrap = false;
+        titleStyle.ellipsis = true;
+        titleStyle.align = cybercanvas::TextAlign::Center;
+        const auto ink = layer.measureTextInk(heading, titleStyle, {titleWidth, area.height});
+        layer.text(heading, titleStyle,
+                   {area.x, area.y + (area.height - ink.height) * .5 - ink.y, titleWidth, area.height}, kCream);
+        count(layer, number, english ? L"days" : L"天", {area.x + titleWidth + gap, area.y, countWidth, area.height},
+              suffixWidth, 21);
+        cybercanvas::TextStyle dateStyle;
+        dateStyle.family = fonts->family();
+        dateStyle.locale = cdsdk::drawingLocale();
+        dateStyle.size = 31;
+        dateStyle.bold = true;
+        dateStyle.tabularFigures = true;
+        dateStyle.align = cybercanvas::TextAlign::Center;
+        dateStyle.vertical = cybercanvas::VerticalAlign::Center;
+        const auto date =
+            layer.fitTextInk(target, dateStyle, {area.x + area.width - dateWidth, area.y, dateWidth, area.height});
         layer.brush->SetColor(cybercanvas::color(kCream));
         layer.brush->SetOpacity(1);
-        layer.target->DrawTextLayout(D2D1::Point2F(float(left), float(baseline - line.baseline)), title.Get(),
+        layer.target->DrawTextLayout(D2D1::Point2F(float(date.origin.x), float(date.origin.y)), date.layout.Get(),
                                      layer.brush.Get());
-        count(layer, number, english ? L"days" : L"天", {left + titleWidth + gap, area.y, numberWidth, area.height},
-              suffixWidth, 26);
     }
 };
 
@@ -148,18 +160,20 @@ bool CountdownFace::render(const cdsdk::Settings& settings, const productivity::
         }
         impl_->fonts->select(layer.nativeTextFactory(), settings.at("font_family").text);
         layer.fontCollection(impl_->fonts->collection());
-        const auto title = productivity::wide(settings.at("title").text);
-        const auto date = settings.at("date").text;
-        const auto year = settings.at("annual").integer
-                              ? (english ? std::wstring(L"Annual") : std::wstring(L"每年"))
-                              : productivity::wide(date.size() == 10 ? date.substr(0, 4) : "--");
+        const bool holiday = !data.holidayDate.empty();
+        const auto title = holiday ? data.holidayTitle : productivity::wide(settings.at("title").text);
+        const auto& date = holiday ? data.holidayDate : settings.at("date").text;
+        const bool annual = !holiday && settings.at("annual").integer;
+        const auto year = annual ? (english ? std::wstring(L"Annual") : std::wstring(L"每年"))
+                                 : productivity::wide(date.size() == 10 ? date.substr(0, 4) : "--");
         const auto monthDay =
             productivity::wide(date.size() == 10 ? date.substr(5, 2) + "/" + date.substr(8, 2) : "--");
         const uint64_t magnitude = data.days < 0 ? uint64_t(-(data.days + 1)) + 1 : uint64_t(data.days);
         const auto number = std::to_string(magnitude);
-        const auto status = data.days == 0  ? (english ? L"Today" : L"今天")
-                            : data.days < 0 ? (english ? L"Elapsed" : L"已过")
-                                            : (english ? L"Remaining" : L"剩余");
+        const auto status = holiday && data.days == 0 ? (english ? L"On holiday" : L"假期中")
+                            : data.days == 0          ? (english ? L"Today" : L"今天")
+                            : data.days < 0           ? (english ? L"Elapsed" : L"已过")
+                                                      : (english ? L"Remaining" : L"剩余");
         if (impl_->compact) {
             impl_->label(layer, title, {65, 61, 77, 31}, 15, kInk, true);
             impl_->label(layer, year, {70, 95, 65, 15}, 12, kClay);
@@ -175,8 +189,10 @@ bool CountdownFace::render(const cdsdk::Settings& settings, const productivity::
         } else {
             impl_->label(layer, year, {47, 99, 75, 16}, 13, kClay);
             impl_->label(layer, monthDay, {40, 117, 88, 26}, 22, kInk);
-            const auto heading = data.days <= 0 ? std::wstring(status) + L" · " + title : title;
-            impl_->inlineCount(layer, heading, number, english, {169, 104, 294 + impl_->face->panelExtension(), 38});
+            const auto heading = !holiday && data.days <= 0 ? std::wstring(status) + L" · " + title : title;
+            const auto target = annual ? monthDay : productivity::wide(date);
+            impl_->inlineCount(layer, heading, number, english, target,
+                               {154, 106, 303 + impl_->face->panelExtension(), 38});
         }
     });
 }

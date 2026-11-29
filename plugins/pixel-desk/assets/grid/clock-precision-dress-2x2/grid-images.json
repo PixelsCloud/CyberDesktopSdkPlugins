@@ -15,7 +15,6 @@
             120,
             121
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w72-dpi100"
           ]
@@ -26,7 +25,6 @@
             135,
             137
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w80-dpi100"
           ]
@@ -37,7 +35,6 @@
             144,
             146
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w72-dpi125"
           ]
@@ -48,7 +45,6 @@
             152,
             154
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w88-dpi100"
           ]
@@ -59,7 +55,6 @@
             169,
             171
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w80-dpi125"
           ]
@@ -70,7 +65,6 @@
             179,
             181
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w72-dpi150"
           ]
@@ -81,7 +75,6 @@
             185,
             187
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w88-dpi125"
           ]
@@ -92,7 +85,6 @@
             204,
             206
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w80-dpi150"
           ]
@@ -103,7 +95,6 @@
             227,
             230
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w88-dpi150"
           ]
@@ -114,7 +105,6 @@
             236,
             239
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w80-dpi175"
           ]
@@ -125,7 +115,6 @@
             239,
             242
           ],
-          "pixelUnit": 4,
           "profiles": [
             "w72-dpi200"
           ]
@@ -136,7 +125,6 @@
             261,
             264
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w88-dpi175"
           ]
@@ -147,7 +135,6 @@
             271,
             274
           ],
-          "pixelUnit": 4,
           "profiles": [
             "w80-dpi200"
           ]
@@ -158,7 +145,6 @@
             303,
             307
           ],
-          "pixelUnit": 4,
           "profiles": [
             "w88-dpi200"
           ]
@@ -169,7 +155,6 @@
             412,
             417
           ],
-          "pixelUnit": 1,
           "profiles": [
             "native-fallback"
           ]

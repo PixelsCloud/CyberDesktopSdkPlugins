@@ -5,15 +5,15 @@
 #include <cmath>
 #include <memory>
 
+#include "plugins/beat-machine/PercussionAudio.h"
 #include "plugins/music-spectrum/View.h"
-#include "plugins/redline-desk/PercussionAudio.h"
 #include "plugins/widget-suite/Widget.h"
 
 namespace musicspectrum {
 struct Rhythm::Impl {
     explicit Impl(Kind source);
     Kind kind;
-    redline::PercussionAudio detector;
+    beatmachine::PercussionAudio detector;
     widgetplugin::Spectrum raw;
     std::array<float, 63> pendingPeak{};
     RhythmFrame frame;

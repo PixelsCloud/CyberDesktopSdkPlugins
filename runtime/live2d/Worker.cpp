@@ -55,7 +55,7 @@ public:
             QCoreApplication::exit(3);
         });
         QObject::connect(&socket_, &QLocalSocket::connected, [&] {
-            send({{"type", "hello"}, {"version", kProtocolVersion}});
+            send({{"type", "hello"}, {"version", kProtocolVersion}, {"canResize", true}});
         });
         QObject::connect(&timer_, &QTimer::timeout, [&] {
             try {
@@ -88,6 +88,44 @@ private:
         }
         socket_.write(bytes);
         socket_.flush();
+    }
+
+    void openSurface(const QJsonObject& message, int width, int height) {
+        const auto handles = message.value("handles").toArray();
+        if (handles.size() != int(slots_.size())) {
+            throw Failure("Invalid surface slots");
+        }
+        std::array<std::uint64_t, 3> values{};
+        for (int index = 0; index < handles.size(); ++index) {
+            bool valid = false;
+            values[index] = handles[index].toString().toULongLong(&valid);
+            if (!valid || !values[index]) {
+                throw Failure("Invalid surface handle");
+            }
+        }
+        auto next = std::make_unique<cd::renderbridge::ProducerPool>();
+        if (!next->open(device_.Get(), values, width, height, DXGI_FORMAT_R8G8B8A8_UNORM)) {
+            throw Failure(QString::fromStdString(next->error()));
+        }
+        context_->OMSetRenderTargets(0, nullptr, nullptr);
+        producer_ = std::move(next);
+        slots_ = {};
+        antialiasedTarget_.Reset();
+        antialiased_.Reset();
+        UINT quality = 0;
+        if (SUCCEEDED(device_->CheckMultisampleQualityLevels(DXGI_FORMAT_R8G8B8A8_UNORM, 4, &quality)) && quality) {
+            D3D11_TEXTURE2D_DESC desc{};
+            desc.Width = UINT(width);
+            desc.Height = UINT(height);
+            desc.MipLevels = desc.ArraySize = 1;
+            desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+            desc.SampleDesc.Count = 4;
+            desc.BindFlags = D3D11_BIND_RENDER_TARGET;
+            if (FAILED(device_->CreateTexture2D(&desc, nullptr, &antialiased_)) ||
+                FAILED(device_->CreateRenderTargetView(antialiased_.Get(), nullptr, &antialiasedTarget_))) {
+                throw Failure("Model antialiasing allocation failed");
+            }
+        }
     }
 
     void receive(const QJsonObject& message) {
@@ -136,40 +174,12 @@ private:
                                          nullptr, &context_))) {
                 throw Failure("D3D11 device creation failed");
             }
-            const auto handles = message.value("handles").toArray();
-            if (handles.size() != int(slots_.size())) {
-                throw Failure("Invalid surface slots");
-            }
-            std::array<std::uint64_t, 3> values{};
-            for (int index = 0; index < handles.size(); ++index) {
-                bool valid = false;
-                values[index] = handles[index].toString().toULongLong(&valid);
-                if (!valid || !values[index]) {
-                    throw Failure("Invalid surface handle");
-                }
-            }
-            if (!producer_.open(device_.Get(), values, width, height, DXGI_FORMAT_R8G8B8A8_UNORM)) {
-                throw Failure(QString::fromStdString(producer_.error()));
-            }
             suppressErrorUi();
             const auto progress = [&](const QString& path) {
                 send({{"type", "progress"}, {"resource", path.left(256)}});
             };
             auto assets = loadAssets(message.value("root").toString(), progress);
-            UINT quality = 0;
-            if (SUCCEEDED(device_->CheckMultisampleQualityLevels(DXGI_FORMAT_R8G8B8A8_UNORM, 4, &quality)) && quality) {
-                D3D11_TEXTURE2D_DESC desc{};
-                desc.Width = UINT(width);
-                desc.Height = UINT(height);
-                desc.MipLevels = desc.ArraySize = 1;
-                desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-                desc.SampleDesc.Count = 4;
-                desc.BindFlags = D3D11_BIND_RENDER_TARGET;
-                if (FAILED(device_->CreateTexture2D(&desc, nullptr, &antialiased_)) ||
-                    FAILED(device_->CreateRenderTargetView(antialiased_.Get(), nullptr, &antialiasedTarget_))) {
-                    throw Failure("Model antialiasing allocation failed");
-                }
-            }
+            openSurface(message, width, height);
             model_ = std::make_unique<Model>(assets, device_.Get(), width, height, progress);
             auto information = model_->info();
             // Every validated referenced file participates, including textures and
@@ -203,6 +213,17 @@ private:
             information.insert("type", "ready");
             send(information);
             configure(message.value("options").toObject());
+        } else if (type == "resize" && model_) {
+            const int width = message.value("width").toInt(), height = message.value("height").toInt();
+            if (!validSurfaceSize(width, height)) {
+                throw Failure("Invalid resized surface dimensions");
+            }
+            model_->resize(width, height);
+            openSurface(message, width, height);
+            send({{"type", "resized"}});
+            if (paused_) {
+                render(true);
+            }
         } else if (type == "options" && model_) {
             configure(message.value("options").toObject());
         } else if (type == "action" && model_) {
@@ -218,13 +239,13 @@ private:
             inputSequence_ = message.value("inputSequence").toString();
             model_->pointer(float(message.value("x").toDouble()), float(message.value("y").toDouble()),
                             message.value("tap").toBool());
-        } else if (type == "ack") {
+        } else if (type == "ack" && producer_) {
             const int slot = message.value("slot").toInt(-1);
             if (slot < 0 || slot >= int(slots_.size())) {
                 throw Failure("Invalid frame acknowledgement");
             }
-            if (!producer_.acknowledge(slot, 0)) {
-                throw Failure(QString::fromStdString(producer_.error()));
+            if (!producer_->acknowledge(slot, 0)) {
+                throw Failure(QString::fromStdString(producer_->error()));
             }
         } else {
             throw Failure("Unexpected worker message");
@@ -267,12 +288,12 @@ private:
         clock_.restart();
         for (int i = 0; i < int(slots_.size()); ++i) {
             auto& slot = slots_[i];
-            const int acquired = producer_.acquire(i);
+            const int acquired = producer_->acquire(i);
             if (acquired == 0) {
                 continue;
             }
             if (acquired < 0) {
-                throw Failure(QString::fromStdString(producer_.error()));
+                throw Failure(QString::fromStdString(producer_->error()));
             }
 #ifdef CD_LIVE2D_TEST_WORKER
             if (fault_ == "owned-crash") {
@@ -312,17 +333,17 @@ private:
             context_->End(slot.begin.Get());
             QElapsedTimer work;
             work.start();
-            model_->draw(context_.Get(), antialiasedTarget_ ? antialiasedTarget_.Get() : producer_.target(i), delta);
+            model_->draw(context_.Get(), antialiasedTarget_ ? antialiasedTarget_.Get() : producer_->target(i), delta);
             if (antialiased_) {
-                context_->ResolveSubresource(producer_.texture(i), 0, antialiased_.Get(), 0,
+                context_->ResolveSubresource(producer_->texture(i), 0, antialiased_.Get(), 0,
                                              DXGI_FORMAT_R8G8B8A8_UNORM);
             }
             const double cpuMs = work.nsecsElapsed() / 1e6;
             context_->End(slot.end.Get());
             context_->End(slot.disjoint.Get());
             slot.measured = true;
-            if (!producer_.publish(context_.Get(), i, ++sequence_)) {
-                throw Failure(QString::fromStdString(producer_.error()));
+            if (!producer_->publish(context_.Get(), i, ++sequence_)) {
+                throw Failure(QString::fromStdString(producer_->error()));
             }
             send({{"type", "frame"},
                   {"slot", i},
@@ -349,7 +370,7 @@ private:
     ComPtr<ID3D11Texture2D> antialiased_;
     ComPtr<ID3D11RenderTargetView> antialiasedTarget_;
     std::array<Slot, 3> slots_;
-    cd::renderbridge::ProducerPool producer_;
+    std::unique_ptr<cd::renderbridge::ProducerPool> producer_;
     std::unique_ptr<Model> model_;
     quint64 sequence_ = 0;
     QString inputSequence_;

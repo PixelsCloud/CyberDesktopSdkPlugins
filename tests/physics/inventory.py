@@ -41,8 +41,6 @@ def inventory(root):
             return BASE_MODELS[suite]
         if suite == "streetlink-desk" and spec.get("nativePhysics"):
             return "streetlink-physics"
-        if suite == "redline-desk" and family == "kinetic":
-            return "redline-kinetics"
         if suite == "deep-whale" and family == "beat":
             return "deep-whale-beat"
         if suite == "mecha-desk" and family == "armour":
@@ -68,8 +66,8 @@ def inventory(root):
                            "model": resolved, "sourceId": spec.get("sourceId", identifier),
                            "box2d": resolved not in {"audio-mechanism", "clock-animation"},
                            "columns": spec.get("columns"), "rows": spec.get("rows"),
-                           "music": "beat" in identifier or spec.get("family") == "kinetic",
-                           "continuousMusic": "beat" in identifier and resolved != "redline-kinetics"})
+                           "music": "beat" in identifier,
+                           "continuousMusic": "beat" in identifier})
             result[-1]["executionMode"] = "host.background/v1" if result[-1]["box2d"] else "ui-animation"
             result[-1]["scheduling"] = ("ordered business/audio checkpoints" if resolved in
                                        {"beat-machine", "physical-sand", "streetlink-physics", "deep-whale-beat"}

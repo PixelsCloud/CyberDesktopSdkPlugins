@@ -35,6 +35,7 @@ struct ByteLabel {
 };
 
 ByteLabel pixelBytes(uint64_t bytes, bool rate = false, uint64_t scaleBytes = 0);
+std::string pixelDiskCapacity(uint64_t used, uint64_t total);
 
 struct NetworkGeometry {
     cybercanvas::Rect artwork;

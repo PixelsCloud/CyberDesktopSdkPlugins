@@ -22,7 +22,7 @@ GENERATED = {
     "plugins/widget-suite/tools/Tests.cpp": {"WidgetCatalog.h"},
 }
 INCLUDE = re.compile(r'^\s*#\s*include\s*(["<])([^">]+)[">]', re.MULTILINE)
-THEMES = ("deep-whale", "mecha-desk", "mechanical-desk", "redline-desk")
+THEMES = ("deep-whale", "mecha-desk", "mechanical-desk")
 
 
 def source_files(root):
@@ -76,9 +76,6 @@ def adapters():
     rules["plugins/mechanical-desk/controllers/ambience/Instance.cpp"] = ("themed::create", 80)
     for theme in ("deep-whale", "mecha-desk", "pixel-desk"):
         rules[f"plugins/{theme}/PlayerInstance.cpp"] = ("widgetplugin::media::Controller", 100)
-    for theme in ("redline-desk",):
-        for model, base in (("Beat", "beatmachine"), ("Marble", "marbleclock"), ("Toys", "toys")):
-            rules[f"plugins/{theme}/{model}Model.cpp"] = (f"{base}::Model", 80)
     for theme in ("mechanical-desk", "mecha-desk"):
         rules[f"plugins/{theme}/ToysModel.cpp"] = ("toys::Model", 80)
     return rules

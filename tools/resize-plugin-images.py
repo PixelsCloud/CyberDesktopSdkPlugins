@@ -6,7 +6,6 @@ The decoder understands CyberDesktopSourceCanvas in PNG tEXt metadata.
 """
 import argparse
 from collections import defaultdict
-import hashlib
 import json
 import math
 from pathlib import Path
@@ -79,12 +78,16 @@ def main():
             if owner:
                 for asset in entry.get('runtimeAssets', {}).values():
                     explicit[(catalog.parent/'assets'/asset).resolve()].append(owner)
+    protected = (plugins / 'pixel-desk', workspace / 'assets/skins/pixels',
+                 workspace / 'assets/taskbar/pixel', workspace / 'assets/taskbar/field-cats')
     plan = []
     scales = {}
     for row in inventory:
         if row['scope'] != '插件源码' or row['category'] != '插件素材' or not row['width']:
             continue
         path = workspace / row['path']
+        if row['group'] == 'pixel-desk' or any(path.resolve().is_relative_to(root) for root in protected):
+            continue
         if not path.exists() or path.suffix.lower() != '.png' or row['frames'] != 1:
             continue
         with Image.open(path) as image:
@@ -117,7 +120,7 @@ def main():
         if not required:
             continue
         scale = min(1, max(required))
-        pixel = row['group'] in ('pixel-desk', 'mechanical-pixels') and not any(
+        pixel = row['group'] == 'mechanical-pixels' and not any(
             token in path.stem.lower() for token in ('photo', 'cover'))
         if pixel:
             # Keep authored pixel blocks uniform by reducing in powers of two.
@@ -141,51 +144,6 @@ def main():
     if args.apply:
         for path, (size, pixel, crop) in scales.items():
             resize(path, size, pixel, backup, workspace, crop)
-        # Alternate pixel skins must preserve the physical source canvas contract.
-        # These hashes are functional skin validation data, not publication diff scans.
-        public_to_source = {}
-        for catalog in (plugins/'pixel-desk').glob('catalog.json'):
-            for entry in read(catalog):
-                if entry.get('art'):
-                    public_to_source[(entry['id'], 'body.png')] = plugins/'pixel-desk/assets'/entry['art']/'body.png'
-                for name, asset in entry.get('runtimeAssets', {}).items():
-                    public_to_source[(entry['id'], name)] = plugins/'pixel-desk/assets'/asset
-        contracts = workspace/'assets/skins/pixels/contract.json'
-        contract = read(contracts)
-        updated = {}
-        for entry in contract['images']:
-            source = public_to_source.get((entry['plugin'], entry['asset']))
-            if source and source.resolve() in scales:
-                with Image.open(source) as image:
-                    entry['width'], entry['height'] = image.size
-                entry['sourceSha256'] = hashlib.sha256(source.read_bytes()).hexdigest()
-                updated[(entry['plugin'], entry['asset'])] = entry
-        if updated:
-            save = backup/contracts.relative_to(workspace)
-            if not save.exists():
-                save.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(contracts, save)
-            write(contracts, contract)
-            contract_hash = hashlib.sha256(contracts.read_bytes()).hexdigest()
-            resized_skins = set()
-            for manifest in contracts.parent.glob('*/skin.json'):
-                skin = read(manifest)
-                manifest_saved = backup/manifest.relative_to(workspace)
-                if not manifest_saved.exists():
-                    manifest_saved.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(manifest, manifest_saved)
-                for entry in skin['images']:
-                    change = updated.get((entry['plugin'], entry['asset']))
-                    if change:
-                        image = (manifest.parent/entry['file']).resolve()
-                        size = (change['width'], change['height'])
-                        if image not in resized_skins:
-                            resize(image, size, True, backup, workspace)
-                            resized_skins.add(image)
-                        entry.update(width=size[0], height=size[1], sourceSha256=change['sourceSha256'],
-                                     sha256=hashlib.sha256(image.read_bytes()).hexdigest())
-                skin['contractSha256'] = contract_hash
-                write(manifest, skin)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     write(args.output, {'applied': args.apply, 'images': plan})
     print(json.dumps({'applied': args.apply, 'changed_images': len(plan),

@@ -11,7 +11,6 @@
 #include "plugins/deep-whale/BeatScene.h"
 #include "plugins/hourglass-suite/PhysicalSand.h"
 #include "plugins/marble-clock/Model.h"
-#include "plugins/redline-desk/Kinetics.h"
 #include "plugins/streetlink-desk/PhysicsModel.h"
 #include "sdk/cpp/BackgroundReference.h"
 
@@ -195,50 +194,6 @@ void sand(unsigned frames) {
         }
     }
     std::cout << "Sand: both flip modes, grain conservation and metering matched\n";
-}
-
-void kinetics(unsigned frames) {
-    for (int kind = 0; kind < 4; ++kind) {
-        Host host;
-        redline::KineticModel actual(host.context(), kind, {468, 240}), reference(kind, {468, 240});
-        double now = 0;
-        host.background.tick(now);
-        actual.consumeBackground();
-        require(!actual.tryBeginDrag({-100, -100}), "Picking accepted a point outside the displayed snapshot");
-        for (unsigned frame = 0; frame < frames; ++frame) {
-            if (kind < 2 && frame == 90) {
-                const auto pivot = reference.debugBodies()[1].state.position;
-                const cybercanvas::Point point{pivot.x * 100, pivot.y * 100};
-                require(actual.tryBeginDrag(point) && reference.tryBeginDrag(point),
-                        "Snapshot picking lost the displayed rotor");
-            }
-            if (kind < 2 && frame == 100) {
-                actual.drag({180, 110});
-                reference.drag({180, 110});
-            }
-            if (kind < 2 && frame == 110) {
-                actual.cancelDrag();
-                reference.cancelDrag();
-            }
-            if (frame % 30 == 0) {
-                actual.strike(frame / 30 % 3, .8);
-                reference.strike(frame / 30 % 3, .8);
-            }
-            host.background.tick(now += 1. / 60);
-            actual.consumeBackground();
-            const auto target = actual.stats().steps;
-            for (unsigned retry = 0; reference.stats().steps < target && retry < 10; ++retry) {
-                reference.advance(1. / 60);
-            }
-            require(reference.stats().steps == target, "Kinetic comparison used different step numbers");
-            const auto bodies = actual.debugBodies(), oldBodies = reference.debugBodies();
-            require(bodies.size() == oldBodies.size(), "Kinetic entity count changed");
-            for (size_t i = 0; i < bodies.size(); ++i) {
-                pose(bodies[i].state, oldBodies[i].state);
-            }
-        }
-    }
-    std::cout << "RedLine: all four kinetic models matched at identical fixed steps\n";
 }
 
 void clocks(unsigned frames) {
@@ -425,7 +380,6 @@ int main(int argc, char** argv) try {
     const unsigned frames = argc > 1 ? std::max(600u, unsigned(std::stoul(argv[1]))) : 600;
     beat(frames);
     sand(frames);
-    kinetics(frames);
     clocks(frames);
     customScenes(frames);
     return 0;

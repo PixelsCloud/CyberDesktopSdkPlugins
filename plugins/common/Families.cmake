@@ -34,9 +34,7 @@ set(CD_PUBLIC_PLUGIN_FAMILIES
     pixel-desk
     precision-clocks
     productivity-suite
-    redline-desk
     sign-suite
-    steampunk-desk
     streetlink-desk
     system-info-suite
     weather-suite
@@ -130,25 +128,6 @@ set(CD_PLUGIN_DEPENDENCIES_pixel-desk
     widget-suite)
 set(CD_PLUGIN_DEPENDENCIES_precision-clocks
     lunar-suite)
-set(CD_PLUGIN_DEPENDENCIES_redline-desk
-    air-quality-suite
-    beat-machine
-    lunar-suite
-    marble-clock
-    mechanical-calendar
-    mechanical-hourglass
-    mechanical-pixels
-    mechanical-sign
-    physics-toys
-    precision-clocks
-    productivity-suite
-    system-info-suite
-    weather-suite
-    widget-suite)
-set(CD_PLUGIN_DEPENDENCIES_steampunk-desk
-    marble-clock
-    mechanical-pixels
-    physics-toys)
 set(CD_PLUGIN_DEPENDENCIES_streetlink-desk
     beat-machine
     mecha-desk

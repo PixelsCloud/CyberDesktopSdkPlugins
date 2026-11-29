@@ -4,12 +4,14 @@
 #include <sdk/WindowsFonts.h>
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <format>
 #include <numbers>
 #include <optional>
 #include <utility>
 
+#include "plugins/lunar-suite/PublicHolidays.h"
 #include "plugins/pixel-desk/PixelDigits.h"
 #include "plugins/pixel-desk/PixelImages.h"
 #include "plugins/pixel-desk/PixelLayout.h"
@@ -20,7 +22,29 @@
 namespace pixeldesk {
 namespace {
 std::unique_ptr<productivity::themed::View> makeProductivityView();
+
+constexpr std::string_view kByteUnits[]{"B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB"};
+
+unsigned byteUnit(uint64_t basis) {
+    return (std::bit_width(std::max<uint64_t>(basis, 1)) - 1) / 10;
 }
+
+void resolveHoliday(productivity::Data& data, const cdsdk::Settings& settings, std::chrono::sys_days today) {
+    const auto& mode = settings.at("holiday_calendar").text;
+    const bool customEvent = settings.at("title").text != "下个假期" || settings.at("date").text != "2027-01-01" ||
+                             settings.at("annual").integer != 0;
+    if (mode == "custom" || (mode == "auto" && customEvent)) {
+        data.holidayTitle.clear();
+        data.holidayDate.clear();
+        return;
+    }
+    const auto& language = settings.at("language").text;
+    const auto holiday = publicholidays::nextHoliday(today, mode == "us" || (mode == "auto" && language == "en"));
+    data.holidayTitle = publicholidays::name(holiday.name, language);
+    data.holidayDate = std::format("{:%F}", holiday.start);
+    data.days = std::max<int64_t>(0, (holiday.start - today).count());
+}
+}  // namespace
 
 using cybercanvas::Canvas;
 using cybercanvas::Rect;
@@ -42,25 +66,30 @@ CdResult createProductivity(const CdCreateContext* context, CdInstanceApi* outpu
     try {
         const auto& spec = productivitySpec(context->plugin_id);
         return productivity::themed::create({spec.id, spec.kind, int(spec.rows), int(spec.columns), true}, context,
-                                            output, size, makeProductivityView);
+                                            output, size, makeProductivityView, nullptr,
+                                            spec.kind == productivity::Kind::Countdown ? resolveHoliday : nullptr);
     } catch (...) {
         return CD_ERROR_ARGUMENT;
     }
 }
 
 ByteLabel pixelBytes(uint64_t bytes, bool rate, uint64_t scaleBytes) {
-    constexpr const wchar_t* units[]{L"B", L"KiB", L"MiB", L"GiB", L"TiB", L"PiB", L"EiB"};
-    double basis = double(scaleBytes ? scaleBytes : bytes), divisor = 1;
-    unsigned unit = 0;
-    while (basis >= 1024 && unit + 1 < std::size(units)) {
-        basis /= 1024;
-        divisor *= 1024;
-        ++unit;
-    }
-    const double amount = double(bytes) / divisor;
+    const auto unit = byteUnit(scaleBytes ? scaleBytes : bytes);
+    const double amount = double(bytes) / (uint64_t{1} << (unit * 10));
     const unsigned precision =
         rate ? (!unit || amount >= 100 ? 0 : 1) : (!unit || amount == std::floor(amount) ? 0 : 1);
-    return {std::format("{:.{}f}", amount, precision), std::wstring(units[unit]) + (rate ? L"/s" : L"")};
+    const auto suffix = kByteUnits[unit];
+    return {std::format("{:.{}f}", amount, precision),
+            std::wstring(suffix.begin(), suffix.end()) + (rate ? L"/s" : L"")};
+}
+
+std::string pixelDiskCapacity(uint64_t used, uint64_t total) {
+    const auto unit = byteUnit(total);
+    const uint64_t divisor = uint64_t{1} << (unit * 10);
+    const auto rounded = [divisor](uint64_t bytes) {
+        return bytes / divisor + (bytes % divisor >= (divisor + 1) / 2);
+    };
+    return std::format("{}/{} {}", rounded(used), rounded(total), kByteUnits[unit]);
 }
 
 NetworkGeometry networkGeometry(double width, double height, bool compact) {

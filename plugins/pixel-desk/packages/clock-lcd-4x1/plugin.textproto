@@ -138,7 +138,7 @@ settings_page {
         label: "显示星期"
         type: TOGGLE
         section: "信息"
-        bool_default: false
+        bool_default: true
         localized {
             key: "en"
             value { label: "Show weekday" description: "Affects only this instance." section: "Information" }

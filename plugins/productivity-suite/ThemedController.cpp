@@ -3,6 +3,7 @@
 #include <CyberCanvas/InstrumentMotion.h>
 #include <Windows.h>
 #include <sdk/Appearance.h>
+#include <sdk/Environment.h>
 #include <sdk/Update.h>
 #include <sdk/cpp/Services.h>
 #include <sdk/services/Dialogs.h>
@@ -10,6 +11,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -66,11 +68,24 @@ struct Instance {
     int pendingTask = -1;
     std::string pendingText;
 
-    Instance(Spec s, const CdCreateContext& creation, std::unique_ptr<View> view, const char* defaultFont)
+    CountdownResolver calendar;
+    cdsdk::Environment environment;
+    std::chrono::sys_days lastDate = std::chrono::sys_days::min();
+
+    Instance(Spec s, const CdCreateContext& creation, std::unique_ptr<View> view, const char* defaultFont,
+             CountdownResolver resolver)
         : spec(s),
           settings(defaults(s.kind, s.mechanical, defaultAppearance(s))),
           renderer(std::move(view)),
-          services(creation.host, creation.host_context) {
+          services(creation.host, creation.host_context),
+          calendar(resolver) {
+        if (s.kind == Kind::Countdown) {
+            environment.bind(creation);
+            if (calendar) {
+                settings.define(
+                    {{"holiday_calendar", CD_SETTING_CHOICE, 0, 0, "auto", 0, 0, {"auto", "cn", "us", "custom"}}});
+            }
+        }
         const std::string_view id = s.id ? s.id : "";
         if (!s.mechanical && (id == "com.cyberdesktop.timer.2x2" || id == "com.cyberdesktop.countdown.1x2" ||
                               id == "com.cyberdesktop.countdown.1x4")) {
@@ -107,11 +122,28 @@ struct Instance {
         pendingText.clear();
     }
 
-    void updateDays() {
-        SYSTEMTIME today{};
-        GetLocalTime(&today);
-        data.days = daysUntil(settings.at("date").text, settings.at("annual").integer != 0, today.wYear, today.wMonth,
-                              today.wDay);
+    std::chrono::year_month_day localDate() const {
+        using namespace std::chrono;
+        const auto now = environment.localTime();
+        return year{now.tm_year + 1900} / (now.tm_mon + 1) / now.tm_mday;
+    }
+
+    void resolveDays(Data& target, const cdsdk::Settings& values, std::chrono::year_month_day today) const {
+        target.days = daysUntil(values.at("date").text, values.at("annual").integer != 0, int(today.year()),
+                                unsigned(today.month()), unsigned(today.day()));
+        if (calendar) {
+            calendar(target, values, today);
+        }
+    }
+
+    bool updateDays() {
+        const auto today = localDate();
+        if (lastDate == std::chrono::sys_days{today}) {
+            return false;
+        }
+        resolveDays(data, settings, today);
+        lastDate = today;
+        return true;
     }
 };
 
@@ -291,9 +323,7 @@ void CD_CALL tick(void* pointer, uint64_t) noexcept {
             advanceTimer(self.data, self.settings, wallSeconds());
             changed = before != stateBytes(self.data, self.spec.kind);
         } else if (self.spec.kind == Kind::Countdown) {
-            const auto old = self.data.days;
-            self.updateDays();
-            changed = old != self.data.days;
+            changed = self.updateDays();
         }
         if (self.spec.kind == Kind::Rss && self.data.articles.size() > 1 &&
             now - self.lastRotate >= uint64_t(self.settings.at("rotation_seconds").integer) * 1000) {
@@ -602,10 +632,7 @@ CdResult CD_CALL apply(void* pointer, const CdSettingValue* values, uint32_t cou
             reconcileTasks(data, settings.at("tasks").text);
         }
         if (self.spec.kind == Kind::Countdown) {
-            SYSTEMTIME today{};
-            GetLocalTime(&today);
-            data.days = daysUntil(settings.at("date").text, settings.at("annual").integer != 0, today.wYear,
-                                  today.wMonth, today.wDay);
+            self.resolveDays(data, settings, self.localDate());
         }
         if (self.spec.kind == Kind::Disk && !driveRoot(settings.at("drive").text)) {
             return CD_ERROR_ARGUMENT;
@@ -729,6 +756,9 @@ CdResult CD_CALL restore(void* pointer, const uint8_t* bytes, uint64_t size) noe
         if (self.spec.kind == Kind::Timer && !self.paused) {
             advanceTimer(changed, self.settings, wallSeconds());
         }
+        if (self.spec.kind == Kind::Countdown) {
+            self.resolveDays(changed, self.settings, self.localDate());
+        }
         self.data = std::move(changed);
         self.redraw();
         return CD_OK;
@@ -755,7 +785,7 @@ CdResult CD_CALL render(void* pointer, const CdFrame* frame) noexcept {
 }  // namespace
 
 CdResult create(Spec spec, const CdCreateContext* context, CdInstanceApi* out, uint32_t size, ViewFactory factory,
-                const char* defaultFont) {
+                const char* defaultFont, CountdownResolver calendar) {
     try {
         if (!context || context->struct_size < sizeof(CdCreateContext) ||
             context->abi_version != CD_PLUGIN_ABI_VERSION || !context->host ||
@@ -769,7 +799,7 @@ CdResult create(Spec spec, const CdCreateContext* context, CdInstanceApi* out, u
         if (!view) {
             return CD_ERROR_INTERNAL;
         }
-        auto self = std::make_unique<Instance>(spec, *context, std::move(view), defaultFont);
+        auto self = std::make_unique<Instance>(spec, *context, std::move(view), defaultFont, calendar);
         self->host = *context->host;
         self->context = context->host_context;
         self->timer.bind(*context);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <chrono>
 #include <cstdint>
 
 #include "plugins/brick-clock/Clock.h"
@@ -18,7 +19,7 @@ inline constexpr BasicSpec kPixelBrick{"com.cyberdesktop.pixeldesk.clock.brick.4
                                        0};
 
 bool drawPixelBrick(BasicFace& face, const brickclock::Model& model, const cdsdk::Settings& settings,
-                    const CdFrame& frame, CdRect safe);
+                    const CdFrame& frame, CdRect safe, std::chrono::year_month_day date);
 
 class BrickInstance {
 public:
@@ -45,6 +46,7 @@ private:
     cdsdk::UpdateLoop updates_;
     CdRect safe_{};
     std::optional<uint64_t> lastSecond_;
+    std::chrono::year_month_day date_{};
     bool hidden_ = false;
 };
 }  // namespace pixeldesk

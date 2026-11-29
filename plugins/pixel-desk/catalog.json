@@ -248,6 +248,9 @@
     "folder": "spectrum-4x1",
     "name": "像素柱状频谱 4×1",
     "art": "spectrum-normalized",
+    "runtimeAssets": {
+      "rail.png": "spectrum-6x1-normalized/body.png"
+    },
     "order": 37,
     "family": "spectrum"
   },
@@ -337,6 +340,9 @@
     "id": "com.cyberdesktop.pixeldesk.spectrum.8x1",
     "folder": "spectrum-8x1",
     "art": "spectrum-8x1-normalized",
+    "runtimeAssets": {
+      "rail.png": "spectrum-6x1-normalized/body.png"
+    },
     "order": 50,
     "family": "spectrum",
     "name": "像素频谱 8×1"

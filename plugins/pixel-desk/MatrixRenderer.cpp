@@ -59,7 +59,7 @@ MatrixArtwork artwork(const MatrixSpec& spec) {
 }
 }  // namespace
 
-MatrixGeometry matrixGeometry(const MatrixSpec& spec, double width, double height) {
+MatrixGeometry matrixGeometry(const MatrixSpec& spec, double width, double height, double dpi) {
     const auto art = artwork(spec);
     const double worldWidth = spec.columns == 8
                                   ? std::max(art.visible.width, (width - 14) / (height - 14) * art.visible.height)
@@ -70,11 +70,19 @@ MatrixGeometry matrixGeometry(const MatrixSpec& spec, double width, double heigh
     g.artwork = bounds;
     g.aperture = {bounds.x + art.aperture.x * scale, bounds.y + art.aperture.y * scale,
                   (art.aperture.width + worldWidth - art.visible.width) * scale, art.aperture.height * scale};
-    g.rows = spec.round ? 5 : 4;
-    g.columns = spec.columns == 4 ? 20 : spec.columns == 6 ? 33 : spec.round ? 51 : 43;
-    g.pitch = {g.aperture.width / g.columns, g.aperture.height / g.rows};
-    g.diameter = std::min(g.pitch.x, g.pitch.y) * .8;
-    g.grid = {g.aperture.x, g.aperture.y};
+    const auto left = std::ceil(g.aperture.x * dpi);
+    const auto top = std::ceil(g.aperture.y * dpi);
+    const auto pixelWidth = unsigned(std::max(0., std::floor((g.aperture.x + g.aperture.width) * dpi) - left));
+    const auto pixelHeight = unsigned(std::max(0., std::floor((g.aperture.y + g.aperture.height) * dpi) - top));
+    // An integer pitch and lamp size keep the gap identical at every column.
+    const auto pitch = std::max(2u, pixelHeight / kSpectrumGridRows);
+    const auto gap = std::max(1u, unsigned(std::round(pitch * .2)));
+    g.columns = pixelWidth / pitch;
+    g.rows = std::min(kSpectrumGridRows, pixelHeight / pitch);
+    g.grid = {(left + (pixelWidth - g.columns * pitch + gap) / 2) / dpi,
+              (top + (pixelHeight - g.rows * pitch + gap) / 2) / dpi};
+    g.pitch = pitch / dpi;
+    g.diameter = (pitch - gap) / dpi;
     return g;
 }
 
@@ -117,7 +125,7 @@ struct MatrixRenderer::Impl {
     }
 
     void prepare(const cdsdk::Settings& settings, double width, double height, double dpi) {
-        const auto g = matrixGeometry(spec, width, height);
+        const auto g = matrixGeometry(spec, width, height, dpi);
         const auto art = artwork(spec);
         const double scale = g.artwork.height / art.visible.height;
         const double extension = g.artwork.width / scale - art.visible.width;
@@ -158,41 +166,35 @@ struct MatrixRenderer::Impl {
                         }
                     }
                 });
-                const cybercanvas::Point inset{(g.pitch.x - g.diameter) / 2, (g.pitch.y - g.diameter) / 2};
                 for (unsigned column = 0; column < g.columns; ++column) {
                     for (unsigned row = 0; row < g.rows; ++row) {
-                        matrixDot(layer, g.grid.x + column * g.pitch.x + inset.x, g.grid.y + row * g.pitch.y + inset.y,
-                                  g.diameter, 0x173343ff, spec.round);
+                        matrixDot(layer, g.grid.x + column * g.pitch, g.grid.y + row * g.pitch, g.diameter, 0x173343ff,
+                                  spec.round);
                     }
                 }
             });
         background = surface.snapshot();
         const double glow = settings.at("glow").number / 40, brightness = settings.at("brightness").number / 100;
-        halo = std::max(1. / dpi, g.diameter * .15 * glow);
-        spriteSize = std::ceil((g.diameter + 2 * halo) * dpi) / dpi;
-        std::vector<cybercanvas::SurfaceImage> lamps;
-        for (unsigned row = 0; row <= g.rows; ++row) {
-            const char* field = spec.round                               ? (row == g.rows       ? "peak_color"
-                                                                            : row * 2 >= g.rows ? "color_top"
-                                                                                                : "color")
-                                : row == g.rows || row * 3 >= g.rows * 2 ? "color_top"
-                                : row * 3 >= g.rows                      ? "color_middle"
-                                                                         : "color";
-            const auto raw = uint32_t(settings.at(field).integer);
+        const double haloPixels = std::max(1., std::ceil(g.diameter * .15 * glow * dpi));
+        const auto spritePixels = uint32_t(std::round(g.diameter * dpi) + 2 * haloPixels);
+        halo = haloPixels / dpi;
+        spriteSize = spritePixels / dpi;
+        const auto colors = mechanicalpixels::palette(kind, settings);
+        std::array<cybercanvas::SurfaceImage, 4> lamps;
+        for (size_t material = 0; material < colors.size(); ++material) {
+            const auto raw = colors[material];
             uint32_t ink = raw & 255;
             for (unsigned shift : {8u, 16u, 24u}) {
                 ink |= uint32_t(std::round(((raw >> shift) & 255) * brightness)) << shift;
             }
             cybercanvas::OffscreenSurface sprite;
-            canvas.renderLayer(sprite,
-                               {uint32_t(std::ceil(spriteSize * dpi)), uint32_t(std::ceil(spriteSize * dpi)), dpi},
-                               [&](Canvas& layer) {
-                                   if (glow > 0) {
-                                       matrixDot(layer, 0, 0, g.diameter + 2 * halo, kInk, spec.round);
-                                   }
-                                   matrixDot(layer, halo, halo, g.diameter, ink, spec.round);
-                               });
-            lamps.push_back(sprite.snapshot());
+            canvas.renderLayer(sprite, {spritePixels, spritePixels, dpi}, [&](Canvas& layer) {
+                if (glow > 0) {
+                    matrixDot(layer, 0, 0, g.diameter + 2 * halo, kInk, spec.round);
+                }
+                matrixDot(layer, halo, halo, g.diameter, ink, spec.round);
+            });
+            lamps[material] = sprite.snapshot();
         }
         palette.build(canvas, lamps, cybercanvas::ImageSampling::Nearest);
         owner = canvas.target;
@@ -201,30 +203,36 @@ struct MatrixRenderer::Impl {
     }
 
     void draw(const cdsdk::Settings& settings, const widgetplugin::Spectrum& spectrum) {
-        palette.begin(canvas);
         const auto size = background->GetSize();
         canvas.target->DrawBitmap(background.Get(), D2D1::RectF(0, 0, size.width, size.height), 1,
                                   D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
         const auto& g = geometry;
-        const cybercanvas::Point inset{(g.pitch.x - g.diameter) / 2, (g.pitch.y - g.diameter) / 2};
-        const auto light = [&](unsigned column, unsigned row, bool peak, float opacity) {
-            const double x = g.grid.x + column * g.pitch.x + inset.x - halo,
-                         y = g.grid.y + row * g.pitch.y + inset.y - halo;
-            const unsigned color = peak ? g.rows : g.rows - 1 - row;
-            palette.add(color, {x, y, spriteSize, spriteSize}, opacity);
+        if (!g.columns || !g.rows) {
+            return;
+        }
+        palette.begin(canvas);
+        const auto light = [&](double x, unsigned row, unsigned material) {
+            const double y = g.grid.y + (g.rows - 1 - row) * g.pitch - halo;
+            palette.add(material, {x, y, spriteSize, spriteSize});
         };
+        const bool showPeaks = settings.at("peaks").integer;
         for (unsigned column = 0; column < g.columns; ++column) {
-            const double position = double(column) * (widgetplugin::Spectrum::count - 1) / (g.columns - 1);
+            const double position = double(column) * (widgetplugin::Spectrum::count - 1) / std::max(1u, g.columns - 1);
+            const double x = g.grid.x + column * g.pitch - halo;
             const float level = std::clamp(spectrum.sample(position), 0.f, 1.f);
-            for (unsigned row = 0; row < g.rows; ++row) {
-                const float opacity = level * g.rows > g.rows - 1 - row ? 1.f : 0.f;
-                if (opacity > 0) {
-                    light(column, row, false, opacity);
-                }
+            const auto lit = unsigned(std::ceil(level * g.rows));
+            for (unsigned row = 0; row < lit; ++row) {
+                const unsigned material = spec.round              ? (row * 2 >= g.rows ? 2 : 0)
+                                          : row * 3 >= g.rows * 2 ? 2
+                                          : row * 3 >= g.rows     ? 1
+                                                                  : 0;
+                light(x, row, material);
             }
-            const float peak = std::clamp(spectrum.sample(position, true), 0.f, 1.f);
-            if (settings.at("peaks").integer && peak > level + .5f / g.rows) {
-                light(column, g.rows - std::clamp(unsigned(std::ceil(peak * g.rows)), 1u, g.rows), true, 1);
+            if (showPeaks) {
+                const float peak = std::clamp(spectrum.sample(position, true), 0.f, 1.f);
+                if (peak > level + .5f / g.rows) {
+                    light(x, std::clamp(unsigned(std::ceil(peak * g.rows)), 1u, g.rows) - 1, spec.round ? 3 : 2);
+                }
             }
         }
         palette.flush(canvas);
@@ -275,7 +283,9 @@ bool MatrixRenderer::render(const cdsdk::Settings& settings, const widgetplugin:
         return false;
     }
     impl_->canvas.render(frame, safe, [&](auto&, CdRect area) {
-        impl_->prepare(settings, area.width, area.height, frame.device_pixel_ratio);
+        const auto dpi = frame.device_pixel_ratio;
+        impl_->prepare(settings, area.width, area.height, dpi);
+        impl_->canvas.translate(std::round(area.x * dpi) / dpi - area.x, std::round(area.y * dpi) / dpi - area.y);
         impl_->draw(settings, spectrum);
     });
     return true;

@@ -86,7 +86,7 @@ bool signGlyph(cybercanvas::Canvas& canvas, std::wstring_view text, cybercanvas:
     // Fixed glyph height avoids enlarging narrow letters; center actual ink.
     const double unit = std::min(bounds.width * .72 / 5, bounds.height * .78 / 9),
                  x = bounds.x + (bounds.width - (right - left) * unit) / 2 - left * unit,
-                 top = bounds.y + (bounds.height - 9 * unit) / 2;
+                 top = bounds.y + (bounds.height - 7 * unit) / 2;
     cybercanvas::Path glyph(canvas.factory.Get(), cybercanvas::FillRule::Winding);
     for (const auto p : cells) {
         const double px = x + p.x * unit, py = top + p.y * unit;

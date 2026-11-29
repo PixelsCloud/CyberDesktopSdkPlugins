@@ -1,19 +1,36 @@
 #include "plugins/pixel-desk/PixelDigits.h"
 
+#include <array>
+
 namespace pixeldesk {
+namespace {
+constexpr std::string_view kUnitLetters = "BKMGTPEi/";
+constexpr std::array<std::array<uint8_t, 7>, 9> kUnitGlyphs{{{30, 17, 17, 30, 17, 17, 30},
+                                                             {17, 18, 20, 24, 20, 18, 17},
+                                                             {17, 27, 21, 19, 17, 17, 17},
+                                                             {14, 17, 16, 23, 17, 17, 15},
+                                                             {31, 4, 4, 4, 4, 4, 4},
+                                                             {30, 17, 17, 30, 16, 16, 16},
+                                                             {31, 16, 16, 30, 16, 16, 31},
+                                                             {8, 0, 24, 8, 8, 8, 28},
+                                                             {1, 1, 2, 4, 8, 16, 16}}};
+}  // namespace
+
 void pixelDigits(cybercanvas::Canvas& canvas, std::string_view text, cybercanvas::Rect area, uint32_t color,
                  bool separated, cybercanvas::TextAlign align) {
     std::vector<cybercanvas::Point> cells;
     unsigned pen = 0;
     double minimum = std::numeric_limits<double>::max(), maximum = 0;
     for (const char ch : text) {
-        const unsigned width = ch == '.' || ch == ':' ? 1 : ch == ' ' ? 3 : 5;
-        const std::string glyph(1, ch);
+        const unsigned width = ch == '.' || ch == ':' ? 1 : (ch == ' ' || ch == 'i') ? 3 : 5;
+        const auto index = kUnitLetters.find(ch);
+        const std::string_view glyph(&ch, 1);
         for (unsigned row = 0; row < 7; ++row) {
             for (unsigned column = 0; column < width; ++column) {
-                const bool lit = ch == '.'   ? row == 6
-                                 : ch == '-' ? row == 3
-                                             : mechanicalpixels::clockCell(glyph, column + 1, row + 1);
+                const bool lit = index != kUnitLetters.npos ? (kUnitGlyphs[index][row] & (1u << (4 - column))) != 0
+                                 : ch == '.'                ? row == 6
+                                 : ch == '-'                ? row == 3
+                                                            : mechanicalpixels::clockCell(glyph, column + 1, row + 1);
                 if (lit) {
                     cells.push_back({double(pen + column), double(row)});
                     minimum = std::min(minimum, double(pen + column));

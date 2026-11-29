@@ -32,8 +32,8 @@ cdsdk::Settings precisionDefaults(precisionclock::Kind kind) {
              {"detail", CD_SETTING_TOGGLE, 1},
              {"animation", CD_SETTING_TOGGLE, 1},
              {"reduced_motion", CD_SETTING_TOGGLE, 0},
-             {"hand_color", CD_SETTING_COLOR, kCream},
-             {"seconds_color", CD_SETTING_COLOR, kind == precisionclock::Kind::Skeleton ? kMint : kClay}}};
+             {"hand_color", CD_SETTING_COLOR, kind == precisionclock::Kind::Skeleton ? 0xff8259ffu : kCream},
+             {"seconds_color", CD_SETTING_COLOR, kind == precisionclock::Kind::Skeleton ? 0x79e7dcffu : kClay}}};
 }
 
 PrecisionView precisionView(CdRect safe, const PrecisionSpec& spec) {
@@ -60,6 +60,13 @@ constexpr std::array<Gear, 6> kGears{{{{458, 339}, 90, 45, false},
                                       {{612, 373}, 79, 40, true}}};
 constexpr double kMechanismScale = 1.2;
 
+constexpr uint32_t kGearBrass = 0x615649ff, kGearSteel = 0x495d64ff, kMetalHighlight = 0x647778ff;
+
+void mechanismBolt(Canvas& canvas, double x, double y, double size) {
+    stepped(canvas, {x - size, y - size, size * 2, size * 2}, size * .5, kInk);
+    stepped(canvas, {x - size * .65, y - size * .65, size * 1.3, size * 1.3}, size * .3, kMetalHighlight);
+}
+
 void cog(Canvas& canvas, const Gear& gear, unsigned index) {
     const double radius = gear.radius;
     auto outline = canvas.path();
@@ -74,8 +81,8 @@ void cog(Canvas& canvas, const Gear& gear, unsigned index) {
         }
     }
     outline.close();
-    canvas.fill(outline, index % 2 ? kAmber : kCream);
-    canvas.stroke(outline, 0x80593fff, {.width = 3});
+    canvas.fill(outline, index % 2 ? kGearBrass : kGearSteel);
+    canvas.stroke(outline, 0x324149ff, {.width = 3});
     if (index) {
         for (unsigned hole = 0; hole < 6; ++hole) {
             const double angle = hole * std::numbers::pi / 3;
@@ -84,19 +91,19 @@ void cog(Canvas& canvas, const Gear& gear, unsigned index) {
     } else {
         pixelDisc(canvas, 0, 0, radius * .74, 0x354a56ff);
         for (double r : {.28, .45, .62}) {
-            canvas.oval(0, 0, radius * r, radius * r, kMint, 2);
+            canvas.oval(0, 0, radius * r, radius * r, kGearSteel, 2);
         }
-        canvas.line(-radius * .45, -radius * .4, radius * .36, radius * .48, kCream, 5);
+        canvas.line(-radius * .45, -radius * .4, radius * .36, radius * .48, kMetalHighlight, 5);
     }
     pixelDisc(canvas, 0, 0, radius * .18, kInk);
-    pixelDisc(canvas, -2, -2, radius * .12, kAmber);
+    pixelDisc(canvas, -2, -2, radius * .12, kGearBrass);
 }
 
 void supports(Canvas& canvas) {
     const auto bar = [&](Point a, Point b, double width) {
         canvas.line(a.x + 2, a.y + 4, b.x + 2, b.y + 4, 0x080f18dd, width + 5);
-        canvas.line(a.x, a.y, b.x, b.y, 0x58727aff, width);
-        canvas.line(a.x - 2, a.y - 2, b.x - 2, b.y - 2, 0xc9d5c5ff, width * .3);
+        canvas.line(a.x, a.y, b.x, b.y, 0x374c56ff, width);
+        canvas.line(a.x - 2, a.y - 2, b.x - 2, b.y - 2, kMetalHighlight, width * .3);
     };
     bar({310, 339}, kGears[0].center, 18);
     bar(kGears[0].center, {548, 281}, 18);
@@ -110,30 +117,34 @@ void supports(Canvas& canvas) {
     bar({416, 734}, {560, 641}, 17);
     bar({568, 738}, {560, 641}, 17);
     for (const auto& gear : kGears) {
-        pixelBolt(canvas, gear.center.x, gear.center.y, 10);
+        mechanismBolt(canvas, gear.center.x, gear.center.y, 10);
     }
     for (Point point : {Point{310, 339}, Point{548, 281}, Point{282, 510}, Point{352, 689}, Point{693, 369},
                         Point{678, 651}, Point{416, 734}, Point{568, 738}}) {
-        pixelBolt(canvas, point.x, point.y, 7);
+        mechanismBolt(canvas, point.x, point.y, 7);
     }
 }
 
-void blade(Canvas& canvas, double length, double width, uint32_t color, bool leaf, bool previous = false) {
+cybercanvas::Size handSize(const PrecisionSpec& spec, unsigned index) {
+    const bool skeleton = spec.kind == precisionclock::Kind::Skeleton;
+    const std::array<double, 3> lengths = skeleton ? std::array{.59, .84, .91} : std::array{.66, .96, .97};
+    const std::array<double, 3> widths{72, 60, spec.kind == precisionclock::Kind::Green ? 28. : 24.};
+    return {widths[index], spec.radius * lengths[index]};
+}
+
+void blade(Canvas& canvas, double length, double width, uint32_t color, bool skeleton) {
     auto path = canvas.path();
-    if (!leaf) {
-        path.moveTo({0, -length})
-            .lineTo({width, -length + 28})
-            .lineTo({width * .55, 30})
-            .lineTo({-width * .55, 30})
-            .lineTo({-width, -length + 28})
-            .close();
-        canvas.fill(path, color);
-        if (previous) {
-            canvas.stroke(path, kInk, {.width = 4});
-            canvas.line(-width * .12, -length + 20, -width * .12, 15, 0xfff9e0ff, 3);
-            return;
-        }
-        canvas.stroke(path, kInk, {.width = 10});
+    path.moveTo({0, -length})
+        .lineTo({width, -length + 28})
+        .lineTo({width * .55, 30})
+        .lineTo({-width * .55, 30})
+        .lineTo({-width, -length + 28})
+        .close();
+    canvas.fill(path, color);
+    canvas.stroke(path, kInk, {.width = skeleton ? 8. : 10.});
+    if (skeleton) {
+        canvas.line(-width * .18, -length + 23, -width * .18, -length * .23, 0xffe2c6ff, 4);
+    } else {
         auto stem = canvas.path();
         stem.moveTo({-width * .55, 30})
             .lineTo({-width * .48, -length * .32})
@@ -142,21 +153,7 @@ void blade(Canvas& canvas, double length, double width, uint32_t color, bool lea
             .close();
         canvas.fill(stem, kInk);
         canvas.line(-width * .12, -length + 20, -width * .12, -length * .4, 0xfff9e0ff, 3);
-        return;
     }
-    path.moveTo({0, -length})
-        .lineTo({width, -length * .72})
-        .lineTo({width * 1.5, -length * .50})
-        .lineTo({width * .65, -length * .20})
-        .lineTo({width * .45, 30})
-        .lineTo({-width * .45, 30})
-        .lineTo({-width * .65, -length * .20})
-        .lineTo({-width * 1.5, -length * .50})
-        .lineTo({-width, -length * .72})
-        .close();
-    canvas.fill(path, color);
-    canvas.stroke(path, kInk, {.width = 4});
-    canvas.line(-width * .25, -length + 18, -width * .25, 10, 0xfff4dabb, 2);
 }
 
 void pixelNumber(Canvas& canvas, const std::string& value, cybercanvas::Rect area, uint32_t color) {
@@ -359,13 +356,13 @@ struct PrecisionRenderer::Impl {
                                [&](Canvas& layer) {
                                    layer.scale(pixels, pixels);
                                    layer.translate(90, 90);
-                                   pixelDisc(layer, 0, 0, 82, kAmber);
+                                   pixelDisc(layer, 0, 0, 82, kGearBrass);
                                    pixelDisc(layer, 0, 0, 73, kInk);
                                    for (unsigned i = 0; i < 4; ++i) {
                                        layer.saved([&] {
                                            layer.rotate(i * 90.);
-                                           layer.box(-5, -78, 10, 68, 0, kMint);
-                                           pixelBolt(layer, 0, -76, 4);
+                                           layer.box(-5, -78, 10, 68, 0, kGearSteel);
+                                           mechanismBolt(layer, 0, -76, 4);
                                        });
                                    }
                                });
@@ -379,16 +376,7 @@ struct PrecisionRenderer::Impl {
             return;
         }
         for (unsigned i = 0; i < hands.size(); ++i) {
-            const double length = spec.radius * (spec.kind == precisionclock::Kind::Skeleton ? (i == 0   ? .52
-                                                                                                : i == 1 ? .76
-                                                                                                         : .82)
-                                                                                             : (i == 0   ? .66
-                                                                                                : i == 1 ? .96
-                                                                                                         : .97)),
-                         width = i == 0   ? (spec.kind == precisionclock::Kind::Skeleton ? 50 : 72)
-                                 : i == 1 ? (spec.kind == precisionclock::Kind::Skeleton ? 40 : 60)
-                                 : spec.kind == precisionclock::Kind::Green ? 28
-                                                                            : 18;
+            const auto [width, length] = handSize(spec, i);
             cybercanvas::OffscreenSurface hand;
             canvas.renderLayer(
                 hand, {uint32_t(std::ceil(width * density)), uint32_t(std::ceil((length + 45) * density)), 1},
@@ -396,16 +384,18 @@ struct PrecisionRenderer::Impl {
                     layer.scale(density, density);
                     layer.translate(width / 2, length + 4);
                     if (i == 2) {
-                        layer.line(0, 34, 0, -length, seconds, spec.kind == precisionclock::Kind::Skeleton ? 4 : 7);
+                        if (spec.kind == precisionclock::Kind::Skeleton) {
+                            layer.line(0, 34, 0, -length, kInk, 16);
+                        }
+                        layer.line(0, 34, 0, -length, seconds, spec.kind == precisionclock::Kind::Skeleton ? 10 : 7);
                         pixelDisc(layer, 0, 26, 7, seconds);
                         if (spec.kind == precisionclock::Kind::Green) {
                             pixelDisc(layer, 0, -length * .8, 11, seconds);
                             pixelDisc(layer, 0, -length * .8, 6, kCream);
                         }
                     } else {
-                        const bool previous = spec.kind == precisionclock::Kind::Skeleton;
-                        blade(layer, length, previous ? (i == 0 ? 14 : 10) : (i == 0 ? 22 : 16), color, false,
-                              previous);
+                        const bool skeleton = spec.kind == precisionclock::Kind::Skeleton;
+                        blade(layer, length, skeleton ? (i == 0 ? 25 : 19) : (i == 0 ? 22 : 16), color, skeleton);
                     }
                 });
             hands[i] = hand.snapshot();
@@ -455,10 +445,10 @@ struct PrecisionRenderer::Impl {
                         spring.moveTo(p);
                     }
                 }
-                canvas.stroke(spring, 0xa6c2b8ff, {.width = 2});
-                canvas.line(576, 670, 590, 670, kCream, 3);
-                pixelBolt(canvas, 510, 670, 10);
-                pixelBolt(canvas, 590, 670, 5);
+                canvas.stroke(spring, kMetalHighlight, {.width = 2});
+                canvas.line(576, 670, 590, 670, kMetalHighlight, 3);
+                mechanismBolt(canvas, 510, 670, 10);
+                mechanismBolt(canvas, 590, 670, 5);
                 canvas.target->DrawBitmap(bridges.Get(), D2D1::RectF(0, 0, 1024, 1024), 1,
                                           D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
             });
@@ -515,16 +505,7 @@ void PrecisionRenderer::draw(Canvas& canvas, const precisionclock::State& state,
         if (i == 2 && !settings.at("seconds").integer) {
             continue;
         }
-        const double length = spec.radius * (spec.kind == precisionclock::Kind::Skeleton ? (i == 0   ? .52
-                                                                                            : i == 1 ? .76
-                                                                                                     : .82)
-                                                                                         : (i == 0   ? .66
-                                                                                            : i == 1 ? .96
-                                                                                                     : .97)),
-                     width = i == 0   ? (spec.kind == precisionclock::Kind::Skeleton ? 50 : 72)
-                             : i == 1 ? (spec.kind == precisionclock::Kind::Skeleton ? 40 : 60)
-                             : spec.kind == precisionclock::Kind::Green ? 28
-                                                                        : 18;
+        const auto [width, length] = handSize(spec, i);
         canvas.saved([&] {
             canvas.translate(spec.center.x, spec.center.y);
             canvas.rotate(angles[i]);

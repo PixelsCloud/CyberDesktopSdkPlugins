@@ -22,6 +22,54 @@ settings_page {
     title: "倒数日设置"
     description: "单击控件操作；拖动移位不触发点击。每块砖独立保存配置。"
     fields {
+        id: "holiday_calendar"
+        label: "假期日历"
+        type: CHOICE
+        section: "内容"
+        description: "自动模式保留自定义事件。默认事件按组件语言显示中国或美国的下一个假期。"
+        text_default: "auto"
+        choices {
+            value: "auto"
+            label: "自动"
+            localized_labels { key: "en" value: "Automatic" }
+            localized_labels { key: "zh-TW" value: "自動" }
+        }
+        choices {
+            value: "cn"
+            label: "中国公众假期"
+            localized_labels { key: "en" value: "China public holidays" }
+            localized_labels { key: "zh-TW" value: "中國公眾假期" }
+        }
+        choices {
+            value: "us"
+            label: "美国联邦假日"
+            localized_labels { key: "en" value: "US federal holidays" }
+            localized_labels { key: "zh-TW" value: "美國聯邦假日" }
+        }
+        choices {
+            value: "custom"
+            label: "自定义事件"
+            localized_labels { key: "en" value: "Custom event" }
+            localized_labels { key: "zh-TW" value: "自訂事件" }
+        }
+        localized {
+            key: "en"
+            value {
+                label: "Holiday calendar"
+                section: "Content"
+                description: "Automatic keeps custom events. For the default event it selects China or the US by widget language."
+            }
+        }
+        localized {
+            key: "zh-TW"
+            value {
+                label: "假期日曆"
+                section: "內容"
+                description: "自動模式保留自訂事件。預設事件依元件語言顯示中國或美國的下一個假期。"
+            }
+        }
+    }
+    fields {
         id: "title"
         label: "事件名称"
         type: TEXT

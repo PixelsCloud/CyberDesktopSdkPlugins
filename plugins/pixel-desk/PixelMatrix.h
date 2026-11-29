@@ -3,6 +3,8 @@
 #include "plugins/pixel-desk/PixelDesk.h"
 
 namespace pixeldesk {
+inline constexpr unsigned kSpectrumGridRows = 16;
+
 enum class MatrixForm { Dots, Rods, Radial };
 
 struct MatrixSpec {
@@ -32,12 +34,12 @@ cdsdk::Settings matrixDefaults(const MatrixSpec& spec);
 
 struct MatrixGeometry {
     cybercanvas::Rect artwork, aperture;
-    cybercanvas::Point grid, pitch;
-    double diameter = 0;
+    cybercanvas::Point grid;
+    double pitch = 0, diameter = 0;
     unsigned columns = 0, rows = 0;
 };
 
-MatrixGeometry matrixGeometry(const MatrixSpec& spec, double width, double height);
+MatrixGeometry matrixGeometry(const MatrixSpec& spec, double width, double height, double dpi);
 
 class MatrixRenderer {
 public:

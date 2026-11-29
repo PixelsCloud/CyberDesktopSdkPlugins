@@ -73,7 +73,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/../common/ContentText.cmake")
 add_library(cd_pixel_desk_productivity_core STATIC ProductivityRenderer.cpp DiskRenderer.cpp TimerRenderer.cpp CountdownRenderer.cpp
 )
 target_link_libraries(cd_pixel_desk_productivity_core PUBLIC cd_productivity_core cd_pixel_desk_basic_clock_core cd_mechanical_pixels_core CyberCanvas::Motion
-  PRIVATE cd_productivity_volume nlohmann_json::nlohmann_json cd_content_text d2d1 dwrite windowscodecs ole32 shell32 user32)
+  PRIVATE cd_public_holidays cd_productivity_volume nlohmann_json::nlohmann_json cd_content_text d2d1 dwrite windowscodecs ole32 shell32 user32)
 target_include_directories(cd_pixel_desk_productivity_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/../..")
 target_compile_options(cd_pixel_desk_productivity_core PRIVATE /utf-8 /W4)
 set_target_properties(cd_pixel_desk_productivity_core PROPERTIES MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>"
@@ -300,9 +300,6 @@ foreach(index RANGE 0 ${last})
     list(APPEND extra COMMAND ${CMAKE_COMMAND} -E make_directory "${input}/assets/${grid_directory}"
       COMMAND ${CMAKE_COMMAND} -E copy_if_different "${grid_root}/${grid_file}" "${input}/assets/${grid_file}")
   endforeach()
-  list(APPEND art_dependencies "${CMAKE_CURRENT_SOURCE_DIR}/assets/palette.json")
-  list(APPEND extra COMMAND ${CMAKE_COMMAND} -E copy_if_different
-    "${CMAKE_CURRENT_SOURCE_DIR}/assets/palette.json" "${input}/assets/pixel-palette.json")
   if(family STREQUAL "spring" OR family STREQUAL "chime")
     list(APPEND extra COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CD_PLUGIN_BOX2D_LICENSE}" "${input}/licenses/Box2D-MIT.txt")
     list(APPEND extra COMMAND ${CMAKE_COMMAND} -E copy_if_different
@@ -342,7 +339,7 @@ foreach(index RANGE 0 ${last})
     list(APPEND extra COMMAND ${CMAKE_COMMAND} -E copy_if_different
       "${CD_PLUGIN_SOURCE_ROOT}/plugins/koi-suite/licenses/animal-proc-anim-MIT.txt" "${input}/licenses")
   endif()
-  if(family STREQUAL "precision" OR family STREQUAL "lunar")
+  if(family STREQUAL "precision" OR family STREQUAL "lunar" OR family STREQUAL "countdown")
     list(APPEND extra COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CD_PLUGIN_SOURCE_ROOT}/third_party/sxtwl/LICENSE"
       "${input}/licenses/sxtwl-BSD-3-Clause.txt")
   endif()
@@ -391,7 +388,7 @@ foreach(index RANGE 0 ${last})
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${input}" "$<TARGET_FILE_DIR:${target}>"
     COMMAND $<TARGET_FILE:cd_plugin_package_tool> pack "${input}" "${CMAKE_BINARY_DIR}/pixel-desk-packages/${id}.cdpkg"
     DEPENDS ${target} cd_plugin_package_tool "${CMAKE_CURRENT_SOURCE_DIR}/packages/${folder}/plugin.textproto"
-      ${art_dependencies} VERBATIM)
+      "${CMAKE_CURRENT_SOURCE_DIR}/packages/${folder}/preview.png" ${art_dependencies} VERBATIM)
   list(APPEND packages ${target}_package)
 endforeach()
 add_custom_target(cd_pixel_desk_packages DEPENDS ${packages})

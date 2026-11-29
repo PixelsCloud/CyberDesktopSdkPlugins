@@ -183,7 +183,6 @@
     "plugins/deep-whale/tools",
     "plugins/mecha-desk/tools",
     "plugins/mechanical-desk/tools",
-    "plugins/pixel-desk/tools",
-    "plugins/redline-desk/tools"
+    "plugins/pixel-desk/tools"
   ]
 }

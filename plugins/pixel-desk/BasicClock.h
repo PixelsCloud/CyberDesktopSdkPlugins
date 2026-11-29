@@ -9,6 +9,8 @@
 #include <array>
 #include <filesystem>
 #include <memory>
+#include <span>
+#include <vector>
 
 #include "plugins/clock-suite/Clock.h"
 #include "plugins/clock-suite/FlipClock.h"
@@ -62,6 +64,8 @@ public:
     cdsdk::Settings settings;
     CdResult render(const CdFrame& frame);
     CdResult applySettings(const CdSettingValue* values, uint32_t count);
+    std::vector<uint8_t> saveState() const;
+    CdResult restoreState(std::span<const uint8_t> state);
     void layoutChanged(const CdLayout& layout);
     void setPaused(bool paused);
     void invalidate();

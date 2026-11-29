@@ -24,6 +24,16 @@ namespace pixeldesk {
 using cybercanvas::Canvas;
 using cybercanvas::Rect;
 
+namespace {
+bool wideReadout(const BasicSpec& spec) {
+    return spec.rows == 1 && spec.columns == 4 && (spec.kind == BasicKind::Digital || spec.kind == BasicKind::Lcd);
+}
+
+bool compactTime(const BasicSpec& spec) {
+    return spec.rows == 1 && spec.columns == 2 && (spec.kind == BasicKind::Digital || spec.kind == BasicKind::Lcd);
+}
+}  // namespace
+
 const BasicSpec& basicSpec(std::string_view id) {
     for (const auto& spec : kBasicClocks) {
         if (id == spec.id) {
@@ -46,9 +56,10 @@ cdsdk::Settings basicDefaults(const BasicSpec& spec) {
     auto settings = clockplugin::defaults(spec.clock());
     const CdSettingValue values[]{
         {sizeof(CdSettingValue), CD_SETTING_TOGGLE, "theme_colors", 0},
-        {sizeof(CdSettingValue), CD_SETTING_TOGGLE, "date", spec.kind == BasicKind::Lcd && spec.columns == 4},
-        {sizeof(CdSettingValue), CD_SETTING_TOGGLE, "weekday", 0},
-        {sizeof(CdSettingValue), CD_SETTING_TOGGLE, "seconds", spec.kind == BasicKind::Analog || spec.columns == 4},
+        {sizeof(CdSettingValue), CD_SETTING_TOGGLE, "date", wideReadout(spec)},
+        {sizeof(CdSettingValue), CD_SETTING_TOGGLE, "weekday", wideReadout(spec)},
+        {sizeof(CdSettingValue), CD_SETTING_TOGGLE, "seconds",
+         spec.kind == BasicKind::Analog || spec.columns == 4 || compactTime(spec)},
         {sizeof(CdSettingValue), CD_SETTING_COLOR, "text_color",
          spec.kind == BasicKind::Analog || spec.kind == BasicKind::Lcd ? kInk : kMint},
         {sizeof(CdSettingValue), CD_SETTING_COLOR, "secondary_color",
@@ -185,9 +196,9 @@ struct BasicFace::Impl {
     }
 
     void prepare(double width, double height, double dpi) {
-        const bool strip = spec.columns == 4 && spec.rows == 1 && spec.kind != BasicKind::Analog &&
-                           spec.kind != BasicKind::Flip && std::string_view(spec.folder) != "clock-brick-4x1";
-        const double worldWidth = strip
+        const bool strip =
+            spec.columns == 4 && spec.rows == 1 && spec.kind != BasicKind::Analog && spec.kind != BasicKind::Flip;
+        const double worldWidth = strip && height > 14
                                       ? std::max(spec.visible.width, (width - 14) / (height - 14) * spec.visible.height)
                                       : spec.visible.width;
         extension = worldWidth - spec.visible.width;
@@ -205,49 +216,24 @@ struct BasicFace::Impl {
         if (key == next && owner == canvas.target) {
             return;
         }
-        canvas.renderLayer(
-            plate, {uint32_t(std::ceil(width * dpi)), uint32_t(std::ceil(height * dpi)), dpi}, [&](Canvas& layer) {
-                layer.translate(x, y);
-                layer.scale(scale, scale);
-                if (body) {
-                    if (extension > 0) {
-                        const double cut = spec.image.width * .55;
-                        panelStrip(layer, *body, {0, 0, spec.image.width, spec.image.height},
-                                   spec.image.width + extension, cut, cut);
-                    } else {
-                        layer.imageAligned(*body, {0, 0, spec.image.width, spec.image.height},
-                                           {.fit = cybercanvas::ImageFit::Stretch,
-                                            .clip = false,
-                                            .sampling = cybercanvas::ImageSampling::Nearest});
-                    }
-                }
-                if (spec.kind == BasicKind::Lcd) {
-                    const Rect screen = spec.columns == 2 ? Rect{51, 70, 212, 58} : Rect{115, 67, 347, 59};
-                    layer.box(screen.x, screen.y, screen.width + extension, screen.height, 0, kMint);
-                }
-                if (std::string_view(spec.folder) == "countdown-2x1") {
-                    // Replace the baked dark patches with one flat green
-                    // aperture, preserving the stepped rim and paper.
-                    auto screen = layer.path();
-                    screen.moveTo({158, 85})
-                        .lineTo({283, 85})
-                        .lineTo({283, 89})
-                        .lineTo({289, 89})
-                        .lineTo({289, 149})
-                        .lineTo({283, 149})
-                        .lineTo({283, 154})
-                        .lineTo({168, 154})
-                        .lineTo({168, 149})
-                        .lineTo({161, 149})
-                        .lineTo({161, 139})
-                        .lineTo({158, 139})
-                        .close();
-                    const auto previous = layer.target->GetAntialiasMode();
-                    layer.target->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
-                    layer.fill(screen, 0x244d3bff);
-                    layer.target->SetAntialiasMode(previous);
-                }
-            });
+        canvas.renderLayer(plate, {uint32_t(std::ceil(width * dpi)), uint32_t(std::ceil(height * dpi)), dpi},
+                           [&](Canvas& layer) {
+                               layer.translate(x, y);
+                               layer.scale(scale, scale);
+                               if (body) {
+                                   if (extension > 0) {
+                                       const bool brick = std::string_view(spec.folder) == "clock-brick-4x1";
+                                       const double cut = spec.image.width * (brick ? .47 : .55);
+                                       panelStrip(layer, *body, {0, 0, spec.image.width, spec.image.height},
+                                                  spec.image.width + extension, cut, cut, false, brick ? 336. : 4.);
+                                   } else {
+                                       layer.imageAligned(*body, {0, 0, spec.image.width, spec.image.height},
+                                                          {.fit = cybercanvas::ImageFit::Stretch,
+                                                           .clip = false,
+                                                           .sampling = cybercanvas::ImageSampling::Nearest});
+                                   }
+                               }
+                           });
         key = next;
         owner = canvas.target;
         ++builds;
@@ -321,9 +307,11 @@ bool BasicFace::render(const cdsdk::Settings& settings, clockplugin::Time time, 
             layer.translate(impl_->x, impl_->y);
             layer.scale(impl_->scale, impl_->scale);
             const double fraction = options.sizePercent / 100;
-            const bool lcdDate = spec.kind == BasicKind::Lcd && spec.columns == 4 && options.date;
+            const bool stacked = options.layout == "stacked" || (options.layout == "auto" && spec.columns == 1);
+            const bool inlineInformation = wideReadout(spec) && !stacked;
+            std::wstring weekday;
             std::wstring caption;
-            if (options.date && !lcdDate) {
+            if (options.date && !inlineInformation) {
                 caption = (options.dateFormat == "long" ? std::to_wstring(time.year) + L"-" : L"") +
                           std::to_wstring(time.month) + L"/" + std::to_wstring(time.day);
             }
@@ -331,10 +319,12 @@ bool BasicFace::render(const cdsdk::Settings& settings, clockplugin::Time time, 
                 static constexpr const wchar_t* en[]{L"Sun", L"Mon", L"Tue", L"Wed", L"Thu", L"Fri", L"Sat"};
                 static constexpr const wchar_t* zh[]{L"周日", L"周一", L"周二", L"周三", L"周四", L"周五", L"周六"};
                 static constexpr const wchar_t* zhTW[]{L"週日", L"週一", L"週二", L"週三", L"週四", L"週五", L"週六"};
-                caption += (caption.empty() ? L"" : L" ") +
-                           std::wstring((options.language == "en"      ? en
-                                         : options.language == "zh-TW" ? zhTW
-                                                                       : zh)[std::clamp(time.weekday, 0, 6)]);
+                weekday = (options.language == "en"      ? en
+                           : options.language == "zh-TW" ? zhTW
+                                                         : zh)[std::clamp(time.weekday, 0, 6)];
+                if (!inlineInformation) {
+                    caption += (caption.empty() ? L"" : L" ") + weekday;
+                }
             }
             if (spec.kind == BasicKind::Analog) {
                 const double second = time.second + (options.smooth ? time.millisecond / 1000. : 0);
@@ -380,31 +370,42 @@ bool BasicFace::render(const cdsdk::Settings& settings, clockplugin::Time time, 
                                  captionHeight * .8, secondary);
                     display.height -= captionHeight + 4;
                 }
-                if (lcdDate) {
-                    const std::string date = std::to_string(time.year) + "-" + pair(time.month) + "-" + pair(time.day);
-                    lcd(layer, date, scaled({display.x, display.y, display.width * .44, display.height}, .88),
-                        secondary);
-                    display.x += display.width * .50;
-                    display.width *= .50;
-                }
-                const bool stacked = options.layout == "stacked" || (options.layout == "auto" && spec.columns == 1);
-                const auto digits = [&](std::string text, Rect bounds) {
+                const auto digits = [&](std::string_view text, Rect bounds, uint32_t ink) {
                     if (spec.kind == BasicKind::Lcd) {
-                        lcd(layer, text, bounds, primary);
+                        lcd(layer, text, bounds, ink);
                     } else {
-                        pixelDigits(layer, text, bounds, primary, true);
+                        pixelDigits(layer, text, bounds, ink, true);
                     }
                 };
+                if (inlineInformation && (options.date || options.weekday)) {
+                    const double dateWidth = options.date ? display.width * (options.weekday ? .43 : .48) : 0;
+                    const double weekdayWidth = options.weekday ? display.width * (options.date ? .17 : .29) : 0;
+                    if (options.date) {
+                        const std::string monthDay = pair(time.month) + "-" + pair(time.day);
+                        const auto date =
+                            options.dateFormat == "short" ? monthDay : std::to_string(time.year) + "-" + monthDay;
+                        digits(date, scaled({display.x, display.y, dateWidth, display.height}, .94), secondary);
+                    }
+                    if (options.weekday) {
+                        impl_->label(layer, weekday, {display.x + dateWidth, display.y, weekdayWidth, display.height},
+                                     spec.kind == BasicKind::Lcd ? display.height * .94
+                                                                 : std::min(display.height * .56, weekdayWidth * .38),
+                                     secondary);
+                    }
+                    const double reserved = dateWidth + weekdayWidth + display.width * .025;
+                    display.x += reserved;
+                    display.width -= reserved;
+                }
                 if (stacked) {
                     const double row = display.height / (options.seconds ? 3 : 2);
-                    digits(pair(hour), {display.x, display.y, display.width, row * .88});
-                    digits(pair(time.minute), {display.x, display.y + row, display.width, row * .88});
+                    digits(pair(hour), {display.x, display.y, display.width, row * .88}, primary);
+                    digits(pair(time.minute), {display.x, display.y + row, display.width, row * .88}, primary);
                     if (options.seconds) {
-                        digits(pair(time.second), {display.x, display.y + row * 2, display.width, row * .88});
+                        digits(pair(time.second), {display.x, display.y + row * 2, display.width, row * .88}, primary);
                     }
                 } else {
                     digits(pair(hour) + ":" + pair(time.minute) + (options.seconds ? ":" + pair(time.second) : ""),
-                           display);
+                           display, primary);
                 }
             }
         });
@@ -530,6 +531,31 @@ CdResult BasicClockInstance::applySettings(const CdSettingValue* values, uint32_
                         paused_ ? pausedAt_ : environment_.snapshot().monotonic_ms);
     }
     invalidate();
+    return CD_OK;
+}
+
+std::vector<uint8_t> BasicClockInstance::saveState() const {
+    // The host saves settings separately. This marker distinguishes older clock defaults from saved choices.
+    return compactTime(spec_) || wideReadout(spec_) ? std::vector<uint8_t>{1} : std::vector<uint8_t>{};
+}
+
+CdResult BasicClockInstance::restoreState(std::span<const uint8_t> state) {
+    if (!state.empty()) {
+        return state.size() == 1 && state.front() == 1 && (compactTime(spec_) || wideReadout(spec_))
+                   ? CD_OK
+                   : CD_ERROR_ARGUMENT;
+    }
+    const CdSettingValue seconds{sizeof(CdSettingValue), CD_SETTING_TOGGLE, "seconds", 1};
+    const CdSettingValue information[]{
+        {sizeof(CdSettingValue), CD_SETTING_TOGGLE, "weekday", 1},
+        {sizeof(CdSettingValue), CD_SETTING_TOGGLE, "date", 1},
+    };
+    if (compactTime(spec_)) {
+        return applySettings(&seconds, 1);
+    }
+    if (wideReadout(spec_)) {
+        return applySettings(information, spec_.kind == BasicKind::Digital ? 2 : 1);
+    }
     return CD_OK;
 }
 

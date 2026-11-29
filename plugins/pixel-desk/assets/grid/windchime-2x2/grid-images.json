@@ -15,7 +15,6 @@
             97,
             28
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w72-dpi100"
           ]
@@ -26,7 +25,6 @@
             111,
             32
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w80-dpi100"
           ]
@@ -37,7 +35,6 @@
             117,
             34
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w72-dpi125"
           ]
@@ -48,7 +45,6 @@
             124,
             36
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w88-dpi100"
           ]
@@ -59,7 +55,6 @@
             137,
             40
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w80-dpi125"
           ]
@@ -70,7 +65,6 @@
             146,
             42
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w72-dpi150"
           ]
@@ -81,7 +75,6 @@
             150,
             43
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w88-dpi125"
           ]
@@ -92,7 +85,6 @@
             166,
             48
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w80-dpi150"
           ]
@@ -103,7 +95,6 @@
             185,
             53
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w88-dpi150"
           ]
@@ -114,7 +105,6 @@
             192,
             55
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w80-dpi175"
           ]
@@ -125,7 +115,6 @@
             194,
             56
           ],
-          "pixelUnit": 4,
           "profiles": [
             "w72-dpi200"
           ]
@@ -136,7 +125,6 @@
             212,
             61
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w88-dpi175"
           ]
@@ -147,7 +135,6 @@
             221,
             64
           ],
-          "pixelUnit": 4,
           "profiles": [
             "w80-dpi200"
           ]
@@ -158,7 +145,6 @@
             247,
             71
           ],
-          "pixelUnit": 4,
           "profiles": [
             "w88-dpi200"
           ]
@@ -169,7 +155,6 @@
             312,
             90
           ],
-          "pixelUnit": 1,
           "profiles": [
             "native-fallback"
           ]
@@ -189,7 +174,6 @@
             34,
             44
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w72-dpi100"
           ]
@@ -200,7 +184,6 @@
             39,
             50
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w80-dpi100"
           ]
@@ -211,7 +194,6 @@
             41,
             53
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w72-dpi125"
           ]
@@ -222,7 +204,6 @@
             43,
             56
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w88-dpi100"
           ]
@@ -233,7 +214,6 @@
             48,
             62
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w80-dpi125"
           ]
@@ -244,7 +224,6 @@
             51,
             66
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w72-dpi150"
           ]
@@ -255,7 +234,6 @@
             52,
             68
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w88-dpi125"
           ]
@@ -266,7 +244,6 @@
             58,
             75
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w80-dpi150"
           ]
@@ -277,7 +254,6 @@
             64,
             83
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w88-dpi150"
           ]
@@ -288,7 +264,6 @@
             67,
             87
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w80-dpi175"
           ]
@@ -299,7 +274,6 @@
             73,
             95
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w88-dpi175"
           ]
@@ -310,7 +284,6 @@
             76,
             99
           ],
-          "pixelUnit": 4,
           "profiles": [
             "w80-dpi200"
           ]
@@ -321,7 +294,6 @@
             86,
             111
           ],
-          "pixelUnit": 4,
           "profiles": [
             "w88-dpi200"
           ]
@@ -332,7 +304,6 @@
             280,
             363
           ],
-          "pixelUnit": 1,
           "profiles": [
             "native-fallback"
           ]
@@ -352,7 +323,6 @@
             18,
             44
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w72-dpi100"
           ]
@@ -363,7 +333,6 @@
             21,
             50
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w80-dpi100"
           ]
@@ -374,7 +343,6 @@
             22,
             53
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w72-dpi125"
           ]
@@ -385,7 +353,6 @@
             23,
             56
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w88-dpi100"
           ]
@@ -396,7 +363,6 @@
             26,
             62
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w80-dpi125"
           ]
@@ -407,7 +373,6 @@
             28,
             66
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w72-dpi150"
           ]
@@ -418,7 +383,6 @@
             28,
             68
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w88-dpi125"
           ]
@@ -429,7 +393,6 @@
             31,
             75
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w80-dpi150"
           ]
@@ -440,7 +403,6 @@
             35,
             83
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w88-dpi150"
           ]
@@ -451,7 +413,6 @@
             36,
             87
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w80-dpi175"
           ]
@@ -462,7 +423,6 @@
             40,
             95
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w88-dpi175"
           ]
@@ -473,7 +433,6 @@
             41,
             99
           ],
-          "pixelUnit": 4,
           "profiles": [
             "w80-dpi200"
           ]
@@ -484,7 +443,6 @@
             46,
             111
           ],
-          "pixelUnit": 4,
           "profiles": [
             "w88-dpi200"
           ]
@@ -495,7 +453,6 @@
             110,
             263
           ],
-          "pixelUnit": 1,
           "profiles": [
             "native-fallback"
           ]
@@ -515,7 +472,6 @@
             36,
             44
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w72-dpi100"
           ]
@@ -526,7 +482,6 @@
             41,
             50
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w80-dpi100"
           ]
@@ -537,7 +492,6 @@
             43,
             53
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w72-dpi125"
           ]
@@ -548,7 +502,6 @@
             46,
             56
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w88-dpi100"
           ]
@@ -559,7 +512,6 @@
             51,
             62
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w80-dpi125"
           ]
@@ -570,7 +522,6 @@
             54,
             66
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w72-dpi150"
           ]
@@ -581,7 +532,6 @@
             56,
             68
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w88-dpi125"
           ]
@@ -592,7 +542,6 @@
             61,
             75
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w80-dpi150"
           ]
@@ -603,7 +552,6 @@
             68,
             83
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w88-dpi150"
           ]
@@ -614,7 +562,6 @@
             71,
             87
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w80-dpi175"
           ]
@@ -625,7 +572,6 @@
             78,
             95
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w88-dpi175"
           ]
@@ -636,7 +582,6 @@
             81,
             99
           ],
-          "pixelUnit": 4,
           "profiles": [
             "w80-dpi200"
           ]
@@ -647,7 +592,6 @@
             91,
             111
           ],
-          "pixelUnit": 4,
           "profiles": [
             "w88-dpi200"
           ]
@@ -658,7 +602,6 @@
             248,
             303
           ],
-          "pixelUnit": 1,
           "profiles": [
             "native-fallback"
           ]
@@ -678,7 +621,6 @@
             20,
             44
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w72-dpi100"
           ]
@@ -689,7 +631,6 @@
             23,
             50
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w80-dpi100"
           ]
@@ -700,7 +641,6 @@
             25,
             53
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w72-dpi125"
           ]
@@ -711,7 +651,6 @@
             26,
             56
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w88-dpi100"
           ]
@@ -722,7 +661,6 @@
             29,
             62
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w80-dpi125"
           ]
@@ -733,7 +671,6 @@
             31,
             66
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w72-dpi150"
           ]
@@ -744,7 +681,6 @@
             32,
             68
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w88-dpi125"
           ]
@@ -755,7 +691,6 @@
             35,
             75
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w80-dpi150"
           ]
@@ -766,7 +701,6 @@
             38,
             83
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w88-dpi150"
           ]
@@ -777,7 +711,6 @@
             40,
             87
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w80-dpi175"
           ]
@@ -788,7 +721,6 @@
             44,
             95
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w88-dpi175"
           ]
@@ -799,7 +731,6 @@
             46,
             99
           ],
-          "pixelUnit": 4,
           "profiles": [
             "w80-dpi200"
           ]
@@ -810,7 +741,6 @@
             51,
             111
           ],
-          "pixelUnit": 4,
           "profiles": [
             "w88-dpi200"
           ]
@@ -821,7 +751,6 @@
             114,
             246
           ],
-          "pixelUnit": 1,
           "profiles": [
             "native-fallback"
           ]
@@ -841,7 +770,6 @@
             40,
             44
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w72-dpi100"
           ]
@@ -852,7 +780,6 @@
             46,
             50
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w80-dpi100"
           ]
@@ -863,7 +790,6 @@
             49,
             53
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w72-dpi125"
           ]
@@ -874,7 +800,6 @@
             51,
             56
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w88-dpi100"
           ]
@@ -885,7 +810,6 @@
             57,
             62
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w80-dpi125"
           ]
@@ -896,7 +820,6 @@
             60,
             66
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w72-dpi150"
           ]
@@ -907,7 +830,6 @@
             62,
             68
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w88-dpi125"
           ]
@@ -918,7 +840,6 @@
             69,
             75
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w80-dpi150"
           ]
@@ -929,7 +850,6 @@
             76,
             83
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w88-dpi150"
           ]
@@ -940,7 +860,6 @@
             80,
             87
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w80-dpi175"
           ]
@@ -951,7 +870,6 @@
             87,
             95
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w88-dpi175"
           ]
@@ -962,7 +880,6 @@
             91,
             99
           ],
-          "pixelUnit": 4,
           "profiles": [
             "w80-dpi200"
           ]
@@ -973,7 +890,6 @@
             102,
             111
           ],
-          "pixelUnit": 4,
           "profiles": [
             "w88-dpi200"
           ]
@@ -984,7 +900,6 @@
             281,
             307
           ],
-          "pixelUnit": 1,
           "profiles": [
             "native-fallback"
           ]
@@ -1004,7 +919,6 @@
             18,
             44
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w72-dpi100"
           ]
@@ -1015,7 +929,6 @@
             21,
             50
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w80-dpi100"
           ]
@@ -1026,7 +939,6 @@
             22,
             53
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w72-dpi125"
           ]
@@ -1037,7 +949,6 @@
             23,
             56
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w88-dpi100"
           ]
@@ -1048,7 +959,6 @@
             26,
             62
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w80-dpi125"
           ]
@@ -1059,7 +969,6 @@
             28,
             66
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w72-dpi150"
           ]
@@ -1070,7 +979,6 @@
             28,
             68
           ],
-          "pixelUnit": 2,
           "profiles": [
             "w88-dpi125"
           ]
@@ -1081,7 +989,6 @@
             31,
             75
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w80-dpi150"
           ]
@@ -1092,7 +999,6 @@
             35,
             83
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w88-dpi150"
           ]
@@ -1103,7 +1009,6 @@
             36,
             87
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w80-dpi175"
           ]
@@ -1114,7 +1019,6 @@
             40,
             95
           ],
-          "pixelUnit": 3,
           "profiles": [
             "w88-dpi175"
           ]
@@ -1125,7 +1029,6 @@
             41,
             99
           ],
-          "pixelUnit": 4,
           "profiles": [
             "w80-dpi200"
           ]
@@ -1136,7 +1039,6 @@
             46,
             111
           ],
-          "pixelUnit": 4,
           "profiles": [
             "w88-dpi200"
           ]
@@ -1147,7 +1049,6 @@
             110,
             263
           ],
-          "pixelUnit": 1,
           "profiles": [
             "native-fallback"
           ]

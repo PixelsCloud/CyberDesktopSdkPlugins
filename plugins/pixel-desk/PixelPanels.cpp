@@ -2,7 +2,10 @@
 
 namespace pixeldesk {
 void panelStrip(cybercanvas::Canvas& canvas, const cybercanvas::ImageData& image, cybercanvas::Rect source,
-                double extent, double first, double last, bool vertical) {
+                double extent, double first, double last, bool vertical, double tileLength) {
+    if (!(tileLength > 0)) {
+        return;
+    }
     const double original = vertical ? source.height : source.width;
     const double cross = vertical ? source.width : source.height;
     const double end = extent - (original - last);
@@ -31,8 +34,8 @@ void panelStrip(cybercanvas::Canvas& canvas, const cybercanvas::ImageData& image
             {.fit = cybercanvas::ImageFit::Stretch, .clip = false, .sampling = cybercanvas::ImageSampling::Nearest});
     };
     part(0, 0, first);
-    for (double position = first; position < end; position += 4) {
-        part(first, position, std::min(4., end - position));
+    for (double position = first; position < end; position += tileLength) {
+        part(first, position, std::min(tileLength, end - position));
     }
     part(last, end, original - last);
 }

@@ -68,6 +68,7 @@ private:
     Session& owner_;
 
     void start();
+    void sendSurfaces(bool resize);
     void send(const QJsonObject& message);
     void receive(const QJsonObject& message);
     void fail(const QString& message);
@@ -91,7 +92,7 @@ private:
     State state_ = Empty;
     NativeHandle job_{nullptr, &CloseHandle};
     DesktopHandle desktop_{nullptr, &CloseDesktop};
-    bool counted_ = false, loaded_ = false;
+    bool counted_ = false, loaded_ = false, resizing_ = false, canResize_ = false;
     bool notificationPending_ = false;
     quint64 frames_ = 0, sequence_ = 0;
     double lastCpuMs_ = 0;
@@ -202,6 +203,8 @@ void Session::Impl::stop() {
     lastInputLatencyMs_ = -1;
     state_ = Empty;
     loaded_ = false;
+    resizing_ = false;
+    canResize_ = false;
     server_.close();
     if (socket_) {
         auto* old = socket_.data();
@@ -352,49 +355,63 @@ void Session::Impl::start() {
     process_->start();
 }
 
+void Session::Impl::sendSurfaces(bool resize) {
+    NativeHandle child(OpenProcess(PROCESS_DUP_HANDLE, FALSE, DWORD(process_->processId())), &CloseHandle);
+    if (!child) {
+        fail("Cannot transfer GPU surfaces");
+        return;
+    }
+    std::array<std::uint64_t, 3> duplicates{};
+    if (!surfaces_.duplicateHandles(child.get(), duplicates)) {
+        fail(QString::fromStdString(surfaces_.error()));
+        return;
+    }
+    QJsonArray handles;
+    for (auto handle : duplicates) {
+        handles.append(QString::number(handle));
+    }
+    Microsoft::WRL::ComPtr<IDXGIDevice> dxgi;
+    Microsoft::WRL::ComPtr<IDXGIAdapter> adapter;
+    DXGI_ADAPTER_DESC desc{};
+    if (FAILED(device_.As(&dxgi)) || FAILED(dxgi->GetAdapter(&adapter)) || FAILED(adapter->GetDesc(&desc))) {
+        fail("Cannot identify render adapter");
+        return;
+    }
+    send({{"type", resize ? "resize" : "load"},
+          {"root", root_},
+          {"width", size_.width()},
+          {"height", size_.height()},
+          {"handles", handles},
+          {"adapterLow", double(desc.AdapterLuid.LowPart)},
+          {"adapterHigh", double(desc.AdapterLuid.HighPart)},
+          {"options", options_},
+          {"fault", owner_.injectedFault}});
+}
+
 void Session::Impl::receive(const QJsonObject& message) {
     if (state_ == Failed || !process_) {
         return;
     }
     const auto type = message.value("type").toString();
     if (type == "hello" && !loaded_ && message.value("version").toInt() == kProtocolVersion) {
-        NativeHandle child(OpenProcess(PROCESS_DUP_HANDLE, FALSE, DWORD(process_->processId())), &CloseHandle);
-        if (!child) {
-            fail("Cannot transfer GPU surfaces");
-            return;
-        }
-        std::array<std::uint64_t, 3> duplicates{};
-        if (!surfaces_.duplicateHandles(child.get(), duplicates)) {
-            fail(QString::fromStdString(surfaces_.error()));
-            return;
-        }
-        QJsonArray handles;
-        for (auto handle : duplicates) {
-            handles.append(QString::number(handle));
-        }
-        Microsoft::WRL::ComPtr<IDXGIDevice> dxgi;
-        Microsoft::WRL::ComPtr<IDXGIAdapter> adapter;
-        DXGI_ADAPTER_DESC desc{};
-        if (FAILED(device_.As(&dxgi)) || FAILED(dxgi->GetAdapter(&adapter)) || FAILED(adapter->GetDesc(&desc))) {
-            fail("Cannot identify render adapter");
-            return;
-        }
-        send({{"type", "load"},
-              {"root", root_},
-              {"width", size_.width()},
-              {"height", size_.height()},
-              {"handles", handles},
-              {"adapterLow", double(desc.AdapterLuid.LowPart)},
-              {"adapterHigh", double(desc.AdapterLuid.HighPart)},
-              {"options", options_},
-              {"fault", owner_.injectedFault}});
+        canResize_ = message.value("canResize").toBool();
+        sendSurfaces(false);
+    } else if (type == "resized" && resizing_) {
+        resizing_ = false;
+        progress_.restart();
+        publish();
     } else if (type == "progress" && state_ == Loading) {
         progress_.restart();
     } else if (type == "ready" && state_ == Loading) {
         information_ = message;
         loaded_ = true;
         progress_.restart();
+        publish();
     } else if (type == "frame" && loaded_) {
+        // Socket order makes "resized" a barrier between old and new slots.
+        if (resizing_) {
+            return;
+        }
         const int index = message.value("slot").toInt(-1);
         bool valid = false;
         const auto sequence = message.value("sequence").toString().toULongLong(&valid);
@@ -428,16 +445,47 @@ ID3D11ShaderResourceView* Session::Impl::texture(ID3D11Device* device, ID3D11Dev
         return nullptr;
     }
     if (device_.Get() != device || size_ != size) {
-        stop();
-        clearSurfaces();
+        bool reuse = device_.Get() == device;
+        if (!reuse && device_ && SUCCEEDED(device_->GetDeviceRemovedReason())) {
+            const auto adapterId = [](ID3D11Device* value, LUID& id) {
+                Microsoft::WRL::ComPtr<IDXGIDevice> dxgi;
+                Microsoft::WRL::ComPtr<IDXGIAdapter> adapter;
+                DXGI_ADAPTER_DESC desc{};
+                if (FAILED(value->QueryInterface(IID_PPV_ARGS(&dxgi))) || FAILED(dxgi->GetAdapter(&adapter)) ||
+                    FAILED(adapter->GetDesc(&desc))) {
+                    return false;
+                }
+                id = desc.AdapterLuid;
+                return true;
+            };
+            LUID previous{}, next{};
+            reuse = adapterId(device_.Get(), previous) && adapterId(device, next) && previous.LowPart == next.LowPart &&
+                    previous.HighPart == next.HighPart;
+        }
+        if (reuse && (!loaded_ || resizing_)) {
+            return nullptr;
+        }
+        reuse = reuse && canResize_;
+        if (!reuse) {
+            stop();
+            clearSurfaces();
+            sequence_ = 0;
+        }
         device_ = device;
         size_ = size;
-        sequence_ = 0;
         if (!surfaces_.reset(device, size.width(), size.height(), DXGI_FORMAT_R8G8B8A8_UNORM)) {
             fail(QString::fromStdString(surfaces_.error()));
             return nullptr;
         }
-        start();
+        if (reuse) {
+            resizing_ = true;
+            state_ = Loading;
+            progress_.restart();
+            total_.restart();
+            sendSurfaces(true);
+        } else {
+            start();
+        }
     }
     const auto adoption = surfaces_.adopt(context);
     if (adoption.failed) {

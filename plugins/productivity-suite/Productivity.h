@@ -46,6 +46,8 @@ struct Data {
     std::vector<Task> tasks;
     std::vector<Article> articles;
     std::string source, error;
+    std::wstring holidayTitle;
+    std::string holidayDate;
     uint64_t copiedUntil = 0;
     std::array<double, 2> needles{-1, -1};
 };

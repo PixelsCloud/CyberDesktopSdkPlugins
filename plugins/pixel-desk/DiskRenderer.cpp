@@ -172,11 +172,8 @@ bool DiskFace::render(const cdsdk::Settings& settings, const productivity::Data&
                 }
             } else {
                 impl_->label(layer, productivity::wide(settings.at("drive").text.substr(0, 2)), {64, 64, 80, 51}, 39);
-                const auto used = usage ? pixelBytes(usage->used, false, usage->total) : ByteLabel{"--", L""};
-                const auto total = usage ? pixelBytes(usage->total) : ByteLabel{"--", L""};
-                pixelDigits(layer, used.number, {68, 223, 93, 32}, kCream);
-                impl_->label(layer, L"/ " + productivity::wide(total.number) + L" " + total.unit, {165, 222, 146, 34},
-                             28);
+                const auto capacity = usage ? pixelDiskCapacity(usage->used, usage->total) : "--/--";
+                pixelDigits(layer, capacity, {65, 223, 238, 32}, kCream);
                 const double fraction =
                     usage ? std::clamp(data.needles[0] >= 0 ? data.needles[0] : usage->fraction, 0., 1.) : 0;
                 for (unsigned i = 0; i < 20; ++i) {

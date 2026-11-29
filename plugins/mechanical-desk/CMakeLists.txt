@@ -10,7 +10,7 @@ add_library(cd_mechanical_desk_runtime SHARED Runtime.cpp Skin.cpp BasicClock.cp
 target_compile_definitions(cd_mechanical_desk_runtime PRIVATE CD_MECHANICAL_DESK_RUNTIME_BUILD)
 target_include_directories(cd_mechanical_desk_runtime PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../widget-suite")
 target_link_libraries(cd_mechanical_desk_runtime PRIVATE cd_clock_core cd_productivity_core cd_widget_core cd_koi_core
-  cd_ambience_core cd_physics_toys_core cd_brick_clock_core cd_lunar_calendar nlohmann_json::nlohmann_json)
+  cd_ambience_core cd_physics_toys_core cd_brick_clock_core cd_public_holidays cd_lunar_calendar nlohmann_json::nlohmann_json)
 target_compile_options(cd_mechanical_desk_runtime PRIVATE /utf-8 /W4)
 set_target_properties(cd_mechanical_desk_runtime PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}" OUTPUT_NAME cyber_mechanical_desk_runtime
   MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)

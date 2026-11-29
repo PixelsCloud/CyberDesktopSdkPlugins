@@ -1,16 +1,14 @@
 """Export Pixel Desk layers from bounded production-host decode traces.
 
-Requires Pillow. Originals are retained. Each output uses the shared 32-color
-palette, binary alpha, nearest sampling and uniformly sized physical pixel blocks.
+Requires Pillow. Resize the authored PNG directly to each physical display size.
 """
 
 import argparse
 from collections import defaultdict
 import json
-import math
 from pathlib import Path
 
-from PIL import Image, PngImagePlugin
+from PIL import Image
 
 
 SDK = Path(__file__).resolve().parents[3]
@@ -28,24 +26,6 @@ def runtime_files(item):
     if item["folder"] == "weather-4x2":
         files["city.png"] = SUITE / "assets/weather-scene/city.png"
     return files
-
-
-def render(source, size, unit, palette):
-    width, height = size
-    columns, rows = max(1, width // unit), max(1, height // unit)
-    # Fit without distorting the retained silhouette; transparent padding absorbs
-    # the final partial block rather than stretching alternate columns/rows.
-    scale = min(columns / source.width, rows / source.height)
-    small = source.resize((max(1, round(source.width * scale)), max(1, round(source.height * scale))),
-                          Image.Resampling.NEAREST)
-    colors = small.convert("RGB").quantize(palette=palette, dither=Image.Dither.NONE).convert("RGBA")
-    colors.putalpha(small.getchannel("A").point(lambda alpha: 255 if alpha >= 128 else 0))
-    colors.paste((0, 0, 0, 0), (0, 0, colors.width, colors.height),
-                 small.getchannel("A").point(lambda alpha: 255 if alpha < 128 else 0))
-    blocks = colors.resize((colors.width * unit, colors.height * unit), Image.Resampling.NEAREST)
-    result = Image.new("RGBA", size)
-    result.paste(blocks, ((width - blocks.width) // 2, (height - blocks.height) // 2))
-    return result
 
 
 def main():
@@ -77,20 +57,12 @@ def main():
                 if identity not in items or name not in runtime_files(items[identity]):
                     continue
                 key = (resource["width"], resource["height"])
-                current = requests[(identity, name)].setdefault(key, {"dpi": profile["dpi"], "profiles": set()})
-                current["dpi"] = min(current["dpi"], profile["dpi"])
-                current["profiles"].add(f"w{profile['preset']}-dpi{round(profile['dpi'] * 100)}")
+                profiles = requests[(identity, name)].setdefault(key, set())
+                profiles.add(f"w{profile['preset']}-dpi{round(profile['dpi'] * 100)}")
 
     observed = {identity for identity, _ in requests}
     if observed != set(items):
         raise ValueError(f"Incomplete component image capture: {sorted(set(items) - observed)}")
-    color_list = load(SUITE / "assets/palette.json")["colors"]
-    if len(color_list) != 32 or len(set(color_list)) != 32:
-        raise ValueError("Pixel Desk needs exactly 32 distinct opaque palette colors")
-    rgb = [tuple(bytes.fromhex(color.lstrip("#"))) for color in color_list]
-    palette = Image.new("P", (1, 1))
-    palette.putpalette([channel for color in rgb + [rgb[0]] * 224 for channel in color])
-    allowed = {(*color, 255) for color in rgb}
     exported, entries, total_bytes, used_originals = 0, [], 0, set()
     for item in catalog:
         bundle = SUITE / "assets/grid" / item["folder"]
@@ -104,26 +76,18 @@ def main():
             with Image.open(original) as image:
                 source = image.convert("RGBA")
             sizes = requests[(item["id"], name)]
-            # A native-size palette master covers optional species, pause states
-            # and future DPI profiles without falling back to unnormalized colors.
-            sizes.setdefault(source.size, {"dpi": .5, "profiles": {"native-fallback"}})
+            # Keep a native-size entry for optional species and pause states.
+            sizes.setdefault(source.size, {"native-fallback"})
             variants = []
-            for size, profile in sorted(sizes.items()):
-                unit = max(1, math.floor(2 * profile["dpi"]))
-                output = render(source, size, unit, palette)
-                colors = output.getcolors(output.width * output.height)
-                if any(alpha not in (0, 255) or (alpha == 255 and color not in allowed)
-                       for _, color in colors for alpha in [color[3]]):
-                    raise ValueError(f"Invalid pixel palette/alpha: {name}")
+            for size, profiles in sorted(sizes.items()):
+                output = source.resize(size, Image.Resampling.NEAREST)
                 relative = Path("grid-images") / Path(name).stem / f"{size[0]}x{size[1]}.png"
                 target = bundle / relative
                 target.parent.mkdir(parents=True, exist_ok=True)
-                metadata = PngImagePlugin.PngInfo()
-                metadata.add_text("CyberDesktopPixelUnit", str(unit))
-                output.save(target, optimize=True, pnginfo=metadata)
+                output.save(target, optimize=True)
                 total_bytes += target.stat().st_size
-                variants.append({"file": relative.as_posix(), "size": list(size), "pixelUnit": unit,
-                                 "profiles": sorted(profile["profiles"])})
+                variants.append({"file": relative.as_posix(), "size": list(size),
+                                 "profiles": sorted(profiles)})
                 entries.append({"source": f"{item['id']}/assets/{name}", "region": [0, 0, 0, 0],
                                 "edge": max(size), "size": list(size), "sampling": "nearest"})
                 exported += 1
@@ -131,7 +95,7 @@ def main():
         bundle.mkdir(parents=True, exist_ok=True)
         (bundle / "grid-images.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     summary = {"components": len(catalog), "originalImages": len(used_originals), "exportedImages": exported,
-               "exportedBytes": total_bytes, "paletteColors": 32, "alpha": [0, 255]}
+               "exportedBytes": total_bytes}
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.requests.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")

@@ -57,7 +57,10 @@ bool BrickInstance::synchronize(bool animate) {
     }
     lastSecond_ = second;
     const auto time = cdsdk::Environment::localTime(environment);
-    return model_.setTime(time.tm_hour, time.tm_min, time.tm_sec, animate);
+    const auto date = std::chrono::year{time.tm_year + 1900} / (time.tm_mon + 1) / time.tm_mday;
+    const bool dateChanged = date_ != date;
+    date_ = date;
+    return model_.setTime(time.tm_hour, time.tm_min, time.tm_sec, animate) || dateChanged;
 }
 
 void BrickInstance::schedule() {
@@ -77,14 +80,17 @@ CdResult BrickInstance::render(const CdFrame& frame) {
     model_.consumeBackground();
     updates_.beginFrame();
     redraw_.beginFrame();
-    return drawPixelBrick(renderer_, model_, settings, frame, safe_) ? CD_OK : CD_ERROR_ARGUMENT;
+    return drawPixelBrick(renderer_, model_, settings, frame, safe_, date_) ? CD_OK : CD_ERROR_ARGUMENT;
 }
 
 void BrickInstance::input(const CdInput& input) {
-    if (safe_.width <= 12 || safe_.height <= 12) {
+    const double inset = kOuterInset + 1;
+    if (safe_.width <= 2 * inset || safe_.height <= 2 * inset) {
         return;
     }
-    const auto bounds = fitBody(safe_.width, safe_.height, kPixelBrick.visible.width, kPixelBrick.visible.height);
+    const double worldWidth = std::max(
+        kPixelBrick.visible.width, (safe_.width - 2 * inset) / (safe_.height - 2 * inset) * kPixelBrick.visible.height);
+    const auto bounds = fitBody(safe_.width, safe_.height, worldWidth, kPixelBrick.visible.height);
     const double x = input.x - safe_.x, y = input.y - safe_.y;
     if (x < bounds.x || y < bounds.y || x > bounds.x + bounds.width || y > bounds.y + bounds.height) {
         return;
