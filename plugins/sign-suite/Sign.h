@@ -59,8 +59,6 @@ public:
 private:
     static uint32_t interval(const cdsdk::Settings& settings);
 
-    void plate(double damage);
-
     void lamp(double x, double y, double w, double h, uint32_t ink, double power, double glow);
 
     void paint(double width, double height);
@@ -70,6 +68,5 @@ private:
     cdsdk::UpdateLoop updates_;
     CdRect safe_{};
     double seconds_ = 0;
-    bool minimal_ = false;
 };
 }  // namespace neon

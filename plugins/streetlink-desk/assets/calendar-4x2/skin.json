@@ -66,5 +66,9 @@
     }
   },
   "armour": [],
-  "actuators": []
+  "actuators": [],
+  "colors": {
+    "selection": 15200255,
+    "selectionInk": 135403007
+  }
 }

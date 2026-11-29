@@ -104,6 +104,7 @@ settings_page {
         id: "seconds"
         label: "显示秒数 / 秒针"
         type: TOGGLE
+        bool_default: true
         section: "时间"
         localized {
             key: "en"

@@ -819,13 +819,13 @@
     "rows": 1,
     "order": 28,
     "id": "com.cyberdesktop.streetlink.player.4x1",
-    "sourceSha256": "917a86699a3a33a7350c733d11e4697362b7e8a02f5347fc0d64273b89fa1d9c",
-    "sourceFile": "art/28-player-4x1.png",
+    "sourceSha256": "c86e6567f24c27c213e46915317745166b42c7425075deb370da2dc8bfa9566d",
+    "sourceFile": "art/player-4x1-street-terminal.png",
     "sourceBounds": [
-      42,
-      129,
-      2098,
-      465
+      16,
+      23,
+      2140,
+      672
     ],
     "sourceImageSize": [
       2172,
@@ -879,17 +879,17 @@
     "rows": 2,
     "order": 30,
     "id": "com.cyberdesktop.streetlink.player.4x2",
-    "sourceSha256": "5fedc40b9c1489d0840b472a0ba68d46aeaee7f10da6313ef76cc25cb37730d4",
-    "sourceFile": "art/30-player-4x2.png",
+    "sourceSha256": "38f4993c5a2caedd92bcbb095a0413c19e62add941b6f499e759aee534ff0a7c",
+    "sourceFile": "art/player-4x2-street-terminal.png",
     "sourceBounds": [
-      64,
-      207,
-      1476,
-      627
+      11,
+      11,
+      1623,
+      882
     ],
     "sourceImageSize": [
-      1605,
-      980
+      1645,
+      956
     ],
     "native": [
       320,
@@ -1029,17 +1029,17 @@
     "rows": 1,
     "order": 35,
     "id": "com.cyberdesktop.streetlink.music.matrix.square.8x1",
-    "sourceSha256": "6fc75bde0bd8f9a5a6c30a159006bf6c138b507475acbdbefc83408d449ac6a3",
-    "sourceFile": "art/35-music-matrix-square-8x1.png",
+    "sourceSha256": "299009c5c0840fa154ab0dc8cfc2a18f3f3e6d83456e6491c5d5b8263256aadd",
+    "sourceFile": "art/33-music-matrix-square-6x1.png",
     "sourceBounds": [
-      28,
-      253,
-      2112,
-      209
+      21,
+      255,
+      1737,
+      376
     ],
     "sourceImageSize": [
-      2172,
-      724
+      1774,
+      887
     ],
     "native": [
       640,
@@ -1059,17 +1059,17 @@
     "rows": 1,
     "order": 36,
     "id": "com.cyberdesktop.streetlink.music.matrix.round.8x1",
-    "sourceSha256": "652ff20be487ba2fb32073abef9f336eb117763df28b5d31eaadb96c1cfb3afd",
-    "sourceFile": "art/36-music-matrix-round-8x1.png",
+    "sourceSha256": "ce5eec39acb854ae83c423e75df351fc47ee2bbd40886b1342ce15489dd62be1",
+    "sourceFile": "art/34-music-matrix-round-6x1.png",
     "sourceBounds": [
-      10,
-      272,
-      2155,
-      205
+      53,
+      321,
+      1679,
+      312
     ],
     "sourceImageSize": [
-      2172,
-      724
+      1774,
+      887
     ],
     "native": [
       640,
@@ -1227,7 +1227,7 @@
     ],
     "minimumInset": 6,
     "samplingInset": 7,
-    "status": "native-verification"
+    "status": "retired"
   },
   {
     "key": "sign-4x1",
@@ -1977,7 +1977,7 @@
     ],
     "minimumInset": 6,
     "samplingInset": 7,
-    "status": "native-verification"
+    "status": "retired"
   },
   {
     "key": "countdown-4x1",

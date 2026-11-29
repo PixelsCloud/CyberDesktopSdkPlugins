@@ -566,8 +566,12 @@ for order, (key, points) in APERTURES.items():
     REGIONS[order][key] = [min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)]
 
 
+# The wide dot matrices extend the centre rail of their matching six-cell housing.
+MATRIX_HOUSING_ORDER = {35: 33, 36: 34}
+
+
 def registration(entry, artwork, reference):
-    order = entry["order"]
+    order = MATRIX_HOUSING_ORDER.get(entry["order"], entry["order"])
     width, height = entry["native"]
     bx, by, bw, bh = artwork["bounds"]
     scale = min((width - 14) / bw, (height - 14) / bh)
@@ -682,6 +686,8 @@ def registration(entry, artwork, reference):
             result["styles"]["artist"] = dict(size=12, color=0xD8E9EFFF, minimumSize=11, overflow="ellipsis")
     if order == 13:
         result["styles"]["title"].update(size=22, minimumSize=18)
+    if 31 <= order <= 36:
+        result["spectrumRows"] = 10
     if 31 <= order <= 38 or order in (49, 50):
         result["defaults"].update(
             color=0x00E7EFFF, color_middle=0x00E7EFFF, color_top=0x00E7EFFF, peak_color=0xF4CE38FF

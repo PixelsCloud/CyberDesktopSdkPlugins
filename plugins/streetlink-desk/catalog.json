@@ -408,18 +408,6 @@
     "nativePhysics": true
   },
   {
-    "id": "com.cyberdesktop.streetlink.windchime.2x2",
-    "folder": "windchime-2x2",
-    "name": "磁浮共振节点",
-    "columns": 2,
-    "rows": 2,
-    "family": "chime",
-    "sourceId": "com.cyberdesktop.physics.windchime.mechanical.2x2",
-    "kind": 0,
-    "nativeClock": false,
-    "nativePhysics": false
-  },
-  {
     "id": "com.cyberdesktop.streetlink.sign.4x1",
     "folder": "sign-4x1",
     "name": "街区信息牌",
@@ -632,18 +620,6 @@
     "family": "brick",
     "sourceId": "com.cyberdesktop.clock.brick.1x4",
     "kind": 0,
-    "nativeClock": false,
-    "nativePhysics": false
-  },
-  {
-    "id": "com.cyberdesktop.streetlink.countdown.2x1",
-    "folder": "countdown-2x1",
-    "name": "事件接近节点",
-    "columns": 2,
-    "rows": 1,
-    "family": "productivity",
-    "sourceId": "com.cyberdesktop.countdown.1x2",
-    "kind": 2,
     "nativeClock": false,
     "nativePhysics": false
   },

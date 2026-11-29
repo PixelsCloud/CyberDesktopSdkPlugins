@@ -15,15 +15,9 @@
     ],
     "readout0": [
       27.440000000000005,
-      38.44005305039788,
-      71.53999999999999,
-      22.54189655172414
-    ],
-    "footer0": [
-      106.28000000000002,
-      47.68801061007957,
-      11.68,
-      11.559946949602123
+      37.86205570291777,
+      93.44,
+      25.43188328912467
     ]
   },
   "layers": [
@@ -49,7 +43,8 @@
     "text_color": 4093180671,
     "secondary_color": 15200255,
     "seconds_color": 15200255,
-    "font_family": "Chakra Petch"
+    "font_family": "Chakra Petch",
+    "seconds": 1
   },
   "palette": "terminal",
   "screens": [
@@ -61,12 +56,6 @@
     ]
   ],
   "styles": {
-    "footer0": {
-      "size": 13,
-      "color": 3639209983,
-      "minimumSize": 11,
-      "overflow": "optional"
-    },
     "readout0": {
       "size": 19.16061206896552,
       "color": 4093180671,

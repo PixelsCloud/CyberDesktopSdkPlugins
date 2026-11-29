@@ -1,12 +1,12 @@
 id: "com.cyberdesktop.neon.sign.1x4"
-name: "像素霓虹招牌 · 简洁 4×1"
+name: "像素霓虹招牌"
 version: "1.1.0"
 author: "CyberDesk"
 abi_version: 1
 entry: "plugin.dll"
 preview: "preview.png"
 content_padding: 0
-description: "1×4 简洁像素招牌：CyberDesktop 霓虹文字、轻薄底板与六种可选动画。"
+description: "4×1 简洁像素招牌：CyberDesktop 霓虹文字、轻薄底板与六种可选动画。"
 footprint_rules { topology: RECT min_cells: 4 max_cells: 4 max_columns: 4 max_rows: 1 }
 layouts {
     id: "1x4"
@@ -225,3 +225,4 @@ settings_page {
 tags: "赛博朋克"
 tags: "科技"
 tags: "点阵"
+tags: "简约"

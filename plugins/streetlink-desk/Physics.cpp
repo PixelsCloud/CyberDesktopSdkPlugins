@@ -27,6 +27,45 @@ using cybercanvas::Point;
 using cybercanvas::Rect;
 constexpr double kUnits = 20;
 
+void drawPlatter(cybercanvas::Canvas& canvas, Rect disc, size_t index, double elapsed,
+                 const std::array<double, 24>& spectrum, double beatAge) {
+    const double cx = disc.x + disc.width * .5, cy = disc.y + disc.height * .5;
+    const double rx = disc.width * .5, ry = disc.height * .5;
+    const uint32_t color = index ? 0xffca5900u : 0x37ecff00u;
+    const double direction = index ? -1. : 1.;
+    const auto point = [&](double angle, double radius) -> Point {
+        return {cx + rx * radius * std::cos(angle), cy + ry * radius * std::sin(angle)};
+    };
+    // Leave the brushed metal visible through the two counter-rotating tracks.
+    for (double radius : {.37, .71, .96}) {
+        canvas.oval(cx, cy, rx * radius, ry * radius, color | 0x42, .55);
+    }
+    for (size_t i = 0; i < spectrum.size(); ++i) {
+        const double angle = i * 2 * std::numbers::pi / spectrum.size() + direction * elapsed * .32;
+        const double level = spectrum[index ? spectrum.size() - 1 - i : i];
+        const auto inner = point(angle, .87 - .21 * level);
+        const auto outer = point(angle, .92 + .06 * level);
+        canvas.line(inner.x, inner.y, outer.x, outer.y, color | uint32_t(66 + 175 * level), 1.);
+    }
+    for (unsigned arm = 0; arm < 3; ++arm) {
+        const double head = direction * elapsed * (1.1 + arm * .18) + arm * 2 * std::numbers::pi / 3;
+        const double radius = .31 + .20 * arm;
+        auto previous = point(head, radius);
+        canvas.oval(previous.x, previous.y, 1.55, 1.1, color | 0xf5);
+        for (unsigned tail = 1; tail <= 8; ++tail) {
+            const auto next = point(head - direction * tail * .13, radius - tail * .013);
+            canvas.line(previous.x, previous.y, next.x, next.y, color | (188 - 20 * tail), 1.);
+            previous = next;
+        }
+    }
+    if (beatAge >= 0 && beatAge < .55) {
+        const double progress = beatAge / .55;
+        const double radius = .14 + .81 * progress;
+        canvas.oval(cx, cy, rx * radius, ry * radius, color | uint32_t(170 * (1 - progress)), .95);
+    }
+    canvas.oval(cx, cy, rx * .075, ry * .075, color | 0xce, 1.);
+}
+
 cdsdk::Settings defaults(bool clock) {
     cdsdk::Settings result{{"show_background", CD_SETTING_TOGGLE, 1},
                            {"running", CD_SETTING_TOGGLE, 1},
@@ -247,7 +286,9 @@ Physics::~Physics() = default;
 
 CdResult Physics::render(const CdFrame& frame) {
     auto& s = *impl_;
-    s.consumeBackground();
+    if (s.running()) {
+        s.consumeBackground();
+    }
     s.redraw.beginFrame();
     s.updates.beginFrame();
     s.skin.appearance(settings);
@@ -262,9 +303,8 @@ CdResult Physics::render(const CdFrame& frame) {
             c.stroke(path, 0x00c7ce88, {.width = .7});
         }
         if (!s.clock) {
-            for (const auto r : s.chambers) {
-                c.oval(r.x + r.width / 2, r.y + r.height / 2, r.width / 2, r.height / 2, 0x081b20ff);
-                c.oval(r.x + r.width / 2, r.y + r.height / 2, r.width * .25, r.height * .25, 0x00dce966, .6);
+            for (size_t i = 0; i < s.chambers.size(); ++i) {
+                drawPlatter(c, s.chambers[i], i, s.elapsed, s.spectrum, s.lastBeat >= 0 ? s.elapsed - s.lastBeat : -1.);
             }
         }
         s.sprites.begin(c, 3.5, 0);

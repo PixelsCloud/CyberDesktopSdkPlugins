@@ -41,6 +41,7 @@ public:
     uint64_t cacheBuilds() const;
     void input(const CdInput& event);
     void cancelInput();
+    void arrange(CdRect safe);
     void controls(CdRect safe, const std::vector<cdsdk::Controls::Item>& items);
     Rect region(std::string_view name) const;
     Point reflow(Point point) const;
@@ -58,6 +59,7 @@ public:
     void metric(Canvas& canvas, const std::wstring& value, const std::wstring& unit, Rect bounds, double valueSize = 20,
                 double unitSize = 12, uint32_t ink = kInk);
     void button(Canvas& canvas, Rect bounds, std::string_view icon, bool selected = false, bool enabled = true);
+    void controlButton(Canvas& canvas, uint32_t id, std::string_view icon);
     void icon(Canvas& canvas, Rect bounds, std::string_view icon, uint32_t ink = kIvory);
     void weather(Canvas& canvas, Rect bounds, std::string_view name, std::string_view slot);
     void progress(Canvas& canvas, Rect bounds, double fraction);
@@ -69,7 +71,7 @@ public:
                     std::string_view pivot = {});
     Rect worldRegion(std::string_view name, Size world) const;
     void gauge(Canvas& canvas, Rect bounds, double fraction, const std::wstring& value, const std::wstring& title = {},
-               uint32_t accent = kRuby);
+               uint32_t accent = kRuby, Rect heading = {});
     void clear(Canvas& canvas, Rect bounds, uint32_t color = kInk, bool force = false);
     Size size() const;
     unsigned columns() const;

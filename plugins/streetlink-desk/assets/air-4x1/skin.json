@@ -70,5 +70,6 @@
     ],
     "inset": 7,
     "preserveEndcaps": true
-  }
+  },
+  "textOnlyMetrics": true
 }

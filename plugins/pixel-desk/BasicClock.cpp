@@ -130,6 +130,102 @@ void flipDigit(Canvas& layer, const clockplugin::FlipValue& value, bool tens, Re
     layer.line(area.x, middle, area.x + area.width, middle, 0x14242ecc, 1);
 }
 
+// The outer bars use the same seven segments as the time. Interior strokes
+// distinguish letters such as M, N and W at the native clock size.
+void weekdayLcd(Canvas& layer, int weekday, Rect area, uint32_t color) {
+    static constexpr std::array<std::string_view, 7> days{"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
+
+    enum Segment {
+        Top,
+        UpperRight,
+        LowerRight,
+        Bottom,
+        LowerLeft,
+        UpperLeft,
+        Middle,
+        Center,
+        UpperLeftDiagonal,
+        UpperRightDiagonal,
+        LowerLeftDiagonal,
+        LowerRightDiagonal,
+        ShortTop,
+        UpperBevel,
+        RightStem,
+        LowerBevel,
+        ShortBottom
+    };
+
+    static constexpr std::array<std::array<double, 4>, 17> strokes{{{.12, .07, .88, .07},
+                                                                    {.93, .16, .93, .92},
+                                                                    {.93, 1.08, .93, 1.84},
+                                                                    {.12, 1.93, .88, 1.93},
+                                                                    {.07, 1.08, .07, 1.84},
+                                                                    {.07, .16, .07, .92},
+                                                                    {.12, 1, .88, 1},
+                                                                    {.5, .16, .5, 1.84},
+                                                                    {.10, .16, .50, 1},
+                                                                    {.90, .16, .50, 1},
+                                                                    {.10, 1.84, .50, 1},
+                                                                    {.90, 1.84, .50, 1},
+                                                                    {.12, .07, .57, .07},
+                                                                    {.60, .10, .93, .40},
+                                                                    {.93, .45, .93, 1.55},
+                                                                    {.93, 1.60, .60, 1.90},
+                                                                    {.12, 1.93, .57, 1.93}}};
+    const auto outer =
+        (1 << Top) | (1 << Bottom) | (1 << UpperLeft) | (1 << LowerLeft) | (1 << UpperRight) | (1 << LowerRight);
+    const auto sides = outer & ~(1 << Top) & ~(1 << Bottom);
+    const auto mask = [&](char letter) -> unsigned {
+        switch (letter) {
+            case 'A':
+                return (outer & ~(1 << Bottom)) | (1 << Middle);
+            case 'D':
+                return (1 << UpperLeft) | (1 << LowerLeft) | (1 << ShortTop) | (1 << UpperBevel) | (1 << RightStem) |
+                       (1 << LowerBevel) | (1 << ShortBottom);
+            case 'O':
+                return outer;
+            case 'E':
+                return (1 << Top) | (1 << UpperLeft) | (1 << Middle) | (1 << LowerLeft) | (1 << Bottom);
+            case 'F':
+                return (1 << Top) | (1 << UpperLeft) | (1 << Middle) | (1 << LowerLeft);
+            case 'H':
+                return sides | (1 << Middle);
+            case 'I':
+                return (1 << Top) | (1 << Center) | (1 << Bottom);
+            case 'M':
+                return sides | (1 << UpperLeftDiagonal) | (1 << UpperRightDiagonal);
+            case 'N':
+                return sides | (1 << UpperLeftDiagonal) | (1 << LowerRightDiagonal);
+            case 'R':
+                return (1 << Top) | (1 << UpperLeft) | (1 << UpperRight) | (1 << Middle) | (1 << LowerLeft) |
+                       (1 << LowerRightDiagonal);
+            case 'S':
+                return (1 << Top) | (1 << UpperLeft) | (1 << Middle) | (1 << LowerRight) | (1 << Bottom);
+            case 'T':
+                return (1 << Top) | (1 << Center);
+            case 'U':
+                return sides | (1 << Bottom);
+            case 'W':
+                return sides | (1 << LowerLeftDiagonal) | (1 << LowerRightDiagonal);
+            default:
+                return 0;
+        }
+    };
+    const double unit = std::min(area.width / 3.5, area.height / 2);
+    double x = area.x + (area.width - unit * 3.5) / 2;
+    const double y = area.y + (area.height - unit * 2) / 2;
+    for (char ch : days[std::clamp(weekday, 0, 6)]) {
+        const auto bits = mask(ch);
+        for (unsigned i = 0; i < strokes.size(); ++i) {
+            if (bits & (1u << i)) {
+                const auto [x1, y1, x2, y2] = strokes[i];
+                layer.line(x + x1 * unit, y + y1 * unit, x + x2 * unit, y + y2 * unit, color, .14 * unit);
+            }
+        }
+        x += 1.25 * unit;
+    }
+}
+
 void lcd(Canvas& layer, std::string_view text, Rect area, uint32_t color) {
     // The established seven-segment encoding; rectilinear caps match this pixel LCD.
     constexpr unsigned bits[]{0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f};
@@ -309,23 +405,23 @@ bool BasicFace::render(const cdsdk::Settings& settings, clockplugin::Time time, 
             const double fraction = options.sizePercent / 100;
             const bool stacked = options.layout == "stacked" || (options.layout == "auto" && spec.columns == 1);
             const bool inlineInformation = wideReadout(spec) && !stacked;
-            std::wstring weekday;
             std::wstring caption;
             if (options.date && !inlineInformation) {
                 caption = (options.dateFormat == "long" ? std::to_wstring(time.year) + L"-" : L"") +
                           std::to_wstring(time.month) + L"/" + std::to_wstring(time.day);
             }
-            if (options.weekday) {
-                static constexpr const wchar_t* en[]{L"Sun", L"Mon", L"Tue", L"Wed", L"Thu", L"Fri", L"Sat"};
-                static constexpr const wchar_t* zh[]{L"周日", L"周一", L"周二", L"周三", L"周四", L"周五", L"周六"};
-                static constexpr const wchar_t* zhTW[]{L"週日", L"週一", L"週二", L"週三", L"週四", L"週五", L"週六"};
-                weekday = (options.language == "en"      ? en
-                           : options.language == "zh-TW" ? zhTW
-                                                         : zh)[std::clamp(time.weekday, 0, 6)];
-                if (!inlineInformation) {
-                    caption += (caption.empty() ? L"" : L" ") + weekday;
+            const auto drawCaption = [&](Rect bounds, double size) {
+                if (options.weekday) {
+                    const double dayWidth =
+                        caption.empty() ? bounds.width : std::min(bounds.width * .36, bounds.height * 2.2);
+                    weekdayLcd(layer, time.weekday,
+                               {bounds.x + bounds.width - dayWidth, bounds.y, dayWidth, bounds.height}, secondary);
+                    bounds.width -= dayWidth;
                 }
-            }
+                if (!caption.empty()) {
+                    impl_->label(layer, caption, bounds, size, secondary);
+                }
+            };
             if (spec.kind == BasicKind::Analog) {
                 const double second = time.second + (options.smooth ? time.millisecond / 1000. : 0);
                 hand(layer, spec.center, (time.hour % 12 + time.minute / 60.) * 30, spec.radius * .58 * fraction, 7,
@@ -337,10 +433,9 @@ bool BasicFace::render(const cdsdk::Settings& settings, clockplugin::Time time, 
                 pixelDisc(layer, spec.center.x, spec.center.y, 7, kInk);
                 pixelDisc(layer, spec.center.x, spec.center.y, 3.5, kAmber);
                 if (options.date || options.weekday) {
-                    impl_->label(layer, caption,
-                                 {spec.center.x - spec.radius * .55, spec.center.y + spec.radius * .35,
-                                  spec.radius * 1.1, spec.radius * .20},
-                                 spec.radius * .14, secondary);
+                    drawCaption({spec.center.x - spec.radius * .55, spec.center.y + spec.radius * .35,
+                                 spec.radius * 1.1, spec.radius * .20},
+                                spec.radius * .14);
                 }
             } else if (spec.kind == BasicKind::Flip) {
                 for (unsigned i = 0; i < spec.readoutCount; ++i) {
@@ -353,21 +448,20 @@ bool BasicFace::render(const cdsdk::Settings& settings, clockplugin::Time time, 
                 if (spec.readoutCount == 4 && options.seconds) {
                     pixelDigits(layer, ":" + pair(time.second), {104, 386, 84, 18}, accent, true);
                 }
-                if (!caption.empty()) {
+                if (options.weekday || !caption.empty()) {
                     const Rect captionArea = spec.readoutCount == 4 ? Rect{58, 365, 170, 12}
                                              : spec.rows == 2       ? Rect{125, 302, 390, 12}
                                                                     : Rect{100, 154, 360, 12};
-                    impl_->label(layer, caption, captionArea, captionArea.height * .88, secondary);
+                    drawCaption(captionArea, captionArea.height * .88);
                 }
             } else {
                 auto readout = spec.readouts[0];
                 readout.width += impl_->extension;
                 auto display = scaled(readout, fraction);
-                if (!caption.empty()) {
+                if (!inlineInformation && (options.weekday || !caption.empty())) {
                     const double captionHeight = std::min(22., display.height * .25);
-                    impl_->label(layer, caption,
-                                 {display.x, display.y + display.height - captionHeight, display.width, captionHeight},
-                                 captionHeight * .8, secondary);
+                    drawCaption({display.x, display.y + display.height - captionHeight, display.width, captionHeight},
+                                captionHeight * .8);
                     display.height -= captionHeight + 4;
                 }
                 const auto digits = [&](std::string_view text, Rect bounds, uint32_t ink) {
@@ -387,10 +481,9 @@ bool BasicFace::render(const cdsdk::Settings& settings, clockplugin::Time time, 
                         digits(date, scaled({display.x, display.y, dateWidth, display.height}, .94), secondary);
                     }
                     if (options.weekday) {
-                        impl_->label(layer, weekday, {display.x + dateWidth, display.y, weekdayWidth, display.height},
-                                     spec.kind == BasicKind::Lcd ? display.height * .94
-                                                                 : std::min(display.height * .56, weekdayWidth * .38),
-                                     secondary);
+                        weekdayLcd(layer, time.weekday,
+                                   scaled({display.x + dateWidth, display.y, weekdayWidth, display.height}, .87),
+                                   secondary);
                     }
                     const double reserved = dateWidth + weekdayWidth + display.width * .025;
                     display.x += reserved;

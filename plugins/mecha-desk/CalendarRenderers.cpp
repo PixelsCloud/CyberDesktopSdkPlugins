@@ -284,6 +284,7 @@ bool Renderer::render(Spec spec, const cdsdk::Settings& settings, View view, con
                              std::wstring(names[(i + (settings.at("week_start").text == "monday" ? 1 : 0)) % 7]),
                              cell(headings, i, 7, 1), std::max(13., headings.height * .7), aerisskin::kIvory, false);
             }
+            const bool compactDates = skin_->feature("fitHousing") && skin_->feature("lunarAnnotations");
             for (unsigned i = 0; i < unsigned(month.rows * 7); ++i) {
                 const auto date = month.dates[i];
                 if (!valid(date) || (date.month != view.selected.month && !settings.at("adjacent_days").integer)) {
@@ -295,20 +296,30 @@ bool Renderer::render(Spec spec, const cdsdk::Settings& settings, View view, con
                     canvas.box(d.x + 1, d.y + 1, d.width - 2, d.height - 2, 1, skin_->palette("selection", 0x91d7e22e));
                 }
                 const bool denseLunar = skin_->feature("lunarAnnotations");
-                const bool lunarFits =
-                    (denseLunar && d.height >= 20 && d.width >= 24) || (d.height >= 34 && d.width >= 30);
-                skin_->label(canvas, std::to_wstring(date.day),
-                             {d.x, d.y, d.width, lunarFits ? d.height * .60 : d.height}, std::max(13., d.height * .56),
-                             date == view.selected
-                                 ? skin_->palette("selectionInk", uint32_t(settings.at("text_color").integer))
-                             : weekday(date) == 0 || weekday(date) == 6 ? 0x39788bff
-                                                                        : uint32_t(settings.at("text_color").integer),
-                             false);
+                const bool lunarFits = compactDates || (denseLunar && d.height >= 20 && d.width >= 24) ||
+                                       (d.height >= 34 && d.width >= 30);
+                const double solarFraction = compactDates ? .51 : .60;
+                skin_->label(
+                    canvas, std::to_wstring(date.day),
+                    {d.x, d.y + (compactDates ? 1. : 0.), d.width, lunarFits ? d.height * solarFraction : d.height},
+                    compactDates ? std::min(16., d.height * .45) : std::max(13., d.height * .56),
+                    date == view.selected ? skin_->palette("selectionInk", uint32_t(settings.at("text_color").integer))
+                    : weekday(date) == 0 || weekday(date) == 6 ? 0x39788bff
+                                                               : uint32_t(settings.at("text_color").integer),
+                    false);
                 if (lunarFits) {
-                    skin_->label(canvas, english ? std::to_wstring(converted.day) : converted.dayName,
-                                 {d.x, d.y + d.height * .63, d.width, d.height * .31},
-                                 denseLunar ? std::clamp(d.height * .28, 7., 10.) : 13,
-                                 date == view.selected ? skin_->palette("selectionInk", 0x344f63ff) : 0x344f63ff,
+                    const auto annotation = english ? std::to_wstring(converted.day)
+                                            : compactDates && converted.day == 1
+                                                ? cdsdk::displayText(converted.monthName)
+                                                : cdsdk::displayText(converted.dayName);
+                    skin_->label(canvas, annotation,
+                                 {d.x, d.y + d.height * (compactDates ? .53 : .63), d.width,
+                                  d.height * (compactDates ? .42 : .31)},
+                                 compactDates ? std::min(12., d.height * .36)
+                                 : denseLunar ? std::clamp(d.height * .28, 7., 10.)
+                                              : 13,
+                                 date == view.selected ? skin_->palette("selectionInk", 0x344f63ff)
+                                                       : skin_->palette("lunarInk", 0x344f63ff),
                                  false);
                 }
             }

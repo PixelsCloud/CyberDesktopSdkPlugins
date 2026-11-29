@@ -59,22 +59,16 @@ bool Renderer::render(bool timer, const Model& model, const PhysicalSand* sand, 
             canvas.translate(0, centerY);
             canvas.scale(1, std::abs(projection) < .005 ? .005 : projection);
             canvas.translate(0, -centerY);
-            auto vessel = canvas.path();
-            const auto p = [&](double x, double y) {
-                return aerisskin::Point{r.x + r.width * x, r.y + r.height * y};
-            };
-            vessel.moveTo(p(.10, 0))
-                .lineTo(p(.90, 0))
-                .cubicTo(p(1.12, .20), p(1.00, .29), p(.64, .43))
-                .cubicTo(p(.55, .47), p(.52, .49), p(.50, .50))
-                .cubicTo(p(.48, .51), p(.45, .53), p(.36, .57))
-                .cubicTo(p(0, .71), p(-.12, .80), p(.10, 1))
-                .lineTo(p(.90, 1))
-                .cubicTo(p(1.12, .80), p(1, .71), p(.64, .57))
-                .cubicTo(p(.55, .53), p(.52, .51), p(.50, .50))
-                .cubicTo(p(.48, .49), p(.45, .47), p(.36, .43))
-                .cubicTo(p(0, .29), p(-.12, .20), p(.10, 0))
-                .close();
+            const auto movingGlass = skin_->region("vessel");
+            if (movingGlass.width > 0) {
+                canvas.saved([&] {
+                    if (model.cycles() % 2) {
+                        canvas.translate(0, 2 * centerY);
+                        canvas.scale(1, -1);
+                    }
+                    skin_->part(canvas, "vessel", movingGlass, true);
+                });
+            }
             canvas.saved([&] {
                 canvas.translate(r.x + r.width / 2, r.y + r.height / 2);
 
@@ -114,7 +108,13 @@ bool Renderer::render(bool timer, const Model& model, const PhysicalSand* sand, 
                     const auto state = model.sample();
                     for (const auto* grains : {&state.upper, &state.lower, &state.falling}) {
                         for (const auto& grain : *grains) {
-                            dot((grain.x / 18. - .5) * r.width * .86, (grain.y / 28. - .5) * r.height * .90);
+                            if (movingGlass.width > 0) {
+                                const auto p = mechanicalhourglass::grainPosition(
+                                    {grain.x + .415, grain.y + .415}, {-r.width / 2, -r.height / 2, r.width, r.height});
+                                dot(p.x, p.y);
+                            } else {
+                                dot((grain.x / 18. - .5) * r.width * .86, (grain.y / 28. - .5) * r.height * .90);
+                            }
                         }
                     }
                 }

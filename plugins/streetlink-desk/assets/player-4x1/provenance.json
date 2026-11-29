@@ -1,7 +1,7 @@
 {
-  "sha256": "917a86699a3a33a7350c733d11e4697362b7e8a02f5347fc0d64273b89fa1d9c",
-  "source": "art/28-player-4x1.png",
-  "productionSha256": "917a86699a3a33a7350c733d11e4697362b7e8a02f5347fc0d64273b89fa1d9c",
+  "sha256": "c86e6567f24c27c213e46915317745166b42c7425075deb370da2dc8bfa9566d",
+  "source": "art/player-4x1-street-terminal.png",
+  "productionSha256": "c86e6567f24c27c213e46915317745166b42c7425075deb370da2dc8bfa9566d",
   "pixelOperations": "none",
   "theme": "STREETLINK"
 }

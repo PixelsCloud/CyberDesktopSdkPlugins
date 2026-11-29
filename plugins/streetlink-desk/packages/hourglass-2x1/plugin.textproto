@@ -37,7 +37,7 @@ settings_page {
     }
     fields { id: "repeat" label: "自动翻转循环" type: TOGGLE section: "沙漏" bool_default: true }
     fields { id: "running" label: "启用流动" type: TOGGLE section: "沙漏" bool_default: true }
-    fields { id: "sand_color" label: "沙粒颜色" type: COLOR section: "配色" color_default: 4038944255 }
+    fields { id: "sand_color" label: "沙粒颜色" type: COLOR section: "配色" color_default: 4290400255 }
     fields { id: "text_color" label: "倒计时颜色" type: COLOR section: "配色" color_default: 3656444159 }
     fields { id: "glow" label: "柔和辉光" type: INTEGER section: "显示" maximum: 40.0 step: 1.0 integer_default: 18 }
     fields {

@@ -84,7 +84,7 @@ void PhysicsModel::spawn(unsigned index, bool preload) {
         const double a = index * 2.399963229728653;
         // Keep the complete particle inside the wall. A .51-radius seed placed
         // its centre outside the chamber and the first beat ejected it outward.
-        const double ring = .12 + .10 * (index % 3);
+        const double ring = clock ? .12 + .10 * (index % 3) : .12 + .32 * std::sqrt((index * 17 % 37) / 36.);
         p = {r.x + r.width / 2 + std::cos(a) * r.width * ring, r.y + r.height / 2 + std::sin(a) * r.height * ring};
     }
     const auto body = world->createBody(

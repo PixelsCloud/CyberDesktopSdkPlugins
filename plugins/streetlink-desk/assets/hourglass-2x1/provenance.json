@@ -1,7 +1,7 @@
 {
-  "sha256": "eba3e7fedd74cfcbaf4db5c47ecd8fb4741fd53135b08f6512f67812e3868e8f",
-  "source": "art/44-hourglass-2x1.png",
-  "productionSha256": "eba3e7fedd74cfcbaf4db5c47ecd8fb4741fd53135b08f6512f67812e3868e8f",
-  "pixelOperations": "none",
+  "sha256": "7b8bcf2585a2f42c95d13bc20850db6fcd85b2b0d8332dd8598503b914803639",
+  "source": "hourglass.png",
+  "productionSha256": "0405aa23ee7414b4ad1566dc7494881d5dfdeba0b692693002db20be6edb299f",
+  "pixelOperations": "imagegen: custom transparent housing, trimmed and scaled for runtime; live content rendered separately",
   "theme": "STREETLINK"
 }

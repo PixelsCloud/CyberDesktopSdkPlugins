@@ -71,5 +71,6 @@
     ],
     "inset": 7,
     "preserveEndcaps": true
-  }
+  },
+  "spectrumRows": 10
 }

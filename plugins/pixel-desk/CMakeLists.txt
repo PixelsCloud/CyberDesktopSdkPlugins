@@ -73,7 +73,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/../common/ContentText.cmake")
 add_library(cd_pixel_desk_productivity_core STATIC ProductivityRenderer.cpp DiskRenderer.cpp TimerRenderer.cpp CountdownRenderer.cpp
 )
 target_link_libraries(cd_pixel_desk_productivity_core PUBLIC cd_productivity_core cd_pixel_desk_basic_clock_core cd_mechanical_pixels_core CyberCanvas::Motion
-  PRIVATE cd_public_holidays cd_productivity_volume nlohmann_json::nlohmann_json cd_content_text d2d1 dwrite windowscodecs ole32 shell32 user32)
+  PRIVATE cd_holiday_countdown cd_productivity_volume nlohmann_json::nlohmann_json cd_content_text d2d1 dwrite windowscodecs ole32 shell32 user32)
 target_include_directories(cd_pixel_desk_productivity_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/../..")
 target_compile_options(cd_pixel_desk_productivity_core PRIVATE /utf-8 /W4)
 set_target_properties(cd_pixel_desk_productivity_core PROPERTIES MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>"

@@ -70,7 +70,9 @@ static CdResult dispatch(const char* family, const char* source, int kind, int r
         }
         if (type == "productivity") {
             return aeris_productivity::create({source, productivity::Kind(kind), rows, columns, true}, &local, output,
-                                              size);
+                                              size,
+                                              context->plugin_id && std::string_view(context->plugin_id) ==
+                                                                        "com.cyberdesktop.streetlink.countdown.4x1");
         }
         if (type == "weather") {
             return aeris_weather::create({source, rows, columns, true}, &local, output, size);

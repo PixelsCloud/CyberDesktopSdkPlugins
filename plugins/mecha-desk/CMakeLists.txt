@@ -13,7 +13,7 @@ target_link_libraries(cd_mecha_runtime PRIVATE
   cd_artwork_rendering
   cd_mechanical_pixels_core cd_precision_clocks_core cd_physics_toys_core cd_marble_clock_core cd_beat_machine_core
   cd_mechanical_calendar_core cd_mechanical_hourglass_core cd_mechanical_sign_core
-  cd_clock_core cd_koi_core cd_ambience_core cd_brick_clock_core cd_widget_core cd_weather_core cd_air_core cd_lunar_core cd_productivity_core cd_monitor_core
+  cd_clock_core cd_koi_core cd_ambience_core cd_brick_clock_core cd_widget_core cd_weather_core cd_air_core cd_lunar_core cd_productivity_core cd_holiday_countdown cd_monitor_core
   nlohmann_json::nlohmann_json)
 set_target_properties(cd_mecha_runtime PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}" OUTPUT_NAME cyber_mecha_runtime
   MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" AUTOMOC OFF AUTOUIC OFF AUTORCC OFF)

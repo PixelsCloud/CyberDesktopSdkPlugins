@@ -207,6 +207,12 @@ void Renderer::draw(Canvas& c, const State& state, const Options& options, doubl
     }
     c.oval(500, 500, radius * .035, radius * .035, 0x529bacff);
     skin_->artLayer(c, [&](auto& art) {
+        const auto seconds = skin_->region("secondsValue");
+        if (seconds.width > 0) {
+            const int value = int(state.second / 6.) % 60;
+            skin_->label(art, std::format(L"{:02}", value), seconds, seconds.height * .94, 0xe6f9fcff);
+            skin_->label(art, L"s", skin_->region("secondsUnit"), 6., 0x00e7efff);
+        }
         const auto r = skin_->region("date");
         if (r.width > 0) {
             if (skin_->folder() == "dive-clock-2x2") {

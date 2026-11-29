@@ -232,7 +232,7 @@ settings_page {
         type: COLOR
         description: "保留白、金和墨色，仅调整红色花纹。"
         section: "池塘"
-        color_default: 3916124415
+        color_default: 4290264831
         localized {
             key: "en"
             value {

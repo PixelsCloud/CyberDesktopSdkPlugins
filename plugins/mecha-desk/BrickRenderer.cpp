@@ -83,6 +83,12 @@ void Renderer::draw(cybercanvas::Canvas& c, const Model& model, const std::strin
             });
         }
     });
+    if (const auto date = skin_.region("monthDay"); date.width > 0) {
+        skin_.artLayer(c, [&](auto& art) {
+            skin_.label(art, std::format(L"{:02}/{:02}", time.tm_mon + 1, time.tm_mday), date, date.height * .84,
+                        0x00e7efff);
+        });
+    }
     if (skin_.feature("whiteFalcon")) {
         skin_.artLayer(c, [&](auto& art) {
             constexpr std::wstring_view days = L"日一二三四五六";

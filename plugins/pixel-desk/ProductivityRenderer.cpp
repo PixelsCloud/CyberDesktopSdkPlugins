@@ -11,13 +11,13 @@
 #include <optional>
 #include <utility>
 
-#include "plugins/lunar-suite/PublicHolidays.h"
 #include "plugins/pixel-desk/PixelDigits.h"
 #include "plugins/pixel-desk/PixelImages.h"
 #include "plugins/pixel-desk/PixelLayout.h"
 #include "plugins/pixel-desk/PixelPanels.h"
 #include "plugins/pixel-desk/PixelParts.h"
 #include "plugins/pixel-desk/PixelProductivity.h"
+#include "plugins/productivity-suite/HolidayCountdown.h"
 
 namespace pixeldesk {
 namespace {
@@ -29,21 +29,6 @@ unsigned byteUnit(uint64_t basis) {
     return (std::bit_width(std::max<uint64_t>(basis, 1)) - 1) / 10;
 }
 
-void resolveHoliday(productivity::Data& data, const cdsdk::Settings& settings, std::chrono::sys_days today) {
-    const auto& mode = settings.at("holiday_calendar").text;
-    const bool customEvent = settings.at("title").text != "下个假期" || settings.at("date").text != "2027-01-01" ||
-                             settings.at("annual").integer != 0;
-    if (mode == "custom" || (mode == "auto" && customEvent)) {
-        data.holidayTitle.clear();
-        data.holidayDate.clear();
-        return;
-    }
-    const auto& language = settings.at("language").text;
-    const auto holiday = publicholidays::nextHoliday(today, mode == "us" || (mode == "auto" && language == "en"));
-    data.holidayTitle = publicholidays::name(holiday.name, language);
-    data.holidayDate = std::format("{:%F}", holiday.start);
-    data.days = std::max<int64_t>(0, (holiday.start - today).count());
-}
 }  // namespace
 
 using cybercanvas::Canvas;
@@ -65,9 +50,9 @@ CdResult createProductivity(const CdCreateContext* context, CdInstanceApi* outpu
     }
     try {
         const auto& spec = productivitySpec(context->plugin_id);
-        return productivity::themed::create({spec.id, spec.kind, int(spec.rows), int(spec.columns), true}, context,
-                                            output, size, makeProductivityView, nullptr,
-                                            spec.kind == productivity::Kind::Countdown ? resolveHoliday : nullptr);
+        return productivity::themed::create(
+            {spec.id, spec.kind, int(spec.rows), int(spec.columns), true}, context, output, size, makeProductivityView,
+            nullptr, spec.kind == productivity::Kind::Countdown ? productivity::resolveHoliday : nullptr);
     } catch (...) {
         return CD_ERROR_ARGUMENT;
     }

@@ -41,8 +41,8 @@ cdsdk::Settings basicDefaults(const BasicSpec& spec) {
 }
 
 namespace {
-uint32_t rgba(CdColor c) {
-    return (uint32_t(c.r) << 24) | (uint32_t(c.g) << 16) | (uint32_t(c.b) << 8) | c.a;
+CdColor unpackColor(uint32_t value) {
+    return {uint8_t(value >> 24), uint8_t(value >> 16), uint8_t(value >> 8), uint8_t(value)};
 }
 }  // namespace
 
@@ -50,10 +50,13 @@ struct BasicFace::Impl {
     aerisskin::Skin skin;
     const BasicSpec& spec;
     std::unique_ptr<clockplugin::FlipRenderer> flip;
+    uint32_t automaticCard = 0, automaticInk = 0;
 
     explicit Impl(const CdCreateContext& context, const BasicSpec& value) : spec(value) {
         skin.bind(context);
-        if (spec.kind == BasicKind::Flip && skin.feature("whiteFalcon")) {
+        automaticCard = skin.palette("automaticCard", 0);
+        automaticInk = skin.palette("automaticCardInk", 0);
+        if (spec.kind == BasicKind::Flip && (skin.feature("whiteFalcon") || skin.feature("mechanicalCards"))) {
             flip = std::make_unique<clockplugin::FlipRenderer>();
         }
     }
@@ -76,9 +79,29 @@ bool BasicFace::render(const cdsdk::Settings& settings, clockplugin::Time t, con
     auto& skin = impl_->skin;
     skin.appearance(settings);
     auto options = clockplugin::options(settings, {39, 62, 77, 255});
-    if (impl_->flip) {
+    if (impl_->flip && skin.feature("whiteFalcon")) {
         options.fontFamily = "Microsoft YaHei";
         options.reliefPercent = 0;
+    } else if (impl_->flip) {
+        options.modern = false;
+        options.themeColors = settings.at("theme_colors").integer != 0;
+        const auto card = uint32_t(settings.at("card_color").integer);
+        options.primary = unpackColor(uint32_t(settings.at("text_color").integer));
+        options.cardColor = unpackColor(card);
+        // Older instances restore the original split-flap white alongside automatic ink.
+        const bool legacyCard =
+            card == 0xf8f8f8ff && (options.themeColors || uint32_t(settings.at("text_color").integer) == 0xf3f8faff);
+        if (impl_->automaticCard && (legacyCard || (options.themeColors && card == impl_->automaticCard))) {
+            options.cardColor = unpackColor(impl_->automaticCard);
+            options.primary = unpackColor(impl_->automaticInk);
+            options.themeColors = false;
+        }
+        if (std::abs(int(options.primary.r) - options.cardColor.r) +
+                std::abs(int(options.primary.g) - options.cardColor.g) +
+                std::abs(int(options.primary.b) - options.cardColor.b) <
+            90) {
+            options.themeColors = true;
+        }
     }
     const int hour = options.twelveHour ? (t.hour % 12 ? t.hour % 12 : 12) : t.hour;
     return skin.render(frame, safe, [&](auto& c) {
@@ -97,10 +120,36 @@ bool BasicFace::render(const cdsdk::Settings& settings, clockplugin::Time t, con
                     cards[i] = {panel.x + (i + .5) * panel.width / 3 - width / 2, panel.y, width, panel.height};
                 }
             }
+            if (skin.feature("mechanicalCards")) {
+                for (auto& card : cards) {
+                    const double height = std::min(card.height, card.width * 1.08);
+                    card.y += (card.height - height) / 2;
+                    card.height = height;
+                }
+            }
             impl_->flip->paintCards(c, cards, options, pose);
-            return;
+            const auto dial = skin.region("secondsDial");
+            if (dial.width > 0) {
+                c.gradientBox(dial, dial.width * .39, 0x112027ff, 0x081215ff);
+                const double cx = dial.x + dial.width * .5, cy = dial.y + dial.height * .5;
+                const double radius = dial.width * .45;
+                c.oval(cx, cy, radius, radius, 0x385059ff, 1.2);
+                for (int k = 0; k < 12; ++k) {
+                    const double angle = k * std::numbers::pi / 6;
+                    c.line(cx + radius * .75 * std::sin(angle), cy - radius * .75 * std::cos(angle),
+                           cx + radius * .95 * std::sin(angle), cy - radius * .95 * std::cos(angle),
+                           k % 3 == 0 ? 0x19d5dcff : 0x688790ff, .8);
+                }
+                const double angle = t.second * std::numbers::pi / 30;
+                c.line(cx, cy, cx + radius * .70 * std::sin(angle), cy - radius * .70 * std::cos(angle), 0x29dce2ff,
+                       1.4);
+                c.oval(cx, cy, 1.3, 1.3, 0xc0f4f6ff);
+            }
+            if (skin.feature("whiteFalcon")) {
+                return;
+            }
         }
-        const auto r = skin.region("plot");
+        auto r = skin.region("plot");
         const auto digitsInk = skin.feature("lightClock") ? aerisskin::kIvory : 0xd9f0e8ff;
         const double second = t.second + (options.smooth ? t.millisecond / 1000. : 0);
         if (impl_->spec.kind == BasicKind::Analog) {
@@ -128,6 +177,14 @@ bool BasicFace::render(const cdsdk::Settings& settings, clockplugin::Time t, con
         const auto full = std::format(L"{:02}:{:02}:{:02}", hour, t.minute, t.second);
         const auto shortTime = std::format(L"{:02}:{:02}", hour, t.minute);
         if (impl_->spec.kind == BasicKind::Lcd) {
+            if (options.date && skin.feature("inlineDate")) {
+                const double gap = std::min(8., r.width * .04);
+                const double dateWidth = (r.width - gap) * .47;
+                skin.label(c, std::format(L"{:04}-{:02}-{:02}", t.year, t.month, t.day),
+                           {r.x, r.y, dateWidth, r.height}, r.height * .72, 0xc7e7eaff);
+                r.x += dateWidth + gap;
+                r.width -= dateWidth + gap;
+            }
             constexpr unsigned bits[]{0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f};
             constexpr double vertices[7][6][2]{
                 {{.14, .07}, {.24, 0}, {.77, 0}, {.87, .07}, {.75, .16}, {.25, .16}},
@@ -172,7 +229,7 @@ bool BasicFace::render(const cdsdk::Settings& settings, clockplugin::Time t, con
                 }
                 x += w * 1.14;
             }
-        } else if (impl_->spec.kind == BasicKind::Flip && skin.region("cell0").width > 0) {
+        } else if (!impl_->flip && impl_->spec.kind == BasicKind::Flip && skin.region("cell0").width > 0) {
             for (unsigned i = 0; i < 6; ++i) {
                 if (i >= 4 && !options.seconds) {
                     continue;
@@ -191,7 +248,9 @@ bool BasicFace::render(const cdsdk::Settings& settings, clockplugin::Time t, con
                             c.translate(0, centre);
                             c.scale(1, std::max(.015, projection));
                             c.translate(0, -centre);
-                            skin.label(c, std::to_wstring(digit(value)), area, area.height * .85, 0xf3f8faff);
+                            static const std::array<std::wstring, 10> digits{L"0", L"1", L"2", L"3", L"4",
+                                                                             L"5", L"6", L"7", L"8", L"9"};
+                            skin.label(c, digits[digit(value)], area, area.height * .85, 0xf3f8faff, true, digits);
                         });
                     });
                 };
@@ -203,7 +262,7 @@ bool BasicFace::render(const cdsdk::Settings& settings, clockplugin::Time t, con
                          std::abs(std::cos(progress * std::numbers::pi)));
                 }
             }
-        } else {
+        } else if (!impl_->flip) {
             const std::array<int, 3> values{hour, t.minute, t.second};
             const auto first = skin.region("readout0");
             const bool groups = skin.region("readout1").width > 0;
@@ -248,8 +307,11 @@ bool BasicFace::render(const cdsdk::Settings& settings, clockplugin::Time t, con
         }
         constexpr const wchar_t* days[]{L"日", L"一", L"二", L"三", L"四", L"五", L"六"};
         const bool separateWeekday = skin.region("footer1").width > 0;
+        const auto single = skin.region("footerSingle");
         for (unsigned i = 0; i < 2; ++i) {
-            const auto f = skin.region("footer" + std::to_string(i));
+            const auto f = single.width > 0 && options.date != options.weekday
+                               ? single
+                               : skin.region("footer" + std::to_string(i));
             if ((!options.date && !options.weekday) || f.width <= 0) {
                 continue;
             }

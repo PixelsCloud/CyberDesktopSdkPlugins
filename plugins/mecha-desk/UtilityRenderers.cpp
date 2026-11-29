@@ -216,8 +216,12 @@ void Canvas::syncInput(Spec spec, const Media& media, CdRect safe, const Photo& 
         }
         skin_->controls(safe, items);
     } else if (spec.kind == Kind::Album) {
-        updateControls(*skin_, safe, {{"previous", 1}, {"toggle", 2}, {"next", 3}},
-                       bool(photo.bitmap) && !album.pending);
+        skin_->arrange(safe);
+        const bool enabled = bool(photo.bitmap) && !album.pending;
+        const bool navigate = enabled && photo.count > 1;
+        skin_->controls(safe, {{1, skin_->region("previous"), "previous", navigate},
+                               {2, skin_->region("toggle"), "toggle", enabled, true, album.paused},
+                               {3, skin_->region("next"), "next", navigate}});
     }
 }
 
@@ -286,10 +290,9 @@ bool Canvas::render(Spec spec, const cdsdk::Settings& settings, const Spectrum& 
                                  r.height * .12, 0xcbdfeeff);
                 }
             });
-            const bool enabled = bool(photo.bitmap) && !album.pending;
-            skin_->button(canvas, skin_->region("previous"), "chevron-left", false, enabled);
-            skin_->button(canvas, skin_->region("next"), "chevron-right", false, enabled);
-            skin_->button(canvas, skin_->region("toggle"), album.paused ? "play" : "pause", false, enabled);
+            skin_->controlButton(canvas, 1, "chevron-left");
+            skin_->controlButton(canvas, 2, album.paused ? "play" : "pause");
+            skin_->controlButton(canvas, 3, "chevron-right");
             if (settings.at("counter").integer) {
                 skin_->label(canvas, photo.count ? std::format(L"{} / {}", photo.index + 1, photo.count) : L"-- / --",
                              skin_->region("counter"), 7);
@@ -445,7 +448,8 @@ bool Renderer::render(Spec spec, const Options& options, Values values, const Cd
                                 : skin_->region("gauge" + std::to_string(i));
             skin_->gauge(canvas, bounds, needles[metric] / 100,
                          number(v[metric], values.valid & flags[metric]) + (metric == 3 ? L"°C" : L"%"),
-                         (panel.width > 0 ? panelTitles : titles)[metric]);
+                         (panel.width > 0 ? panelTitles : titles)[metric], aerisskin::kRuby,
+                         skin_->region("heading" + std::to_string(i)));
         }
     });
 }
@@ -517,11 +521,10 @@ bool Renderer::render(Spec spec, const cdsdk::Settings& settings, const Data& da
                                : data.days == 0 ? (english ? L"Today" : L"今天")
                                                 : (english ? L"Remaining" : L"剩余");
             const auto heading = skin_->region("title");
+            const auto title = data.holidayTitle.empty() ? wide(settings.at("title").text) : data.holidayTitle;
             if (spec.columns > 2) {
-                skin_->caption(canvas,
-                               skin_->terminal() ? wide(settings.at("title").text)
-                                                 : std::wstring(state) + L" · " + wide(settings.at("title").text),
-                               heading, heading.height * .8);
+                skin_->caption(canvas, skin_->terminal() ? title : std::wstring(state) + L" · " + title, heading,
+                               heading.height * .8);
             }
             const uint64_t magnitude = data.days < 0 ? uint64_t(-(data.days + 1)) + 1 : uint64_t(data.days);
             const auto count = std::to_wstring(magnitude);
@@ -533,7 +536,7 @@ bool Renderer::render(Spec spec, const cdsdk::Settings& settings, const Data& da
                 label(*skin_, canvas, "unit", unit, .8);
             }
             const auto target = skin_->region("target");
-            const auto date = settings.at("date").text;
+            const auto& date = data.holidayDate.empty() ? settings.at("date").text : data.holidayDate;
             skin_->caption(
                 canvas,
                 wide((spec.columns <= 2 || (skin_->terminal() && target.width < 50)) && date.size() == 10

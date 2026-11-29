@@ -10,7 +10,7 @@ import shutil
 from pathlib import Path
 from PIL import Image
 
-from Authoring import registration
+from Authoring import MATRIX_HOUSING_ORDER, registration
 
 ROOT = Path(__file__).resolve().parents[3]
 SUITE = ROOT / "plugins/streetlink-desk"
@@ -23,8 +23,13 @@ PRODUCTION = {
     16: "empty-face.png",
     18: "wide-pods.png",
     39: "live-face.png",
+    44: "body.png",
+    53: "body.png",
     54: "clean-face.png",
-    68: "topdown.png",
+    60: "body.png",
+    61: "body.png",
+    62: "body.png",
+    68: "body.png",
     70: "topdown.png",
     71: "topdown.png",
 }
@@ -85,7 +90,8 @@ def main():
             if entry["key"] in seen:
                 continue
             seen.add(entry["key"])
-            art = design["artwork"][str(entry["order"])]
+            art_order = MATRIX_HOUSING_ORDER.get(entry["order"], entry["order"])
+            art = design["artwork"][str(art_order)]
             source = DESIGN / art["file"]
             digest = hashlib.sha256(source.read_bytes()).hexdigest()
             if digest != art["sha256"]:
@@ -105,6 +111,10 @@ def main():
                 samplingInset=7,
                 status="native-verification",
             )
+            if entry["key"] in ("countdown-2x1", "windchime-2x2"):
+                item["status"] = "retired"
+                inventory.append(item)
+                continue
             inventory.append(item)
             controller = controllers[entry["sourceDescriptor"]]
             destination = SUITE / "assets" / entry["key"]
@@ -135,8 +145,10 @@ def main():
                     "productionSha256": hashlib.sha256(production.read_bytes()).hexdigest(),
                     "pixelOperations": (
                         (
-                            "imagegen: remove clock hands, ticks and sample values; preserve city and housing"
+                            "imagegen: replace city inside dial glass; preserve housing; draw clock and date live"
                             if entry["order"] == 54
+                            else "imagegen: taller dual clock housing with empty dial and digital glass"
+                            if entry["order"] == 53
                             else "imagegen: revised empty display or orthographic overhead pond; live content rendered separately"
                         )
                         if production != source
@@ -208,10 +220,22 @@ def main():
                 gain.id, gain.label, gain.type = "gain", "音乐灵敏度", 3
                 gain.minimum, gain.maximum, gain.step, gain.number_default = 0.25, 5, 0.1, 3.5
             for field in metadata.settings_page.fields:
+                if entry["order"] in (60, 61, 62) and field.id == "card_color":
+                    field.color_default = 0x142128FF
+                if entry["order"] in (60, 61, 62) and field.id == "text_color":
+                    field.color_default = 0xC9F6F7FF
+                if entry["order"] == 68 and field.id == "color":
+                    field.color_default = 0xFFB83EFF
+                if entry["order"] == 44 and field.id == "sand_color":
+                    field.color_default = 0xFFBA4FFF
                 if field.id == "gain":
                     field.number_default = 3.5
                     field.maximum = max(5, field.maximum)
             descriptor = text_format.MessageToString(metadata, as_utf8=True)
+            if entry["key"] == "clock-digital-2x1":
+                metadata = text_format.Parse(descriptor, descriptor_class())
+                next(field for field in metadata.settings_page.fields if field.id == "seconds").bool_default = True
+                descriptor = text_format.MessageToString(metadata, as_utf8=True)
             descriptor_path = package / "plugin.textproto"
             if not descriptor_path.exists() or descriptor_path.read_text(encoding="utf-8") != descriptor:
                 descriptor_path.write_text(descriptor, encoding="utf-8")

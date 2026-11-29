@@ -59,5 +59,6 @@
     ],
     "inset": 7,
     "preserveEndcaps": true
-  }
+  },
+  "inlineDate": true
 }

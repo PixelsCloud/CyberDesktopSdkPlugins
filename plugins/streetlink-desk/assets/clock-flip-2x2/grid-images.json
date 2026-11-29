@@ -4,149 +4,149 @@
   "files": {
     "body.png": {
       "sourceSize": [
-        217,
-        412
+        1149,
+        1368
       ],
       "variants": [
         {
-          "file": "grid-images/body/r0-0-217-412/80x151.png",
+          "file": "grid-images/body/r0-0-1149-1349/118x139.png",
           "size": [
-            80,
-            151
+            118,
+            139
           ],
           "sourceRegion": [
             0,
             0,
-            217,
-            412
+            1149,
+            1349
           ],
           "profiles": [
             "w72-dpi100"
           ]
         },
         {
-          "file": "grid-images/body/r0-0-217-412/90x171.png",
+          "file": "grid-images/body/r0-0-1149-1349/135x158.png",
           "size": [
-            90,
-            171
+            135,
+            158
           ],
           "sourceRegion": [
             0,
             0,
-            217,
-            412
+            1149,
+            1349
           ],
           "profiles": [
             "w80-dpi100"
           ]
         },
         {
-          "file": "grid-images/body/r0-0-217-412/101x192.png",
+          "file": "grid-images/body/r0-0-1149-1349/151x177.png",
           "size": [
-            101,
-            192
+            151,
+            177
           ],
           "sourceRegion": [
             0,
             0,
-            217,
-            412
+            1149,
+            1349
           ],
           "profiles": [
             "w88-dpi100"
           ]
         },
         {
-          "file": "grid-images/body/r0-0-217-412/119x226.png",
+          "file": "grid-images/body/r0-0-1149-1349/177x208.png",
           "size": [
-            119,
-            226
+            177,
+            208
           ],
           "sourceRegion": [
             0,
             0,
-            217,
-            412
+            1149,
+            1349
           ],
           "profiles": [
             "w72-dpi150"
           ]
         },
         {
-          "file": "grid-images/body/r0-0-217-412/135x257.png",
+          "file": "grid-images/body/r0-0-1149-1349/201x236.png",
           "size": [
-            135,
-            257
+            201,
+            236
           ],
           "sourceRegion": [
             0,
             0,
-            217,
-            412
+            1149,
+            1349
           ],
           "profiles": [
             "w80-dpi150"
           ]
         },
         {
-          "file": "grid-images/body/r0-0-217-412/151x287.png",
+          "file": "grid-images/body/r0-0-1149-1349/226x265.png",
           "size": [
-            151,
-            287
+            226,
+            265
           ],
           "sourceRegion": [
             0,
             0,
-            217,
-            412
+            1149,
+            1349
           ],
           "profiles": [
             "w88-dpi150"
           ]
         },
         {
-          "file": "grid-images/body/r0-0-217-412/159x301.png",
+          "file": "grid-images/body/r0-0-1149-1349/237x278.png",
           "size": [
-            159,
-            301
+            237,
+            278
           ],
           "sourceRegion": [
             0,
             0,
-            217,
-            412
+            1149,
+            1349
           ],
           "profiles": [
             "w72-dpi200"
           ]
         },
         {
-          "file": "grid-images/body/r0-0-217-412/180x342.png",
+          "file": "grid-images/body/r0-0-1149-1349/268x315.png",
           "size": [
-            180,
-            342
+            268,
+            315
           ],
           "sourceRegion": [
             0,
             0,
-            217,
-            412
+            1149,
+            1349
           ],
           "profiles": [
             "w80-dpi200"
           ]
         },
         {
-          "file": "grid-images/body/r0-0-217-412/202x383.png",
+          "file": "grid-images/body/r0-0-1149-1349/301x353.png",
           "size": [
-            202,
-            383
+            301,
+            353
           ],
           "sourceRegion": [
             0,
             0,
-            217,
-            412
+            1149,
+            1349
           ],
           "profiles": [
             "w88-dpi200"

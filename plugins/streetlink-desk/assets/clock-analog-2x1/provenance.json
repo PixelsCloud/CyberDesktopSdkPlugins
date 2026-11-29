@@ -1,7 +1,7 @@
 {
   "sha256": "a97dff1ab495fb9bd9962406405841c2218b2d6ce9c1d3ad6b99d0c494bcb39e",
   "source": "art/53-clock-analog-2x1.png",
-  "productionSha256": "a97dff1ab495fb9bd9962406405841c2218b2d6ce9c1d3ad6b99d0c494bcb39e",
-  "pixelOperations": "none",
+  "productionSha256": "742d5484c92bcca4bcee989da2a1e641c88c9a0b4ce6da230af28203b3a1e44c",
+  "pixelOperations": "imagegen: taller dual clock housing with empty dial and digital glass",
   "theme": "STREETLINK"
 }

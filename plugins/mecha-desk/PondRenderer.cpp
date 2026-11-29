@@ -96,11 +96,13 @@ struct PondFace::Impl {
     aerisskin::Skin skin;
     const PondSpec& spec;
     nlohmann::json mask;
+    bool detailedFish = false;
     Microsoft::WRL::ComPtr<ID2D1Factory> factory;
     Microsoft::WRL::ComPtr<ID2D1PathGeometry> water;
 
     explicit Impl(const CdCreateContext& context, const PondSpec& value) : spec(value) {
         skin.bind(context);
+        detailedFish = skin.feature("detailedFish");
         std::ifstream file(std::filesystem::u8path(context.plugin_directory) / "assets/skin.json");
         mask = nlohmann::json::parse(file).at("waterMask");
         if (mask.at("outline").size() < 3) {
@@ -250,7 +252,11 @@ bool PondFace::render(const koiplugin::Scene& scene, const koiplugin::Appearance
                     }
                 }
                 for (const auto& fish : scene.fish()) {
-                    koiplugin::drawPlanFish(canvas, fish, appearance.koiColor);
+                    if (impl_->detailedFish) {
+                        koiplugin::drawFish(canvas, fish, appearance.night, appearance.koiColor);
+                    } else {
+                        koiplugin::drawPlanFish(canvas, fish, appearance.koiColor);
+                    }
                 }
                 for (const auto& ripple : scene.ripples()) {
                     const double radius = 12 + ripple.age * 58;

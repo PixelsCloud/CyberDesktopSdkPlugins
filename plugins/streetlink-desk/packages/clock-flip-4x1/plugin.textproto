@@ -138,7 +138,7 @@ settings_page {
         type: COLOR
         description: "关闭文字自动配色后生效。"
         section: "外观"
-        color_default: 658394623
+        color_default: 3388405759
         localized {
             key: "en"
             value { label: "Digit color" description: "Affects only this instance." section: "Appearance" }
@@ -286,7 +286,7 @@ settings_page {
         label: "卡片颜色"
         type: COLOR
         section: "外观"
-        color_default: 4177066239
+        color_default: 337717503
         localized {
             key: "en"
             value { label: "Card color" section: "Appearance" }

@@ -1,7 +1,7 @@
 {
-  "sha256": "22a85dc2886c419bc3102660e5b07004735c929946525e1ab311ce33144cadca",
-  "source": "art/62-clock-flip-4x2.png",
-  "productionSha256": "22a85dc2886c419bc3102660e5b07004735c929946525e1ab311ce33144cadca",
-  "pixelOperations": "none",
+  "sha256": "5f959d89efbcbcaaff7a8ff303e1965b31ffdde155f325dc7b23e0e5090178b4",
+  "source": "flip.png",
+  "productionSha256": "a238ab7ea7a4450b27c809a03f712d054fff0b645a046d14383559e5a5ce3909",
+  "pixelOperations": "imagegen: graphite split-flap housing with cyan coolant conduits",
   "theme": "STREETLINK"
 }

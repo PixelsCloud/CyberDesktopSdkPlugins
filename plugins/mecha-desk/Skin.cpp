@@ -1,5 +1,6 @@
 #include "plugins/mecha-desk/Skin.h"
 
+#include <CyberCanvas/Widgets.h>
 #include <dwrite_3.h>
 #include <sdk/Diagnostics.h>
 #include <sdk/WindowsFonts.h>
@@ -92,6 +93,8 @@ struct Skin::Impl {
     uint64_t glassSource = 0;
     std::shared_ptr<const cybercanvas::ImageData> glass;
     bool paused = false;
+    bool fitHousing = false;
+    double verticalCut = 0, verticalExtension = 0;
     double horizontalExtension = 0;
     std::vector<double> horizontalCuts;
 
@@ -105,10 +108,13 @@ struct Skin::Impl {
         folder = config.at("folder");
         whiteFalcon = config.value("whiteFalcon", false);
         fontName = whiteFalcon ? kWhiteFalconFont : "Chakra Petch";
+        fitHousing = config.value("fitHousing", false);
+        verticalCut = config.value("verticalCut", 0.);
         columns = config.at("columns");
         rows = config.at("rows");
         scene = {config.at("scene").at(0), config.at("scene").at(1)};
         regions.clear();
+        horizontalCuts = config.value("housingCuts", std::vector<double>{});
         layers.clear();
         images.clear();
         for (const auto& [key, j] : config.at("regions").items()) {
@@ -154,6 +160,19 @@ struct Skin::Impl {
     }
 
     void arrange(CdRect safe) {
+        if (fitHousing) {
+            const auto body = layers.front().destination;
+            const double width = std::max(1., safe.width - 12.5), height = std::max(1., safe.height - 12.5);
+            const double scale = std::min(width / body.width, height / body.height);
+            const bool flexible = verticalCut > 0;
+            verticalExtension = flexible ? std::max(0., height / scale - body.height) : 0.;
+            verticalExtension = std::min(verticalExtension, config.value("maxVerticalExtension", verticalExtension));
+            horizontalExtension = flexible ? std::max(0., width / scale - body.width) : 0.;
+            artView = {{safe.x + (safe.width - (body.width + horizontalExtension) * scale) / 2 - body.x * scale,
+                        safe.y + (safe.height - (body.height + verticalExtension) * scale) / 2 - body.y * scale},
+                       scale};
+            return;
+        }
         if (config.contains("horizontal")) {
             const auto& layout = config.at("horizontal");
             const double left = layout.at("left"), right = layout.at("right");
@@ -171,6 +190,13 @@ struct Skin::Impl {
     }
 
     Rect reflow(Rect r) const {
+        if (verticalExtension > 0 && r.height > 0) {
+            if (r.y >= verticalCut) {
+                r.y += verticalExtension;
+            } else if (r.y + r.height > verticalCut) {
+                r.height += verticalExtension;
+            }
+        }
         if (r.width <= 0 || horizontalExtension <= 0) {
             return r;
         }
@@ -259,6 +285,28 @@ struct Skin::Impl {
     }
 
     void drawLayer(Canvas& c, const Layer& l) {
+        if (verticalExtension > .001) {
+            const double cut = verticalCut;
+            const double bottom = scene.height + verticalExtension;
+            hardClip(c, {0, 0, scene.width, cut}, [&] {
+                drawOriginalLayer(c, l);
+            });
+            hardClip(c, {0, cut, scene.width, verticalExtension}, [&] {
+                c.saved([&] {
+                    c.translate(0, cut);
+                    c.scale(1, verticalExtension);
+                    c.translate(0, -cut);
+                    drawOriginalLayer(c, l);
+                });
+            });
+            hardClip(c, {0, cut + verticalExtension, scene.width, bottom - cut - verticalExtension}, [&] {
+                c.saved([&] {
+                    c.translate(0, verticalExtension);
+                    drawOriginalLayer(c, l);
+                });
+            });
+            return;
+        }
         if (horizontalExtension <= .001) {
             drawOriginalLayer(c, l);
             return;
@@ -467,6 +515,10 @@ void Skin::cancelInput() {
     impl_->controls.cancel();
 }
 
+void Skin::arrange(CdRect safe) {
+    impl_->arrange(safe);
+}
+
 void Skin::controls(CdRect safe, const std::vector<cdsdk::Controls::Item>& items) {
     impl_->arrange(safe);
     impl_->items = items;
@@ -535,6 +587,12 @@ bool Skin::render(const CdFrame& frame, CdRect safe, const std::function<void(Ca
                 }
             });
         });
+        if (impl_->controls.hasFocus() && impl_->config.value("buttonStyle", "") == "transport") {
+            cybercanvas::WidgetTheme theme;
+            theme.accent = 0xd1f7faff;
+            theme.radius = 2;
+            impl_->controls.drawFocus(c, theme);
+        }
     });
     return true;
 }
@@ -761,12 +819,19 @@ void Skin::button(Canvas& c, Rect r, std::string_view name, bool selected, bool 
         return;
     }
     if (terminal()) {
+        const auto style = impl_->config.value("buttonStyle", "");
+        if (style == "keycap") {
+            const double side = std::min(r.width, r.height) * .56;
+            const Rect glyph{r.x + (r.width - side) / 2, r.y + (r.height - side) / 2, side, side};
+            icon(c, {glyph.x, glyph.y + .8, side, side}, name, 0x071116dd);
+            icon(c, glyph, name, enabled ? (selected ? 0x58eff5ff : 0xf5fafbff) : 0xb8c3c7ff);
+            return;
+        }
         c.box(r.x, r.y, r.width, r.height, 2, 0x081215ff);
-        if (impl_->config.value("buttonStyle", "") != "embedded") {
+        if (style != "embedded") {
             c.strokeBox(r, 2, selected ? 0xfbe923ff : 0x52626aff, {.width = .65});
         }
-        const double side =
-            std::min(r.width, r.height) * (impl_->config.value("buttonStyle", "") == "embedded" ? .85 : .66);
+        const double side = std::min(r.width, r.height) * (style == "embedded" ? .85 : .66);
         icon(c, {r.x + (r.width - side) / 2, r.y + (r.height - side) / 2, side, side}, name,
              enabled ? (selected ? 0xfbe923ff : 0xf4f8faff) : 0x64777bff);
         return;
@@ -787,6 +852,31 @@ void Skin::button(Canvas& c, Rect r, std::string_view name, bool selected, bool 
     const double side = std::min(r.width, r.height) * .68;
     icon(c, {r.x + (r.width - side) / 2, r.y + (r.height - side) / 2, side, side}, name,
          enabled ? 0x273e4dff : 0x728690aa);
+}
+
+void Skin::controlButton(Canvas& c, uint32_t id, std::string_view symbol) {
+    const auto item = std::find_if(impl_->items.begin(), impl_->items.end(), [id](const auto& control) {
+        return control.id == id;
+    });
+    if (item == impl_->items.end()) {
+        return;
+    }
+    const auto r = item->bounds;
+    if (impl_->config.value("buttonStyle", "") != "transport") {
+        button(c, r, symbol, false, item->enabled);
+        return;
+    }
+    const auto state = impl_->controls.visual(id);
+    const bool down = item->enabled && state.pressed;
+    const bool active = item->enabled && (item->checked || state.hovered);
+    const auto edge = down ? 0xfbe923ff : active ? (item->checked ? 0x00e7efff : 0x96cbd0ff) : 0x53616aff;
+    c.box(r.x, r.y, r.width, r.height, 1.2, 0x0a1014ff);
+    const Rect face{r.x + 2.3, r.y + 2.3, r.width - 4.6, r.height - 4.6};
+    c.gradientBox(face, 2., active || down ? 0x223940ff : 0x243037ff, 0x10191fff);
+    c.strokeBox(face, 2., edge, {.width = active || down ? 1.6 : .7});
+    const double side = std::min(face.width, face.height) * .62;
+    icon(c, {r.x + (r.width - side) / 2, r.y + (r.height - side) / 2, side, side}, symbol,
+         item->enabled ? 0xf3f8faff : 0x718086ff);
 }
 
 void Skin::part(Canvas& c, std::string_view name, Rect target, bool artCoordinates) {
@@ -1037,7 +1127,7 @@ void Skin::weather(Canvas& c, Rect r, std::string_view name, std::string_view sl
 }
 
 void Skin::gauge(Canvas& c, Rect r, double fraction, const std::wstring& value, const std::wstring& title,
-                 uint32_t accent) {
+                 uint32_t accent, Rect heading) {
     if (r.width <= 0 || r.height <= 0) {
         return;
     }
@@ -1106,14 +1196,17 @@ void Skin::gauge(Canvas& c, Rect r, double fraction, const std::wstring& value, 
         return;
     }
     if (terminal()) {
+        const bool textOnly = feature("textOnlyMetrics");
         const double titleHeight = title.empty() ? 0 : std::clamp(r.height * .22, 9., 13.);
         if (!title.empty()) {
-            label(c, title, {r.x, r.y, r.width, titleHeight}, 12, 0x00e7efff);
+            const double offset = title == L"AQI" ? 0. : impl_->config.value("pollutantHeadingInset", 0.);
+            label(c, title, heading.width > 0 ? heading : Rect{r.x, r.y + offset, r.width, titleHeight}, 12,
+                  0x00e7efff);
         }
         if (!value.empty()) {
             auto split = value.find_first_of(L"%°");
-            const auto bounds =
-                Rect{r.x, r.y + titleHeight + 1, r.width, std::max(1., r.height * .86 - titleHeight - 1)};
+            const double bottom = textOnly ? r.height : r.height * .86;
+            const auto bounds = Rect{r.x, r.y + titleHeight + 1, r.width, std::max(1., bottom - titleHeight - 1)};
             const double numberSize = std::clamp(bounds.height * 1.3, 16., 28.);
             if (split != std::wstring::npos) {
                 metric(c, value.substr(0, split), value.substr(split), bounds, numberSize, numberSize * .52,
@@ -1122,7 +1215,9 @@ void Skin::gauge(Canvas& c, Rect r, double fraction, const std::wstring& value, 
                 label(c, value, bounds, numberSize, 0xf4f8faff);
             }
         }
-        progress(c, {r.x, r.y + r.height * .90, r.width, std::max(1.5, r.height * .04)}, fraction);
+        if (!textOnly) {
+            progress(c, {r.x, r.y + r.height * .90, r.width, std::max(1.5, r.height * .04)}, fraction);
+        }
         return;
     }
     if (impl_->folder == "timer-2x2") {

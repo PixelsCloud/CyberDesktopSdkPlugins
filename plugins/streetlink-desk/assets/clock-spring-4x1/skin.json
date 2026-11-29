@@ -166,15 +166,6 @@
   "styles": {},
   "armour": [],
   "actuators": [],
-  "horizontal": {
-    "left": 7.0,
-    "right": 313.0,
-    "cuts": [
-      160.0
-    ],
-    "inset": 7,
-    "preserveEndcaps": true
-  },
   "exclusions": [
     [
       68.2,
@@ -282,5 +273,6 @@
         40.92640610104861
       ]
     ]
-  }
+  },
+  "fitHousing": true
 }

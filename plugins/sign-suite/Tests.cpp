@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <filesystem>
 #include <iostream>
 #include <map>
@@ -15,6 +16,7 @@ struct Host {
     struct Timer {
         CdTimerCallback callback;
         void* user;
+        uint32_t interval;
     };
 
     std::map<uint64_t, Timer> timers;
@@ -31,21 +33,30 @@ struct Host {
         api.unsubscribe = [](void* p, uint64_t token) {
             static_cast<Host*>(p)->timers.erase(token);
         };
-        api.subscribe_timer = [](void* p, uint32_t, CdTimerCallback callback, void* user, uint64_t* token) -> CdResult {
+        api.subscribe_timer = [](void* p, uint32_t interval, CdTimerCallback callback, void* user,
+                                 uint64_t* token) -> CdResult {
             auto& host = *static_cast<Host*>(p);
             if (host.failTimer) {
                 return CD_ERROR_INTERNAL;
             }
             *token = host.next++;
-            host.timers.emplace(*token, Timer{callback, user});
+            host.timers.emplace(*token, Timer{callback, user, interval});
             return CD_OK;
         };
+    }
+
+    size_t animationTimers() const {
+        return std::count_if(timers.begin(), timers.end(), [](const auto& item) {
+            return item.second.interval == 33;
+        });
     }
 
     void tick() {
         now += 50;
         for (auto [id, timer] : timers) {
-            timer.callback(timer.user, now);
+            if (timer.interval == 33) {
+                timer.callback(timer.user, now);
+            }
         }
     }
 };
@@ -71,39 +82,12 @@ int wmain(int argc, wchar_t** argv) try {
     context.abi_version = CD_PLUGIN_ABI_VERSION;
     context.host = &host.api;
     context.host_context = &host;
-    context.plugin_id = "com.cyberdesktop.neon.sign";
+    context.plugin_id = "com.cyberdesktop.neon.sign.1x4";
     context.plugin_directory = ".";
     context.instance_id = "test";
     {
         neon::Sign sign(context);
-        check(host.timers.size() == 1, "One animation subscription per instance");
-        for (double dpi : {1., 1.25, 1.5, 2., 3.}) {
-            for (auto size : {cybercanvas::Size{288, 144}, {432, 144}, {432, 200}, {432, 72}}) {
-                const uint32_t width = uint32_t(size.width * dpi), height = uint32_t(size.height * dpi);
-                std::vector<uint8_t> pixels(size_t(width) * height * 4 + 32, 0xA5);
-                CdFrame frame{sizeof(frame), width, height, width * 4, pixels.size() - 32, pixels.data(), dpi};
-                check(sign.render(frame) == CD_OK, "Render at actual DPI");
-                check(pixels[(size_t(uint32_t(2 * dpi)) * width + width / 2) * 4 + 3] > 200,
-                      "Full sign backing reaches the standard top inset without letterboxing");
-                check(std::all_of(pixels.end() - 32, pixels.end(),
-                                  [](auto c) {
-                                      return c == 0xA5;
-                                  }),
-                      "Frame buffer bounds");
-                size_t visible = 0;
-                for (size_t i = 0; i < frame.capacity; i += 4) {
-                    const auto alpha = pixels[i + 3];
-                    visible += alpha > 0;
-                    check(pixels[i] <= alpha && pixels[i + 1] <= alpha && pixels[i + 2] <= alpha,
-                          "Premultiplied output");
-                }
-                check(visible > width * height / 10 && visible < width * height,
-                      "Visible artwork and transparent surround");
-                const auto name = L"sign-" + std::to_wstring(int(size.width)) + L"x" +
-                                  std::to_wstring(int(size.height)) + L"-" + std::to_wstring(int(dpi * 100)) + L".png";
-                check(sign.savePreview((output / name).wstring(), frame), "PNG preview export");
-            }
-        }
+        check(host.animationTimers() == 1, "One animation subscription per instance");
         std::vector<uint8_t> pixels(720 * 264 * 4);
         CdFrame frame{sizeof(frame), 720, 264, 2880, pixels.size(), pixels.data(), 2};
         check(effectSetting(sign, "flicker") == CD_OK, "Select legacy flicker");
@@ -116,7 +100,9 @@ int wmain(int argc, wchar_t** argv) try {
         }
         check(host.redraws - before >= 12 && host.redraws - before <= 20,
               "Only changing lights invalidate, no idle redraw");
-        check(setting(sign, "animation", 0, CD_SETTING_TOGGLE) == CD_OK && host.timers.empty(), "Disable stops timer");
+        const auto disabled = setting(sign, "animation", 0, CD_SETTING_TOGGLE);
+        check(disabled == CD_OK, "Accept disable setting");
+        check(host.animationTimers() == 0, "Disable stops timer");
         check(sign.render(frame) == CD_OK, "Still sign render");
         check(sign.savePreview((output / "preview.png").wstring(), frame), "Default preview");
         const auto stable = pixels;
@@ -130,19 +116,18 @@ int wmain(int argc, wchar_t** argv) try {
         host.failTimer = false;
         check(setting(sign, "animation", 1, CD_SETTING_TOGGLE) == CD_OK, "Resume animation");
         sign.setPaused(true);
-        check(host.timers.empty(), "Hidden widget unsubscribes");
-        check(setting(sign, "damage", 80) == CD_OK && host.timers.empty(),
+        check(host.animationTimers() == 0, "Hidden widget unsubscribes");
+        check(setting(sign, "damage", 80) == CD_OK && host.animationTimers() == 0,
               "Editing hidden widget does not restart timer");
         sign.setPaused(false);
-        check(host.timers.size() == 1, "Visible widget resumes exactly one subscription");
-        check(setting(sign, "damage", 0) == CD_OK && host.timers.empty(), "Undamaged sign needs no timer");
+        check(host.animationTimers() == 1, "Visible widget resumes exactly one subscription");
+        check(setting(sign, "damage", 0) == CD_OK && host.animationTimers() == 0, "Undamaged sign needs no timer");
         check(setting(sign, "damage", 101) == CD_ERROR_ARGUMENT && sign.settings.at("damage").integer == 0,
               "Invalid setting rejected without mutation");
         check(setting(sign, "plate", 0, CD_SETTING_TOGGLE) == CD_OK && sign.render(frame) == CD_OK, "Transparent mode");
         check(sign.savePreview((output / "transparent.png").wstring(), frame), "Transparent preview");
     }
     check(host.timers.empty(), "Destroy releases timers");
-    context.plugin_id = "com.cyberdesktop.neon.sign.1x4";
     {
         neon::Sign sign(context);
         check(sign.settings.at("damage").integer == 90, "Default damage is 90 percent");
@@ -159,6 +144,14 @@ int wmain(int argc, wchar_t** argv) try {
                                       return c == 0xA5;
                                   }),
                       "Compact frame bounds");
+                size_t visible = 0;
+                for (size_t i = 0; i < frame.capacity; i += 4) {
+                    const auto alpha = pixels[i + 3];
+                    visible += alpha > 0;
+                    check(pixels[i] <= alpha && pixels[i + 1] <= alpha && pixels[i + 2] <= alpha,
+                          "Premultiplied output");
+                }
+                check(visible > w * h / 10 && visible < w * h, "Visible artwork and transparent surround");
                 check(sign.savePreview((output / (L"minimal-" + std::to_wstring(height) + L"-" +
                                                   std::to_wstring(int(dpi * 100)) + L".png"))
                                            .wstring(),
@@ -171,7 +164,7 @@ int wmain(int argc, wchar_t** argv) try {
         check(sign.render(frame) == CD_OK && sign.savePreview((output / "minimal-preview.png").wstring(), frame),
               "Minimal package preview");
         for (const auto* effect : {"flicker", "breathe", "scan", "wave", "glitch", "mixed"}) {
-            check(effectSetting(sign, effect) == CD_OK && host.timers.size() == 1,
+            check(effectSetting(sign, effect) == CD_OK && host.animationTimers() == 1,
                   "Switch effect without leaking timers");
             sign.render(frame);
             auto previous = pixels;
@@ -194,7 +187,7 @@ int wmain(int argc, wchar_t** argv) try {
                       "Intermittent effects do not redraw at idle");
             }
             sign.setPaused(true);
-            check(host.timers.empty(), "Each effect pauses when hidden");
+            check(host.animationTimers() == 0, "Each effect pauses when hidden");
             const auto frozen = pixels;
             for (int step = 0; step < 10; ++step) {
                 host.tick();
@@ -203,10 +196,11 @@ int wmain(int argc, wchar_t** argv) try {
             sign.setPaused(false);
         }
         check(effectSetting(sign, "unknown") == CD_ERROR_ARGUMENT, "Reject invalid effect");
-        check(setting(sign, "damage", 0) == CD_OK && host.timers.size() == 1, "Mixed animation works without damage");
-        check(setting(sign, "intensity", 0) == CD_OK && host.timers.empty(), "Zero intensity stops timer");
-        check(setting(sign, "intensity", 100) == CD_OK && host.timers.size() == 1, "Full intensity resumes");
-        check(setting(sign, "animation", 0, CD_SETTING_TOGGLE) == CD_OK && host.timers.empty(),
+        check(setting(sign, "damage", 0) == CD_OK && host.animationTimers() == 1,
+              "Mixed animation works without damage");
+        check(setting(sign, "intensity", 0) == CD_OK && host.animationTimers() == 0, "Zero intensity stops timer");
+        check(setting(sign, "intensity", 100) == CD_OK && host.animationTimers() == 1, "Full intensity resumes");
+        check(setting(sign, "animation", 0, CD_SETTING_TOGGLE) == CD_OK && host.animationTimers() == 0,
               "Master animation switch");
         sign.render(frame);
         const auto frozen = pixels;
@@ -217,7 +211,7 @@ int wmain(int argc, wchar_t** argv) try {
     }
     check(host.timers.empty(), "All instances release subscriptions");
     std::cout
-        << "PASS: 35 DPI/size renders, six animated effects, sparse redraw, compact layout, pause/resume, settings "
+        << "PASS: 15 DPI/size renders, six animated effects, sparse redraw, compact layout, pause/resume, settings "
            "rollback\n";
     return 0;
 } catch (const std::exception& error) {

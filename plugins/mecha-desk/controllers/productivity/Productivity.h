@@ -30,6 +30,6 @@ private:
     std::unique_ptr<aerisskin::Skin> skin_;
 };
 
-CdResult create(Spec, const CdCreateContext*, CdInstanceApi*, uint32_t);
+CdResult create(Spec, const CdCreateContext*, CdInstanceApi*, uint32_t, bool automaticHoliday = false);
 
 }  // namespace aeris_productivity

@@ -159,21 +159,21 @@
     },
     "clean-face.png": {
       "sourceSize": [
-        612,
-        220
+        704,
+        193
       ],
       "variants": [
         {
-          "file": "grid-images/clean-face/r0-0-612-220/612x220.png",
+          "file": "grid-images/clean-face/r0-0-704-193/704x193.png",
           "size": [
-            612,
-            220
+            704,
+            193
           ],
           "sourceRegion": [
             0,
             0,
-            612,
-            220
+            704,
+            193
           ],
           "profiles": [
             "w72-dpi100",
