@@ -1,6 +1,7 @@
 #include <Windows.h>
 #include <sdk/Appearance.h>
 #include <sdk/Settings.h>
+#include <sdk/services/DataServices.h>
 #include <sdk/services/Icons.h>
 #include <sdk/tools/PreviewIcons.h>
 
@@ -32,6 +33,8 @@ struct RenderHost {
     cdsdk::PreviewIcons icons;
     uint64_t next = 1;
     int redraws = 0, rasters = 0;
+    int airSubscriptions = 0, airRefreshes = 0;
+    uint64_t airToken = 0;
 
     struct Timer {
         CdTimerCallback callback;
@@ -52,7 +55,11 @@ struct RenderHost {
     }
 
     static void CD_CALL unsubscribe(void* pointer, uint64_t token) {
-        static_cast<RenderHost*>(pointer)->timers.erase(token);
+        auto& host = *static_cast<RenderHost*>(pointer);
+        if (token == host.airToken) {
+            host.airToken = 0;
+        }
+        host.timers.erase(token);
     }
 
     static CdResult CD_CALL subscribe(void* pointer, uint32_t interval, CdTimerCallback callback, void* user,
@@ -69,6 +76,28 @@ struct RenderHost {
         api.input.media.base = {sizeof(api), CD_PLUGIN_ABI_VERSION, redraw,   nullptr, nullptr,
                                 nullptr,     unsubscribe,           subscribe};
         api.query_service = [](void*, const char* name, uint32_t, void* output, uint32_t size) -> CdResult {
+            if (std::string_view(name) == CD_SERVICE_AIR && size >= sizeof(CdAirServiceApi)) {
+                *static_cast<CdAirServiceApi*>(output) = {
+                    sizeof(CdAirServiceApi), CD_SERVICE_VERSION,
+                    [](void* pointer, const CdLocationQuery*, CdAirCallback, void*, uint64_t* token) -> CdResult {
+                        auto& host = *static_cast<RenderHost*>(pointer);
+                        ++host.airSubscriptions;
+                        if (host.airToken) {
+                            return CD_ERROR_BUSY;
+                        }
+                        *token = host.airToken = host.next++;
+                        return CD_OK;
+                    },
+                    [](void* pointer, uint64_t token) -> CdResult {
+                        auto& host = *static_cast<RenderHost*>(pointer);
+                        if (!token || host.airToken != token) {
+                            return CD_ERROR_ARGUMENT;
+                        }
+                        ++host.airRefreshes;
+                        return CD_OK;
+                    }};
+                return CD_OK;
+            }
             if (std::string_view(name) != CD_SERVICE_ICONS || size < sizeof(CdIconsApi)) {
                 return CD_ERROR_UNSUPPORTED;
             }
@@ -83,6 +112,31 @@ struct RenderHost {
         };
     }
 };
+
+void checkSubscriptionLifecycle(const std::filesystem::path& root) {
+    RenderHost host;
+    const auto directory = root.u8string();
+    CdCreateContext context{sizeof(CdCreateContext),
+                            CD_PLUGIN_ABI_VERSION,
+                            "air.test",
+                            "instance",
+                            reinterpret_cast<const char*>(directory.c_str()),
+                            &host.api.input.media.base,
+                            &host};
+    CdInstanceApi api{};
+    require(create({"air.test", 1, 2}, &context, &api, sizeof(api)) == CD_OK, "create with one air subscription");
+    const std::unique_ptr<void, decltype(api.destroy)> instance(api.instance, api.destroy);
+    api.set_paused(instance.get(), 1);
+    require(host.airToken == 0, "hiding unsubscribes from air updates");
+    api.set_paused(instance.get(), 0);
+    api.set_paused(instance.get(), 0);
+    require(host.airSubscriptions == 2 && host.airToken, "one subscription on resume, including repeated show");
+    CdInput event{};
+    event.struct_size = sizeof(event);
+    event.kind = CD_INPUT_DOUBLE_CLICK;
+    api.input(instance.get(), &event);
+    require(host.airRefreshes == 1 && host.airSubscriptions == 2, "refresh uses the resumed subscription");
+}
 
 void checkIconScheduling(const std::filesystem::path& assets, Snapshot sample) {
     RenderHost host;
@@ -234,6 +288,7 @@ int wmain(int argc, wchar_t** argv) {
 
         Json report;
         Json renders = Json::array();
+        checkSubscriptionLifecycle(root);
         checkIconScheduling(root / L"assets", parsed);
         checkModernLayouts(root / L"assets", parsed);
         Renderer renderer(root / L"assets");

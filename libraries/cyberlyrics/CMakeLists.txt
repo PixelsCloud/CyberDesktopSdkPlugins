@@ -115,7 +115,7 @@ install(FILES "${CMAKE_CURRENT_BINARY_DIR}/CyberLyricsConfig.cmake"
 if(CYBERLYRICS_BUILD_TESTS)
     enable_testing()
     if(CYBERLYRICS_WITH_WIDGET_VIEW)
-        add_executable(cyberlyrics_view_tests EXCLUDE_FROM_ALL tests/LyricsViewTest.cpp)
+        add_executable(cyberlyrics_view_tests tests/LyricsViewTest.cpp)
         target_link_libraries(cyberlyrics_view_tests PRIVATE CyberLyrics::Widgets)
         if(MSVC)
             target_compile_options(cyberlyrics_view_tests PRIVATE /utf-8 /W4)

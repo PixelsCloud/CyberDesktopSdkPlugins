@@ -164,13 +164,14 @@ void CD_CALL pause(void* pointer, uint32_t paused) noexcept {
             self.loading = false;
             return;
         }
+        self.loading = true;
         if (start(self) != CD_OK) {
+            self.loading = false;
             self.paused = true;
             self.renderer.pause(true);
             stop(self);
             return;
         }
-        self.request();
         self.redraw();
     } catch (...) {
     }
