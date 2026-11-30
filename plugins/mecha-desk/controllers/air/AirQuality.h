@@ -6,13 +6,13 @@
 namespace aeris_air {
 using namespace airplugin;
 
-class Renderer {
+class Renderer final : public airplugin::AirRenderer {
 public:
     explicit Renderer(std::filesystem::path assets);
-    ~Renderer();
-    void bind(const CdCreateContext&);
-    void pause(bool paused);
-    bool render(Spec, const cdsdk::Settings&, const Snapshot&, bool loading, const CdFrame&, CdRect);
+    ~Renderer() override;
+    void bind(const CdCreateContext&) override;
+    void pause(bool paused) override;
+    bool render(Spec, const cdsdk::Settings&, const Snapshot&, bool loading, const CdFrame&, CdRect) override;
     // Blocking readiness is reserved for offline design exports and tests.
     // Production instances use render() and receive local image-completion redraws.
     bool renderReference(Spec, const cdsdk::Settings&, const Snapshot&, bool loading, const CdFrame&, CdRect);

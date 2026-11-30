@@ -66,13 +66,29 @@ std::wstring weekday(const std::string&, bool english);
 cdsdk::Settings defaults();
 Query queryFrom(const cdsdk::Settings&);
 
-class Renderer {
+class AirRenderer {
+public:
+    virtual ~AirRenderer();
+    virtual void bind(const CdCreateContext&) = 0;
+    virtual void pause(bool paused) = 0;
+    virtual bool render(Spec, const cdsdk::Settings&, const Snapshot&, bool loading, const CdFrame&, CdRect) = 0;
+};
+
+struct RenderOptions {
+    bool acceptsGpuFrame = false;
+    bool normalizeModernColors = false;
+};
+
+using RendererFactory = std::unique_ptr<AirRenderer> (*)(const std::filesystem::path& assets);
+CdResult createWithRenderer(Spec, const CdCreateContext*, CdInstanceApi*, uint32_t, RendererFactory, RenderOptions);
+
+class Renderer final : public AirRenderer {
 public:
     explicit Renderer(std::filesystem::path assets);
-    ~Renderer();
-    void bind(const CdCreateContext&);
-    void pause(bool paused);
-    bool render(Spec, const cdsdk::Settings&, const Snapshot&, bool loading, const CdFrame&, CdRect);
+    ~Renderer() override;
+    void bind(const CdCreateContext&) override;
+    void pause(bool paused) override;
+    bool render(Spec, const cdsdk::Settings&, const Snapshot&, bool loading, const CdFrame&, CdRect) override;
     // Blocking readiness is reserved for offline design exports and tests.
     // Production instances use render() and receive local image-completion redraws.
     bool renderReference(Spec, const cdsdk::Settings&, const Snapshot&, bool loading, const CdFrame&, CdRect);

@@ -6,10 +6,13 @@
 #include <cmath>
 #include <cstring>
 #include <memory>
+#include <utility>
 
 #include "plugins/air-quality-suite/AirQuality.h"
 
 namespace airplugin {
+AirRenderer::~AirRenderer() = default;
+
 namespace {
 struct Instance;
 CdResult start(Instance& self);
@@ -18,7 +21,8 @@ void stop(Instance& self);
 struct Instance {
     Spec spec;
     cdsdk::Settings settings = defaults();
-    Renderer renderer;
+    std::unique_ptr<AirRenderer> renderer;
+    RenderOptions options;
     Snapshot snapshot;
     CdHostApi host{};
     CdAirServiceApi service{};
@@ -27,7 +31,8 @@ struct Instance {
     uint64_t timer = 0;
     bool paused = false, loading = false;
 
-    Instance(Spec value, const std::filesystem::path& root) : spec(value), renderer(root / L"assets") {}
+    Instance(Spec value, std::unique_ptr<AirRenderer> skin, RenderOptions options)
+        : spec(value), renderer(std::move(skin)), options(options) {}
 
     void redraw() {
         host.request_redraw(context);
@@ -145,7 +150,7 @@ void CD_CALL pause(void* pointer, uint32_t paused) noexcept {
         if (self.paused == (paused != 0))
             return;
         self.paused = paused != 0;
-        self.renderer.pause(self.paused);
+        self.renderer->pause(self.paused);
         if (self.paused) {
             stop(self);
             self.loading = false;
@@ -155,7 +160,7 @@ void CD_CALL pause(void* pointer, uint32_t paused) noexcept {
         if (start(self) != CD_OK) {
             self.loading = false;
             self.paused = true;
-            self.renderer.pause(true);
+            self.renderer->pause(true);
             stop(self);
             return;
         }
@@ -213,7 +218,9 @@ CdResult CD_CALL apply(void* pointer, const CdSettingValue* values, uint32_t cou
         const bool locationChanged = numerical != previous;
         const bool intervalChanged =
             changed.at("refresh_minutes").integer != self.settings.at("refresh_minutes").integer;
-        cdsdk::normalizeModernColors(changed);
+        if (self.options.normalizeModernColors) {
+            cdsdk::normalizeModernColors(changed);
+        }
         self.settings = std::move(changed);
         if (locationChanged) {
             self.snapshot = {};
@@ -251,13 +258,15 @@ CdResult CD_CALL restore(void* pointer, const uint8_t* bytes, uint64_t size) noe
 
 CdResult CD_CALL render(void* pointer, const CdFrame* frame) noexcept {
     try {
-        if (!pointer || !frame || frame->struct_size < sizeof(CdFrame) || !frame->rgba || !frame->width ||
-            !frame->height || frame->width > 4096 || frame->height > 4096 || frame->stride < frame->width * 4 ||
-            frame->capacity < uint64_t(frame->stride) * frame->height || !std::isfinite(frame->device_pixel_ratio) ||
-            frame->device_pixel_ratio <= 0 || frame->device_pixel_ratio > 8)
+        if (!pointer || !frame || frame->struct_size < sizeof(CdFrame) || !frame->width || !frame->height ||
+            frame->width > 4096 || frame->height > 4096 || frame->stride < frame->width * 4 ||
+            (frame->rgba ? frame->capacity < uint64_t(frame->stride) * frame->height
+                         : !static_cast<Instance*>(pointer)->options.acceptsGpuFrame || frame->capacity != 0) ||
+            !std::isfinite(frame->device_pixel_ratio) || frame->device_pixel_ratio <= 0 ||
+            frame->device_pixel_ratio > 8)
             return CD_ERROR_ARGUMENT;
         auto& self = *static_cast<Instance*>(pointer);
-        return self.renderer.render(self.spec, self.settings, self.snapshot, self.loading, *frame, self.safe)
+        return self.renderer->render(self.spec, self.settings, self.snapshot, self.loading, *frame, self.safe)
                    ? CD_OK
                    : CD_ERROR_INTERNAL;
     } catch (...) {
@@ -266,17 +275,19 @@ CdResult CD_CALL render(void* pointer, const CdFrame* frame) noexcept {
 }
 }  // namespace
 
-CdResult create(Spec spec, const CdCreateContext* context, CdInstanceApi* out, uint32_t size) {
+CdResult createWithRenderer(Spec spec, const CdCreateContext* context, CdInstanceApi* out, uint32_t size,
+                            RendererFactory factory, RenderOptions options) {
     try {
         if (!context || context->struct_size < sizeof(CdCreateContext) ||
             context->abi_version != CD_PLUGIN_ABI_VERSION || !context->plugin_directory || !context->host ||
             context->host->struct_size < sizeof(CdHostApi) || context->host->abi_version != CD_PLUGIN_ABI_VERSION ||
             !context->host->request_redraw || !context->host->unsubscribe || !out || size < sizeof(CdInstanceApi))
             return CD_ERROR_ARGUMENT;
-        auto self = std::make_unique<Instance>(spec, std::filesystem::path(wide(context->plugin_directory)));
+        auto self = std::make_unique<Instance>(
+            spec, factory(std::filesystem::path(wide(context->plugin_directory)) / L"assets"), options);
         self->host = *context->host;
         self->context = context->host_context;
-        self->renderer.bind(*context);
+        self->renderer->bind(*context);
         const auto serviceResult = cdsdk::Services(context->host, self->context).query(CD_SERVICE_AIR, self->service);
         if (serviceResult != CD_OK)
             return serviceResult;
@@ -302,5 +313,14 @@ CdResult create(Spec spec, const CdCreateContext* context, CdInstanceApi* out, u
     } catch (...) {
         return CD_ERROR_INTERNAL;
     }
+}
+
+CdResult create(Spec spec, const CdCreateContext* context, CdInstanceApi* out, uint32_t size) {
+    return airplugin::createWithRenderer(
+        spec, context, out, size,
+        [](const std::filesystem::path& assets) -> std::unique_ptr<airplugin::AirRenderer> {
+            return std::make_unique<Renderer>(assets);
+        },
+        {.normalizeModernColors = true});
 }
 }  // namespace airplugin

@@ -12,9 +12,11 @@
 #include <fstream>
 #include <iostream>
 #include <map>
+#include <memory>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -113,19 +115,21 @@ struct RenderHost {
     }
 };
 
-void checkSubscriptionLifecycle(const std::filesystem::path& root) {
+void checkSubscriptionLifecycle(const std::filesystem::path& root, const CdPluginApi* plugin = nullptr) {
     RenderHost host;
     const auto directory = root.u8string();
     CdCreateContext context{sizeof(CdCreateContext),
                             CD_PLUGIN_ABI_VERSION,
-                            "air.test",
+                            plugin ? plugin->id : "air.test",
                             "instance",
                             reinterpret_cast<const char*>(directory.c_str()),
                             &host.api.input.media.base,
                             &host};
     CdInstanceApi api{};
-    require(create({"air.test", 1, 2}, &context, &api, sizeof(api)) == CD_OK, "create with one air subscription");
-    const std::unique_ptr<void, decltype(api.destroy)> instance(api.instance, api.destroy);
+    const auto result =
+        plugin ? plugin->create(&context, &api, sizeof(api)) : create({"air.test", 1, 2}, &context, &api, sizeof(api));
+    require(result == CD_OK && api.destroy, "create with one air subscription");
+    std::unique_ptr<void, decltype(api.destroy)> instance(api.instance, api.destroy);
     api.set_paused(instance.get(), 1);
     require(host.airToken == 0, "hiding unsubscribes from air updates");
     api.set_paused(instance.get(), 0);
@@ -136,6 +140,21 @@ void checkSubscriptionLifecycle(const std::filesystem::path& root) {
     event.kind = CD_INPUT_DOUBLE_CLICK;
     api.input(instance.get(), &event);
     require(host.airRefreshes == 1 && host.airSubscriptions == 2, "refresh uses the resumed subscription");
+    instance.reset();
+    require(!host.airToken && host.timers.empty(), "destroy releases subscriptions and timers");
+}
+
+void checkPackagedLifecycle(const std::filesystem::path& root) {
+    const auto path = std::filesystem::absolute(root / L"plugin.dll");
+    const std::unique_ptr<std::remove_pointer_t<HMODULE>, decltype(&FreeLibrary)> module(
+        LoadLibraryExW(path.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS),
+        FreeLibrary);
+    require(bool(module), "load packaged air plugin");
+    const auto query = reinterpret_cast<CdPluginQuery>(GetProcAddress(module.get(), "cd_plugin_query"));
+    CdPluginApi api{};
+    require(query && query(CD_PLUGIN_ABI_VERSION, &api, sizeof(api)) == CD_OK && api.create,
+            "query packaged air plugin");
+    checkSubscriptionLifecycle(path.parent_path(), &api);
 }
 
 void checkIconScheduling(const std::filesystem::path& assets, Snapshot sample) {
@@ -255,7 +274,7 @@ void checkModernLayouts(const std::filesystem::path& assets, Snapshot sample) {
 
 int wmain(int argc, wchar_t** argv) {
     try {
-        if (argc != 3) {
+        if (argc < 3) {
             return 2;
         }
         const std::filesystem::path root(argv[1]), output(argv[2]);
@@ -289,6 +308,10 @@ int wmain(int argc, wchar_t** argv) {
         Json report;
         Json renders = Json::array();
         checkSubscriptionLifecycle(root);
+        for (int index = 3; index < argc; ++index) {
+            checkPackagedLifecycle(argv[index]);
+            report["packagedLifecycle"].push_back(std::filesystem::path(argv[index]).filename().string());
+        }
         checkIconScheduling(root / L"assets", parsed);
         checkModernLayouts(root / L"assets", parsed);
         Renderer renderer(root / L"assets");
