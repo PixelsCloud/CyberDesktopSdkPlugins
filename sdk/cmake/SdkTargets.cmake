@@ -5,7 +5,7 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/resources/scenes/shared.cdscene" CD_SHARED_WORLD)
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/resources/scenes/physics.cdscene" CD_PHYSICS_WORLD)
 configure_file(support/Scene3DWorldPresets.cpp.in "${CMAKE_CURRENT_BINARY_DIR}/Scene3DWorldPresets.cpp" @ONLY)
-set(CD_SDK_HEADERS PluginApi.h PackageApi.h Settings.h Appearance.h WeatherPresentation.h WindowsFonts.h WindowsRendering.h Canvas.h RenderOutput.h Interaction.h Environment.h Diagnostics.h Scene.h Keyboard.h SceneList.h List.h Images.h ImageTracing.h Update.h Icons.h Typography.h Controls.h Language.h UiTranslations.h)
+set(CD_SDK_HEADERS PluginApi.h PackageApi.h Settings.h Appearance.h WeatherPresentation.h WindowsFonts.h WindowsRendering.h Canvas.h RenderOutput.h Interaction.h Environment.h Diagnostics.h Scene.h Keyboard.h SceneList.h List.h Images.h ImageTracing.h Update.h Icons.h Typography.h Controls.h Language.h WidgetLanguage.h UiTranslations.h)
 foreach(header IN LISTS CD_SDK_HEADERS)
     configure_file("${header}" "include/sdk/${header}" COPYONLY)
 endforeach()

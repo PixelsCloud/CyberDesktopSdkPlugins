@@ -1,5 +1,6 @@
 #include <sdk/Language.h>
 #include <sdk/UiTranslations.h>
+#include <sdk/WidgetLanguage.h>
 
 #include <algorithm>
 #include <iterator>
@@ -8,9 +9,7 @@ namespace cdsdk {
 thread_local UiLanguage currentUiLanguage = UiLanguage::Simplified;
 
 LanguageScope::LanguageScope(std::string_view language) : previous_(currentUiLanguage) {
-    currentUiLanguage = language == "en"      ? UiLanguage::English
-                        : language == "zh-TW" ? UiLanguage::Traditional
-                                              : UiLanguage::Simplified;
+    currentUiLanguage = widgetLanguage(language) == "en" ? UiLanguage::English : UiLanguage::Simplified;
 }
 
 LanguageScope::~LanguageScope() {

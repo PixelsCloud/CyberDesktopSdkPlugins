@@ -44,7 +44,7 @@ struct MediaSessionInfo {
 
 enum class SourceMatch { Contains, Exact };
 
-// Empty/auto follows the system's current session. Exact selection never falls
+// Empty/auto prefers playing sessions, with the system current session breaking ties. Exact selection never falls
 // through to a similarly named application when the chosen session disappears.
 std::optional<std::size_t> selectMediaSessionIndex(std::span<const MediaSnapshot> snapshots, const QString& current,
                                                    const QString& filter, SourceMatch match);

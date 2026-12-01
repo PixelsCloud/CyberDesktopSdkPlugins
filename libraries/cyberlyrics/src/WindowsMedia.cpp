@@ -22,6 +22,7 @@
 #include <utility>
 
 #include "CyberLyrics/MediaTimelineClock.h"
+#include "libraries/cyberlyrics/src/KugouAudioSource.h"
 
 namespace cyberlyrics::windowsmedia {
 namespace {
@@ -243,6 +244,7 @@ struct MediaService::Impl {
             winrt::init_apartment(winrt::apartment_type::multi_threaded);
             initialized = true;
             Manager manager{nullptr};
+            KugouAudioSource kugou;
             Manager::SessionsChanged_revoker sessionsEvent;
             Manager::CurrentSessionChanged_revoker currentEvent;
             std::map<QString, std::unique_ptr<Node>> nodes;
@@ -284,6 +286,8 @@ struct MediaService::Impl {
                     commands.swap(shared->commands);
                     dirty.swap(shared->dirty);
                 }
+                std::vector<MediaSnapshot> values;
+                QString focused;
                 try {
                     if (!manager) {
                         manager = complete(Manager::RequestAsync(), stop);
@@ -295,7 +299,7 @@ struct MediaService::Impl {
                         });
                     }
                     const auto active = manager.GetCurrentSession();
-                    const auto focused = active ? string(active.SourceAppUserModelId()) : QString{};
+                    focused = active ? string(active.SourceAppUserModelId()) : QString{};
                     std::set<QString> present;
                     for (const auto& session : manager.GetSessions()) {
                         if (present.size() >= 32)
@@ -347,7 +351,6 @@ struct MediaService::Impl {
                         }
                         commandDone(command, result);
                     }
-                    std::vector<MediaSnapshot> values;
                     for (auto& [id, node] : nodes) {
                         try {
                             auto& snapshot = node->snapshot;
@@ -445,13 +448,16 @@ struct MediaService::Impl {
                             }
                         }
                     }
-                    publish(std::move(values), focused);
+
                 } catch (...) {
                     for (const auto& command : commands)
                         commandDone(command, MediaInternal);
-                    publish({}, {});
+                    values.clear();
+                    focused.clear();
                     manager = nullptr;
                 }
+                kugou.appendIfMissing(values, sessionGeneration);
+                publish(std::move(values), focused);
             }
         } catch (...) {
             publish({}, {});
@@ -464,18 +470,32 @@ struct MediaService::Impl {
 std::optional<size_t> selectMediaSessionIndex(std::span<const MediaSnapshot> snapshots, const QString& current,
                                               const QString& filter, SourceMatch match) {
     if (filter.isEmpty() || filter.compare("auto", Qt::CaseInsensitive) == 0) {
+        std::optional<size_t> currentIndex, playingIndex, firstIndex;
         for (size_t index = 0; index < snapshots.size(); ++index) {
-            if (!snapshots[index].source.isEmpty() &&
-                snapshots[index].source.compare(current, Qt::CaseInsensitive) == 0) {
-                return index;
+            const auto& item = snapshots[index];
+            if (item.source.isEmpty()) {
+                continue;
+            }
+            if (!firstIndex) {
+                firstIndex = index;
+            }
+            const bool isCurrent = item.source.compare(current, Qt::CaseInsensitive) == 0;
+            if (isCurrent) {
+                currentIndex = index;
+            }
+            if (item.status == MediaPlaying) {
+                if (isCurrent) {
+                    return index;
+                }
+                if (!playingIndex) {
+                    playingIndex = index;
+                }
             }
         }
-        for (size_t index = 0; index < snapshots.size(); ++index) {
-            if (!snapshots[index].source.isEmpty()) {
-                return index;
-            }
+        if (playingIndex) {
+            return playingIndex;
         }
-        return {};
+        return currentIndex ? currentIndex : firstIndex;
     }
     for (size_t index = 0; index < snapshots.size(); ++index) {
         if (snapshots[index].source.compare(filter, Qt::CaseInsensitive) == 0) {
