@@ -27,7 +27,8 @@ foreach(index RANGE 0 ${last})
   string(REPLACE "-" "_" target "cd_mechanical_desk_${folder}")
   add_library(${target} MODULE Plugin.cpp)
   target_include_directories(${target} PRIVATE "${CD_PLUGIN_SOURCE_ROOT}")
-  target_link_libraries(${target} PRIVATE cd_mechanical_desk_runtime CyberDesktopSDK::ABI)
+  target_link_libraries(${target} PRIVATE cd_plugin_runtime_loader CyberDesktopSDK::ABI)
+  add_dependencies(${target} cd_mechanical_desk_runtime)
   target_compile_definitions(${target} PRIVATE CD_PLUGIN_BUILD CD_MECHANICAL_DESK_ID="${id}"
     CD_MECHANICAL_DESK_FAMILY="${family}" CD_MECHANICAL_DESK_KIND="${kind}"
     CD_MECHANICAL_DESK_ROWS=${rows} CD_MECHANICAL_DESK_COLUMNS=${columns})

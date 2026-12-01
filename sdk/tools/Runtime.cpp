@@ -1,5 +1,6 @@
 #include "tools/Runtime.h"
 
+#include <algorithm>
 #include <string_view>
 
 #include "sdk/cpp/BackgroundReference.h"
@@ -970,10 +971,16 @@ auto NativeInstance::create(const NativeModule& module, const std::filesystem::p
     directory.assign(reinterpret_cast<const char*>(bytes.data()), bytes.size());
     CdCreateContext context{
         sizeof(context), CD_PLUGIN_ABI_VERSION, id.c_str(), uuid.c_str(), directory.c_str(), &host.api, &host};
-    if (module.api.create(&context, &api, sizeof(api)) != CD_OK || api.struct_size != sizeof(api) ||
-        api.abi_version != CD_PLUGIN_ABI_VERSION || !api.instance || !api.destroy || !api.render || !api.input ||
-        !api.layout_changed || !api.set_paused || !api.save_state || !api.restore_state || !api.get_setting ||
-        !api.apply_settings) {
+    const auto created = module.api.create(&context, &api, sizeof(api));
+    if (created != CD_OK) {
+        if (error) {
+            *error = {"runtime.create", "Plugin rejected instance creation with result " + std::to_string(created)};
+        }
+        return false;
+    }
+    if (api.struct_size != sizeof(api) || api.abi_version != CD_PLUGIN_ABI_VERSION || !api.instance || !api.destroy ||
+        !api.render || !api.input || !api.layout_changed || !api.set_paused || !api.save_state || !api.restore_state ||
+        !api.get_setting || !api.apply_settings) {
         if (error)
             *error = {"runtime.create", "Invalid instance function table"};
         return false;
@@ -1017,7 +1024,7 @@ bool loadDirectoryDescriptor(const std::filesystem::path& root, pb::PluginDescri
     return readDescriptor(std::filesystem::exists(editable) ? editable : binary, result, error);
 }
 
-bool lifecycle(const std::filesystem::path& root, Error* error) {
+bool lifecycle(const std::filesystem::path& root, Error* error, std::ostream* allFields) {
     pb::PluginDescriptor descriptor;
     if (!loadDirectoryDescriptor(root, &descriptor, error))
         return false;
@@ -1027,21 +1034,58 @@ bool lifecycle(const std::filesystem::path& root, Error* error) {
     NativeInstance first, second;
     if (!first.create(module, root, "sdk-test-1", error) || !second.create(module, root, "sdk-test-2", error))
         return false;
-    if (!probeSettings(descriptor.settings_page(), first.api, second.api, error)) {
+    if (!allFields && !probeSettings(descriptor.settings_page(), first.api, second.api, error)) {
         return false;
     }
-    CdCell cell{0, 0};
-    CdLayout layout{sizeof(layout),     0, 0, 1, &cell, 96, 96, 1, {0, 0, 96, 96}, {235, 240, 245, 255},
+    if (descriptor.layouts().empty()) {
+        if (error) {
+            *error = {"runtime.layout", "Plugin declares no layout"};
+        }
+        return false;
+    }
+    const auto& footprint = descriptor.layouts(0);
+    std::vector<CdCell> cells;
+    for (const auto& cell : footprint.cells()) {
+        cells.push_back({cell.a(), cell.b()});
+    }
+    uint32_t width = 96, height = 96;
+    if (footprint.topology() == pb::RECT && !cells.empty()) {
+        const auto [left, right] = std::minmax_element(cells.begin(), cells.end(), [](auto a, auto b) {
+            return a.a < b.a;
+        });
+        const auto [top, bottom] = std::minmax_element(cells.begin(), cells.end(), [](auto a, auto b) {
+            return a.b < b.b;
+        });
+        const auto columns = double(right->a) - left->a + 1;
+        const auto rows = double(bottom->b) - top->b + 1;
+        const auto edge = std::min(96., 4096. / std::max(columns, rows));
+        width = std::max(1u, uint32_t(columns * edge));
+        height = std::max(1u, uint32_t(rows * edge));
+    }
+    CdLayout layout{sizeof(layout),
+                    uint32_t(footprint.topology()),
+                    0,
+                    uint32_t(cells.size()),
+                    cells.data(),
+                    double(width),
+                    double(height),
+                    1,
+                    {0, 0, double(width), double(height)},
+                    {235, 240, 245, 255},
                     {70, 200, 170, 255}};
     first.api.layout_changed(first.api.instance, &layout);
     second.api.layout_changed(second.api.instance, &layout);
+    std::vector<uint8_t> pixels;
+    if (allFields && (!first.render(width, height, 1, &pixels, error) ||
+                      !probeSettings(descriptor.settings_page(), first.api, second.api, error, allFields))) {
+        return false;
+    }
     first.host.tick(.2);
     second.host.tick(.2);
-    std::vector<uint8_t> pixels;
-    if (!first.render(96, 96, 1, &pixels, error) || !second.render(96, 96, 1, &pixels, error))
+    if (!first.render(width, height, 1, &pixels, error) || !second.render(width, height, 1, &pixels, error))
         return false;
     const auto untouched = second.state(error);
-    CdInput input{sizeof(input), CD_INPUT_PRESS, 1, 0, 48, 48, 0};
+    CdInput input{sizeof(input), CD_INPUT_PRESS, 1, 0, width * .5, height * .5, 0};
     first.api.input(first.api.instance, &input);
     input.kind = CD_INPUT_RELEASE;
     first.api.input(first.api.instance, &input);

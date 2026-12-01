@@ -1,9 +1,19 @@
+#include "plugins/common/RuntimeLibrary.h"
 #include "plugins/mechanical-desk/Runtime.h"
 
 namespace {
-CdResult CD_CALL create(const CdCreateContext* context, CdInstanceApi* output, uint32_t size) {
-    return cd_mechanical_desk_create(CD_MECHANICAL_DESK_FAMILY, CD_MECHANICAL_DESK_KIND, CD_MECHANICAL_DESK_ROWS,
-                                     CD_MECHANICAL_DESK_COLUMNS, context, output, size);
+CdResult CD_CALL create(const CdCreateContext* context, CdInstanceApi* output, uint32_t size) try {
+    if (!context || !context->plugin_directory) {
+        return CD_ERROR_ARGUMENT;
+    }
+    static cdplugin::RuntimeLibrary runtime(context->plugin_directory, L"cyber_mechanical_desk_runtime.dll");
+    const auto factory =
+        reinterpret_cast<decltype(&cd_mechanical_desk_create)>(runtime.symbol("cd_mechanical_desk_create"));
+    return factory ? factory(CD_MECHANICAL_DESK_FAMILY, CD_MECHANICAL_DESK_KIND, CD_MECHANICAL_DESK_ROWS,
+                             CD_MECHANICAL_DESK_COLUMNS, context, output, size)
+                   : CD_ERROR_UNSUPPORTED;
+} catch (...) {
+    return CD_ERROR_INTERNAL;
 }
 }  // namespace
 

@@ -9,6 +9,7 @@
 #include <cstring>
 #include <ctime>
 #include <functional>
+#include <iosfwd>
 #include <map>
 #include <memory>
 #include <optional>
@@ -269,7 +270,7 @@ public:
 
 bool loadDirectoryDescriptor(const std::filesystem::path& root, pb::PluginDescriptor* result, Error* error);
 
-bool lifecycle(const std::filesystem::path& root, Error* error);
+bool lifecycle(const std::filesystem::path& root, Error* error, std::ostream* allFields = nullptr);
 
 std::string utf8Argument(const wchar_t* text);
 }  // namespace cdsdk

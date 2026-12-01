@@ -1,5 +1,7 @@
 #include "tools/SettingsProbe.h"
 
+#include <ostream>
+
 namespace cdsdk::setting_probe {
 auto Value::raw() const -> CdSettingValue {
     return {sizeof(CdSettingValue), type, id.c_str(), integer, number, text.c_str()};
@@ -37,8 +39,8 @@ bool snapshot(const pb::SettingsPage& page, const CdInstanceApi& api, std::vecto
 }  // namespace cdsdk::setting_probe
 
 namespace cdsdk {
-bool probeSettings(const pb::SettingsPage& page, const CdInstanceApi& first, const CdInstanceApi& second,
-                   Error* error) {
+bool probeSettings(const pb::SettingsPage& page, const CdInstanceApi& first, const CdInstanceApi& second, Error* error,
+                   std::ostream* allFields) {
     if (error) {
         *error = {};
     }
@@ -96,6 +98,18 @@ bool probeSettings(const pb::SettingsPage& page, const CdInstanceApi& first, con
             }
         } else {
             candidates.push_back(candidate);
+            if (allFields && candidate.type == CD_SETTING_INTEGER && field.maximum() != field.minimum()) {
+                candidate.integer =
+                    candidate.integer == int64_t(field.minimum()) ? int64_t(field.maximum()) : int64_t(field.minimum());
+                candidates.push_back(candidate);
+            } else if (allFields && candidate.type == CD_SETTING_NUMBER && field.maximum() != field.minimum()) {
+                candidate.number = candidate.number == field.minimum() ? field.maximum() : field.minimum();
+                candidates.push_back(candidate);
+            }
+        }
+        int accepted = 0, rejected = 0;
+        if (allFields) {
+            *allFields << "FIELD " << field.id() << std::endl;
         }
         for (const auto& value : candidates) {
             if (value == original[index]) {
@@ -114,17 +128,36 @@ bool probeSettings(const pb::SettingsPage& page, const CdInstanceApi& first, con
                 if (result != CD_ERROR_ARGUMENT && result != CD_ERROR_UNSUPPORTED) {
                     return fail("Setting probe returned an unexpected runtime error");
                 }
+                ++rejected;
                 continue;
             }
             auto expected = original;
             expected[index] = value;
-            if (!setting_probe::snapshot(page, first, observed) || observed != expected) {
+            if (!setting_probe::snapshot(page, first, observed) || observed[index] != value ||
+                (!allFields && observed != expected)) {
                 return fail("Accepted settings change was not reflected atomically");
+            }
+            if (allFields && observed != expected) {
+                for (size_t i = 0; i < observed.size(); ++i) {
+                    if (observed[i] != expected[i]) {
+                        *allFields << "COUPLED " << field.id() << ' ' << page.fields(int(i)).id() << '\n';
+                    }
+                }
             }
             if (!setting_probe::snapshot(page, second, observed) || observed != independent) {
                 return fail("Settings shared across instances");
             }
-            return true;
+            if (!allFields) {
+                return true;
+            }
+            if (first.apply_settings(first.instance, current.data(), uint32_t(current.size())) != CD_OK ||
+                !unchanged()) {
+                return fail("Restoring the original settings failed");
+            }
+            ++accepted;
+        }
+        if (allFields) {
+            *allFields << "RESULT " << field.id() << " accepted=" << accepted << " rejected=" << rejected << std::endl;
         }
     }
     // Some valid schemas expose only fixed or coupled fields. The current-value

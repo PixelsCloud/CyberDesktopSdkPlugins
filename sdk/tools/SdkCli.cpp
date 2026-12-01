@@ -21,13 +21,14 @@ int wmain(int argc, wchar_t** wide) {
             return 0;
         }
         if (argc < 3) {
-            std::cout << "CyberDesk SDK " << cdsdk::version
-                      << " (C ABI 1, protobuf package 1)\n"
-                         "cd-sdk inspect PACKAGE|DIRECTORY\ncd-sdk validate PACKAGE\ncd-sdk "
-                         "descriptor TEXT_PROTO OUTPUT_PB\n"
-                         "cd-sdk pack DIRECTORY OUTPUT_CDPKG\ncd-sdk extract PACKAGE "
-                         "EMPTY_DIRECTORY\ncd-sdk test DIRECTORY\ncd-sdk diagnostics DIRECTORY OUTPUT_JSON\n"
-                         "cd-sdk compare EXPECTED ACTUAL DIFF.png [TOLERANCE [ALLOWED_RATIO]]\ncd-sdk state FILE.pb\n";
+            std::cout
+                << "CyberDesk SDK " << cdsdk::version
+                << " (C ABI 1, protobuf package 1)\n"
+                   "cd-sdk inspect PACKAGE|DIRECTORY\ncd-sdk validate PACKAGE\ncd-sdk "
+                   "descriptor TEXT_PROTO OUTPUT_PB\n"
+                   "cd-sdk pack DIRECTORY OUTPUT_CDPKG\ncd-sdk extract PACKAGE "
+                   "EMPTY_DIRECTORY\ncd-sdk test DIRECTORY [--all-settings]\ncd-sdk diagnostics DIRECTORY OUTPUT_JSON\n"
+                   "cd-sdk compare EXPECTED ACTUAL DIFF.png [TOLERANCE [ALLOWED_RATIO]]\ncd-sdk state FILE.pb\n";
             return argc == 2 && arguments[1] == "--help" ? 0 : 2;
         }
         const std::string command = argv[1];
@@ -85,8 +86,8 @@ int wmain(int argc, wchar_t** wide) {
             cdsdk::pb::PluginPackage package;
             ok = cdsdk::readPackage(path, &package, &error) &&
                  cdsdk::extractPackage(package, cdsdk::utf8Path(argv[3]), &error);
-        } else if (command == "test" && argc == 3)
-            ok = cdsdk::lifecycle(path, &error);
+        } else if (command == "test" && (argc == 3 || (argc == 4 && arguments[3] == "--all-settings")))
+            ok = cdsdk::lifecycle(path, &error, argc == 4 ? &std::cout : nullptr);
         else {
             std::cerr << "cli.arguments: Invalid command or argument count\n";
             return 2;

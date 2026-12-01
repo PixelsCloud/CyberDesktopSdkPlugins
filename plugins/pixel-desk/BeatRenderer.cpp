@@ -104,6 +104,9 @@ void Renderer::stationary(Canvas& layer, const Model& model, Appearance appearan
             stepped(layer, {30, 65, width - 60, 275}, 12, 0xf1e6d0ff);
         }
     }
+    if (model.rails().size() < 6) {
+        return;
+    }
     for (unsigned i = 0; i < 4; ++i) {
         const double x = model.pistons()[i].rest.x, half = model.compact() ? 27 : 30;
         if (parts) {
@@ -143,6 +146,12 @@ void Renderer::draw(Canvas& layer, const Model& model, const Signal& signal, App
     const auto paintedBody = images_.get("body").image;
     assetRevision_ = uint64_t(reinterpret_cast<uintptr_t>(paintedBody.get())) ^
                      std::rotl(uint64_t(reinterpret_cast<uintptr_t>(parts.get())), 1);
+    // The first physics snapshot can arrive after the first paint. Only cache a
+    // complete enclosure, so the snapshot supplies the rails on the next paint.
+    if (model.rails().size() < 6) {
+        stationary(layer, model, appearance);
+        return;
+    }
     const auto width = uint32_t(std::max(1., std::ceil(bounds.width * scale * dpi))),
                height = uint32_t(std::max(1., std::ceil(bounds.height * scale * dpi)));
     if (!backdrop_.bitmap() || owner_.Get() != layer.target.Get() || width_ != width || height_ != height ||

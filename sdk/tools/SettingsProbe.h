@@ -4,6 +4,7 @@
 
 #include <cmath>
 #include <cstring>
+#include <iosfwd>
 #include <string>
 #include <utility>
 #include <vector>
@@ -30,5 +31,6 @@ bool snapshot(const pb::SettingsPage& page, const CdInstanceApi& api, std::vecto
 // A schema describes individual types/ranges, not coupled domain rules. For
 // example, disabling auto-location also requires a nonempty city. Rejections
 // must remain atomic; an independently accepted field exercises instance isolation.
-bool probeSettings(const pb::SettingsPage& page, const CdInstanceApi& first, const CdInstanceApi& second, Error* error);
+bool probeSettings(const pb::SettingsPage& page, const CdInstanceApi& first, const CdInstanceApi& second, Error* error,
+                   std::ostream* allFields = nullptr);
 }  // namespace cdsdk

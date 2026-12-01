@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
+#include <sstream>
 
 #include "support/Package.h"
 #include "tools/Runtime.h"
@@ -68,6 +69,13 @@ void settingsProbes() {
     require(cdsdk::probeSettings(page, first.api(), second.api(), &error) && first.values.at("automatic").integer &&
                 first.values.at("city").text == "x" && second.values.at("city").text.empty(),
             "domain-coupled first field is skipped without weakening plugin validation");
+    first = {};
+    std::ostringstream results;
+    require(cdsdk::probeSettings(page, first.api(), second.api(), &error, &results) &&
+                results.str().find("RESULT automatic accepted=0 rejected=1") != std::string::npos &&
+                results.str().find("RESULT city accepted=1 rejected=0") != std::string::npos &&
+                first.values.at("city").text.empty() && second.values.at("city").text.empty(),
+            "full probe visits both fields and restores both instances");
     first = {};
     first.mutateRejected = true;
     require(!cdsdk::probeSettings(page, first.api(), second.api(), &error),
