@@ -1,5 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 include("${CMAKE_CURRENT_SOURCE_DIR}/../common/PackageContext.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/../common/Artwork.cmake")
 set(sign_id com.cyberdesktop.sign.mechanical.6x2)
 add_library(cd_mechanical_sign_core STATIC Model.cpp Renderer.cpp Instance.cpp Layout.cpp)
 target_include_directories(cd_mechanical_sign_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/../..")
