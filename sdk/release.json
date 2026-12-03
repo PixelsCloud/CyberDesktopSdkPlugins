@@ -1,5 +1,5 @@
 {
-    "sdk": "1.4.0",
+    "sdk": "1.4.1",
     "validationStatus": "development-validation; see repository rendering-engine acceptance record",
     "abi": 1,
     "packageFormat": 1,

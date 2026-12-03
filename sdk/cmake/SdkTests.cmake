@@ -54,6 +54,10 @@ target_link_libraries(cd_sdk_service_lifetime_tests PRIVATE CyberDesktopSDK::Cor
 target_compile_options(cd_sdk_service_lifetime_tests PRIVATE /utf-8 /W4)
 if(CD_SDK_BUILD_TESTS)
     enable_testing()
+    find_program(CD_SDK_PWSH pwsh REQUIRED)
+    add_test(NAME sdk_build_version COMMAND "${CD_SDK_PWSH}" -NoProfile -File
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/BuildVersionTest.ps1"
+        -WorkDirectory "${CMAKE_CURRENT_BINARY_DIR}/Testing/sdk-build-version")
     set_target_properties(cd_sdk_service_lifetime_tests PROPERTIES EXCLUDE_FROM_ALL FALSE)
     add_test(NAME service_lifetime_contract COMMAND cd_sdk_service_lifetime_tests)
 endif()

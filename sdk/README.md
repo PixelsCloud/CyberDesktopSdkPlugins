@@ -1,4 +1,4 @@
-# CyberDesk SDK 1.4.0
+# CyberDesk SDK
 
 Native Windows x64 plugins, CyberCanvas 1.2 and C ABI 1. Plugins use protobuf `.cdpkg` archives;
 shared theme runtimes/fonts/atlases are delivered with the declared public distribution. See [plugin builds](../plugins/README.md).
@@ -38,7 +38,8 @@ See [drawing API selection](docs/DRAWING.md) for shapes, shared controls, visibl
 
 ## Create a plugin
 
-Install the SDK developer package. Copy `share/cyberdesktop-sdk/templates/minimal` into your own project directory.
+Download the Windows x64 developer package from [Releases](https://github.com/PixelsCloud/CyberDesktopSdkPlugins/releases).
+Copy `share/cyberdesktop-sdk/templates/minimal` into your own project directory.
 Use MSVC x64 with CMake 3.26+ and Ninja. Plugins default to the static `/MT` runtime. No Qt or protobuf dependency is needed to compile this template.
 
 ```powershell
@@ -114,5 +115,8 @@ SDK source tools use `tools/...` and `templates/...` with their own explicit sou
 An installed kit supports `find_package(CyberDesktopSDK CONFIG REQUIRED COMPONENTS Core)` without
 loading Canvas. Rendering consumers select `SDK`, `Rendering`, `Images` or `Layout`. Packaging uses
 `CyberDesktopSDK::Tool` from the selected installation, including after relocating the kit.
-`build-sdk.ps1` accepts up to 16 jobs with CPU affinity; `-SkipTests -SkipExamples` builds the developer
+`build-sdk.ps1` accepts up to 10 jobs with CPU affinity; `-SkipTests -SkipExamples` builds the developer
 tools without the reference fixtures, and `-DisablePrecompiledHeaders` checks direct includes.
+The installed tools, CMake package, and SDK metadata share the version in `release.json`. A standalone
+tools build increments it once. Patch and minor roll over at 100. Use `-RetainVersion` for retries
+or to reproduce a tag. Library-only and embedded CMake builds keep the recorded version.

@@ -8,7 +8,7 @@ From this directory, using the existing vcpkg static dependency prefix:
 
 ```powershell
 ./sdk/scripts/build-sdk.ps1 -InstalledDirectory C:/path/to/vcpkg/installed/x64-windows-static-release `
-    -BuildDirectory build/sdk -InstallDirectory build/sdk-kit -Jobs 16
+    -BuildDirectory build/sdk -InstallDirectory build/sdk-kit -Jobs 10 -RetainVersion
 ```
 
 The build script limits compiler CPU affinity and concurrent jobs. Reuse these

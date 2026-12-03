@@ -1,7 +1,7 @@
 param([string]$VcpkgRoot = $env:VCPKG_ROOT, [string]$InstalledDirectory,
     [string]$BuildDirectory = "$PWD/build/sdk-native",
     [string]$InstallDirectory, [ValidateRange(1, 10)][int]$Jobs = 10,
-    [switch]$LibraryOnly, [switch]$SkipTests, [switch]$SkipExamples,
+    [switch]$LibraryOnly, [switch]$SkipTests, [switch]$SkipExamples, [switch]$RetainVersion,
     [switch]$DisablePrecompiledHeaders,
     [switch]$FullPreview, [switch]$WithoutPhysics3D, [string]$QtDirectory, [string]$CubismRoot)
 $ErrorActionPreference = 'Stop'
@@ -108,6 +108,8 @@ try {
         }
     }
     $process.ProcessorAffinity = [IntPtr]$mask
+    $version = & "$PSScriptRoot/sdk-build-version.ps1" -MetadataPath "$sdkRoot/release.json" -Advance:(!$LibraryOnly -and !$RetainVersion)
+    Write-Output "SDK build version: $version"
     & cmake -S $sdkRoot -B $BuildDirectory -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$($prefix -join ';')" @previewArguments "-DCD_SDK_BUILD_TOOLS=$toolsValue" "-DCD_SDK_BUILD_EXAMPLES=$examplesValue" "-DCD_SDK_BUILD_TESTS=$testsValue" "-DCMAKE_DISABLE_PRECOMPILE_HEADERS=$pchValue"
     if ($LASTEXITCODE) {
         throw 'SDK configure failed'

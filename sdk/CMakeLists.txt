@@ -1,6 +1,7 @@
-include("${CMAKE_CURRENT_LIST_DIR}/cmake/IncrementalAssets.cmake")
 cmake_minimum_required(VERSION 3.26)
+include("${CMAKE_CURRENT_LIST_DIR}/cmake/IncrementalAssets.cmake")
 cmake_policy(SET CMP0141 OLD)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/release.json")
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/release.json" CD_SDK_METADATA)
 string(JSON CD_SDK_VERSION GET "${CD_SDK_METADATA}" sdk)
 project(CyberDesktopSDK VERSION ${CD_SDK_VERSION} LANGUAGES C CXX)

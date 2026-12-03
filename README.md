@@ -1,5 +1,8 @@
 # CyberDesk SDK and official plugins
 
+Download the Windows x64 developer kit from [GitHub Releases](https://github.com/PixelsCloud/CyberDesktopSdkPlugins/releases).
+Start with the [plugin development guide](sdk/docs/STARTERS.md) or the [Chinese quick start](sdk/docs/QUICKSTART.zh-CN.md).
+
 The public entry supports all **33 active plugin families / 599 plugin IDs**. Select all,
 a family, or individual IDs; the CMake dependency graph selects required shared code.
 Inactive descriptions without an implementation fail explicitly when selected by ID.
@@ -63,7 +66,7 @@ character/model services return unsupported in this profile. For all plugins use
 
 ```powershell
 ./sdk/scripts/build-sdk.ps1 -InstalledDirectory C:/path/to/vcpkg/installed/x64-windows-static-release `
-    -BuildDirectory build/sdk -InstallDirectory build/sdk-kit -Jobs 16 -FullPreview `
+    -BuildDirectory build/sdk -InstallDirectory build/sdk-kit -Jobs 10 -FullPreview `
     -QtDirectory C:/path/to/Qt/msvc2022_64 -CubismRoot C:/path/to/CubismSdkForNative-5-r.5
 ```
 

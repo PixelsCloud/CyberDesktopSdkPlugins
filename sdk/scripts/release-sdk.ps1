@@ -1,20 +1,11 @@
 param([string]$VcpkgRoot = $env:VCPKG_ROOT, [string]$InstalledDirectory,
     [string]$WorkDirectory = "$PWD/build/relwithdebinfo/Testing/sdk-release",
-    [ValidateRange(1, 10)][int]$Jobs = 10, [switch]$Archive)
+    [ValidateRange(1, 10)][int]$Jobs = 10, [switch]$Archive, [switch]$RetainVersion)
 $ErrorActionPreference = 'Stop'
 $source = (Resolve-Path "$PSScriptRoot/..").Path
-$metadata = Get-Content "$source/release.json" -Raw | ConvertFrom-Json
-$sdkVersion = $metadata.sdk
-if ($sdkVersion -notmatch '^\d+\.\d+\.\d+$') {
-    throw 'Invalid SDK release version'
-}
 $canvasSource = Join-Path $source '../libraries/cybercanvas'
 if (!(Test-Path -LiteralPath "$canvasSource/CMakeLists.txt")) {
     $canvasSource = Join-Path $source 'vendor/cybercanvas'
-}
-$canvasProject = Get-Content "$canvasSource/CMakeLists.txt" -Raw
-if ($canvasProject -notmatch 'project\(CyberCanvas VERSION ([0-9.]+)' -or $Matches[1] -ne $metadata.cyberCanvas) {
-    throw 'CyberCanvas project and release.json versions differ'
 }
 if (@(Get-CimInstance Win32_Process -Filter "Name='cmake.exe'" | Where-Object CommandLine -Match '\s--build\s').Count) {
     throw 'Wait for other builds before starting the release; maximum combined parallelism is 10.'
@@ -33,7 +24,22 @@ for ($index = 0; $index -lt 63 -and $count -lt $Jobs; $index++) {
 if (!$mask) {
     throw 'No build CPU available'
 }
+$serial = [Threading.Mutex]::new($false, 'Local\CyberDesktop.Build.Serial')
+$ownsSerial = $false
 try {
+    while (!$ownsSerial) {
+        try {
+            $ownsSerial = $serial.WaitOne(1000)
+        }
+        catch [Threading.AbandonedMutexException] {
+            $ownsSerial = $true
+        }
+    }
+    $metadata = Get-Content "$source/release.json" -Raw | ConvertFrom-Json
+    $canvasProject = Get-Content "$canvasSource/CMakeLists.txt" -Raw
+    if ($canvasProject -notmatch 'project\(CyberCanvas VERSION ([0-9.]+)' -or $Matches[1] -ne $metadata.cyberCanvas) {
+        throw 'CyberCanvas project and release.json versions differ'
+    }
     $releaseProcess.ProcessorAffinity = [IntPtr]$mask
     $work = [IO.Path]::GetFullPath($WorkDirectory)
     if ((Test-Path -LiteralPath $work) -and @(Get-ChildItem -LiteralPath $work -Force).Count -and
@@ -53,11 +59,13 @@ try {
     $kit = "$work/windows-x64"
     $artifacts = "$work/artifacts"
     New-Item -ItemType Directory -Force -Path $artifacts | Out-Null
-    & "$PSScriptRoot/build-sdk.ps1" -VcpkgRoot $VcpkgRoot -InstalledDirectory $InstalledDirectory -BuildDirectory $build -InstallDirectory $kit -Jobs $Jobs *> "$work/build.log"
+    & "$PSScriptRoot/build-sdk.ps1" -VcpkgRoot $VcpkgRoot -InstalledDirectory $InstalledDirectory -BuildDirectory $build -InstallDirectory $kit -Jobs $Jobs -RetainVersion:$RetainVersion *> "$work/build.log"
     if ($LASTEXITCODE) {
         Get-Content "$work/build.log" -Tail 20
         throw 'Release build failed'
     }
+    $metadata = Get-Content "$source/release.json" -Raw | ConvertFrom-Json
+    $sdkVersion = $metadata.sdk
     $toolVersion = & "$kit/bin/cd-sdk.exe" --version
     if ($LASTEXITCODE -or "$toolVersion".Trim() -ne $sdkVersion) {
         throw 'Installed CLI and release.json versions differ'
@@ -193,12 +201,14 @@ try {
     @("CyberDesk SDK $sdkVersion - Windows x64 /MT", '', 'Start with share/cyberdesktop-sdk/docs/QUICKSTART.zh-CN.md or share/cyberdesktop-sdk/README.md.', 'The bin tools, include headers and lib/cmake package need no Qt/protobuf install.', 'This developer kit does not contain the application or Studio.', 'SDK code is MIT. Third-party licenses are in share/cyberdesktop-sdk/third_party.') | Set-Content "$kit/README.txt" -Encoding utf8
     function Inventory([string]$Root) {
         $absolute = (Resolve-Path $Root).Path
-        @(Get-ChildItem -LiteralPath $absolute -Recurse -File | Sort-Object FullName | ForEach-Object {
-                @{path = $_.FullName.Substring($absolute.Length + 1).Replace('\', '/')
-                    size = $_.Length
-                    sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-                }
-            })
+        @(Get-ChildItem -LiteralPath $absolute -Recurse -File |
+                Where-Object FullName -ne (Join-Path $absolute 'inventory.json') |
+                Sort-Object FullName | ForEach-Object {
+                    @{path = $_.FullName.Substring($absolute.Length + 1).Replace('\', '/')
+                        size = $_.Length
+                        sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+                    }
+                })
     }
     Inventory $kit | ConvertTo-Json -Depth 4 | Set-Content "$kit/inventory.json" -Encoding utf8
     $export = "$work/source"
@@ -224,10 +234,14 @@ try {
         [IO.Compression.ZipFile]::ExtractToDirectory("$artifacts/CyberDesktopSDK-source.zip", $sourceCheck, $true)
     }
     # Build the manifest-selected source tree, including the public shared libraries.
-    & "$sourceCheck/sdk/scripts/build-sdk.ps1" -VcpkgRoot $VcpkgRoot -InstalledDirectory $InstalledDirectory -BuildDirectory "$work/source-build" -Jobs $Jobs *> "$work/source-build.log"
+    & "$sourceCheck/sdk/scripts/build-sdk.ps1" -VcpkgRoot $VcpkgRoot -InstalledDirectory $InstalledDirectory -BuildDirectory "$work/source-build" -Jobs $Jobs -RetainVersion *> "$work/source-build.log"
     if ($LASTEXITCODE) {
         Get-Content "$work/source-build.log" -Tail 20
         throw 'Exported source archive build failed'
+    }
+    $exportedToolVersion = & "$work/source-build/cd-sdk.exe" --version
+    if ($LASTEXITCODE -or "$exportedToolVersion".Trim() -ne $sdkVersion) {
+        throw 'Exported source did not build the same SDK version as the developer kit'
     }
     & ctest --test-dir "$work/source-build" --output-on-failure *> "$work/source-tests.log"
     if ($LASTEXITCODE) {
@@ -274,9 +288,15 @@ try {
         ciHostedRun = 'not run by local release'
         createdUtc = [DateTime]::UtcNow.ToString('o')
     } | ConvertTo-Json -Depth 8 | Set-Content "$artifacts/release-report.json" -Encoding utf8
-    Get-ChildItem $artifacts -File | Sort-Object Name | ForEach-Object { "$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)" } | Set-Content "$artifacts/SHA256SUMS.txt" -Encoding ascii
+    Get-ChildItem $artifacts -File | Where-Object Name -ne 'SHA256SUMS.txt' | Sort-Object Name |
+        ForEach-Object { "$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)" } |
+        Set-Content "$artifacts/SHA256SUMS.txt" -Encoding ascii
     Write-Output "SDK release artifacts: $artifacts"
 }
 finally {
     $releaseProcess.ProcessorAffinity = $releaseAffinity
+    if ($ownsSerial) {
+        $serial.ReleaseMutex()
+    }
+    $serial.Dispose()
 }

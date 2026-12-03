@@ -26,7 +26,12 @@ jobs:
           if ($LASTEXITCODE) { throw 'vcpkg dependencies failed' }
       - name: Build and verify public developer release
         shell: pwsh
-        run: ./sdk/scripts/release-sdk.ps1 -InstalledDirectory "$PWD/build/vcpkg_installed/x64-windows-static-release" -WorkDirectory "$PWD/build/release" -Jobs 16 -Archive
+        run: |
+          $version = (Get-Content sdk/release.json -Raw | ConvertFrom-Json).sdk
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "Release tag must be v$version"
+          }
+          ./sdk/scripts/release-sdk.ps1 -InstalledDirectory "$PWD/build/vcpkg_installed/x64-windows-static-release" -WorkDirectory "$PWD/build/release" -Jobs 10 -RetainVersion -Archive
       - uses: actions/upload-artifact@v4
         with:
           name: CyberDesktopSDK
@@ -34,7 +39,7 @@ jobs:
           if-no-files-found: error
       - name: Build every public plugin without private sources
         shell: pwsh
-        run: ./sdk/scripts/verify-public-plugins.ps1 -InstalledDirectory "$PWD/build/vcpkg_installed/x64-windows-static-release" -WorkDirectory "$PWD/build/public-plugins" -Jobs 16
+        run: ./sdk/scripts/verify-public-plugins.ps1 -InstalledDirectory "$PWD/build/vcpkg_installed/x64-windows-static-release" -SdkDirectory "$PWD/build/release/windows-x64" -WorkDirectory "$PWD/build/public-plugins" -Jobs 16
       - uses: actions/upload-artifact@v4
         if: always()
         with:

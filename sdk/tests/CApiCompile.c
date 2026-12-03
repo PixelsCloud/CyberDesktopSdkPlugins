@@ -19,9 +19,12 @@ _Static_assert(sizeof(CdDiagnosticStats) == 520 && sizeof(CdDebugNode) == 1008 &
                "diagnostics ABI");
 _Static_assert(sizeof(CdEnvironmentSnapshot) == 64 && sizeof(CdEnvironmentApi) == 16, "environment ABI");
 _Static_assert(sizeof(CdIconsApi) == 16, "icons service ABI");
-_Static_assert(sizeof(CdRenderSession) == 48 && sizeof(CdRenderReport) == 48 && sizeof(CdRenderOutputApi) == 32,
+_Static_assert(sizeof(CdRenderSession) == 48 && sizeof(CdRenderReport) == 48 && CD_RENDER_OUTPUT_BASE_SIZE == 32 &&
+                   sizeof(CdRenderOutputApi) == 40,
                "render output service ABI");
-_Static_assert(sizeof(CdRenderMemoryApi) == 24 && sizeof(CdRenderImagesApi) == 16, "render resource services ABI");
+_Static_assert(CD_RENDER_MEMORY_BASE_SIZE == 24 && sizeof(CdRenderMemoryApi) == 32 &&
+                   CD_RENDER_IMAGES_BASE_SIZE == 16 && sizeof(CdRenderImagesApi) == 24,
+               "render resource services ABI");
 _Static_assert(sizeof(CdInteractionApi) == 24, "interaction service ABI");
 _Static_assert(sizeof(CdLayout) == 88, "layout ABI");
 _Static_assert(sizeof(CdFrame) == 40, "frame ABI");

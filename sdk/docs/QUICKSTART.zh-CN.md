@@ -2,9 +2,11 @@
 
 需要键鼠、媒体、频谱、天气或 AQI 数据时，从 [公共数据服务指南](DATA_SERVICES.zh-CN.md) 和三个数据服务示例开始；采集和凭据由本体统一管理。
 
-SDK 1.3.0 面向 Windows 10/11 x64。插件默认 /MT，只需要 Visual Studio C++ 桌面开发组件、Windows SDK、CMake 3.26+、Ninja。模板编译不需要 Qt、protobuf 或本体源码。
+从 [GitHub Releases](https://github.com/PixelsCloud/CyberDesktopSdkPlugins/releases) 下载 Windows x64 开发包并解压。用 `bin/cd-sdk.exe --version` 确认开发包版本；同一工程使用同一套 SDK 的头文件、库和工具。
 
-先从三种完整工程中选择：`static` 是无需定时器的静态卡片和点击计数，`data` 使用宿主系统遥测，`animated` 提供可调速、隐藏停止和版本化状态的动画。下面的脚本会同步改好三个文件中的 ID、验证描述，并保留现有目录内容：
+在 Windows 10/11 x64 上使用 Visual Studio C++ 桌面开发组件、Windows SDK、CMake 3.26+、Ninja 和 PowerShell 7。插件使用静态 /MT。已安装开发包中的模板可以直接编译，无需另外安装 Qt、protobuf 或下载本体源码。
+
+七种模板包括静态卡片（`static`）、遥测（`data`）、动画（`animated`）、系统信息（`info`）、任务列表（`tasks`）、媒体控制（`media`）和日历（`calendar`）。下面的脚本会生成独立工程、同步插件 ID 并校验描述文件：
 
 ```powershell
 $sdk = 'D:/CyberDesktopSDK'
@@ -13,7 +15,7 @@ $sdk = 'D:/CyberDesktopSDK'
   -Name '我的第一张卡片' -Template static
 ```
 
-目标目录须不存在或为空。把 `-Template` 换为 `data` 或 `animated` 即可切换工程。创建后脚本会打印对应的编译、检查和预览命令；输出目录为 `build/plugins/你的插件ID`。完整制作、预览和打包步骤见 [原生起步教程](STARTERS.md)。也可以手动复制模板：
+目标目录须不存在或为空。在 MSVC x64 开发终端执行脚本打印的编译命令，插件输出位于 `build/plugins/你的插件ID`。完整配置、预览、打包和导入步骤见 [七种模板教程](STARTERS.md)。也可以手动复制模板：
 
 解压开发包到例如 `D:/CyberDesktopSDK`，把 `share/cyberdesktop-sdk/templates/minimal` 复制到自己的工程。在 VS x64 开发终端执行：
 
