@@ -35,6 +35,10 @@ auto PreviewOptions::parse(int argc, wchar_t** argv) -> PreviewOptions {
             result.overlay = true;
             continue;
         }
+        if (option == L"--fresh-state") {
+            result.freshState = true;
+            continue;
+        }
         if (++i >= argc) {
             throw std::invalid_argument("Missing preview option value");
         }
@@ -126,6 +130,9 @@ auto PreviewOptions::parse(int argc, wchar_t** argv) -> PreviewOptions {
     }
     if (result.scenario != "normal" && result.services != "mock") {
         throw std::invalid_argument("--scenario requires --services mock");
+    }
+    if (result.freshState && result.state.empty()) {
+        throw std::invalid_argument("--fresh-state requires --state FILE.pb");
     }
     return result;
 }

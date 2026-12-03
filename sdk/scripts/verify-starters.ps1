@@ -115,7 +115,7 @@ try {
             $click = Join-Path $work 'click.json'
             [IO.File]::WriteAllText($click, '{"events":[{"frame":0,"kind":1,"x":100,"y":70},{"frame":1,"kind":2,"x":100,"y":70}]}')
             $state = Join-Path $work 'static-state.pb'
-            Preview $package "$work/static-click.png" @('--frames', '3', '--replay', $click, '--state', $state)
+            Preview $package "$work/static-click.png" @('--frames', '3', '--replay', $click, '--state', $state, '--fresh-state')
             $saved = & $cli state $state | ConvertFrom-Json
             if ($LASTEXITCODE -or [Convert]::FromBase64String($saved.nativeState)[4] -ne 1) {
                 throw 'Click did not save counter 1'
@@ -129,7 +129,7 @@ try {
             Preview $package "$work/animated-moving.png" @('--frames', '30')
             Equal-Pixels "$work/animated-first.png" "$work/animated-moving.png" "$work/animated-motion-diff.png" $false
             $state = Join-Path $work 'animated-state.pb'
-            Preview $package "$work/animated-paused.png" @('--frames', '3', '--replay', "$work/click.json", '--state', $state)
+            Preview $package "$work/animated-paused.png" @('--frames', '3', '--replay', "$work/click.json", '--state', $state, '--fresh-state')
             Preview $package "$work/animated-restored.png" @('--frames', '30', '--state', $state)
             Equal-Pixels "$work/animated-paused.png" "$work/animated-restored.png" "$work/animated-pause-diff.png" $true
         }
@@ -158,7 +158,7 @@ try {
                 ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $replay -Encoding utf8
             $state = "$work/$preset-state.pb"
             Preview $package "$work/$preset-initial.png" @('--frames', '1')
-            Preview $package "$work/$preset-click.png" @('--frames', '3', '--replay', $replay, '--state', $state)
+            Preview $package "$work/$preset-click.png" @('--frames', '3', '--replay', $replay, '--state', $state, '--fresh-state')
             $saved = & $cli state $state | ConvertFrom-Json
             $bytes = [Convert]::FromBase64String($saved.nativeState)
             $valid = switch ($preset) {
@@ -181,7 +181,7 @@ try {
         }
         if ($preset -in @('info', 'media')) {
             $state = "$work/$preset-live-state.pb"
-            Preview $package "$work/$preset-live.png" @('--frames', '3', '--mock', $mock, '--state', $state)
+            Preview $package "$work/$preset-live.png" @('--frames', '3', '--mock', $mock, '--state', $state, '--fresh-state')
             $saved = & $cli state $state | ConvertFrom-Json
             Preview $package "$work/$preset-restored.png" @('--frames', '3', '--mock', $mock, '--state', $state)
             $restored = & $cli state $state | ConvertFrom-Json

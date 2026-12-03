@@ -737,7 +737,8 @@ int wmain(int argc, wchar_t** argv) {
         std::cerr
             << "cd-sdk-preview DIRECTORY [--size WIDTHxHEIGHT] [--dpr 0.5..4] [--theme light|dark] [--language BCP47]\n"
                "[--services mock|none] [--mock FILE.json] [--time UNIX_MS] [--utc-offset MINUTES] [--layout ID]\n"
-               "[--screenshot OUTPUT.png|bmp] [--frames N] [--state FILE.pb] [--overlay] [--diagnostics OUTPUT.json]\n"
+               "[--screenshot OUTPUT.png|bmp] [--frames N] [--state FILE.pb] [--fresh-state] [--overlay] "
+               "[--diagnostics OUTPUT.json]\n"
                "[--scenario normal|loading|empty|error] [--export-dir DIRECTORY]\n"
                "[--watch-ms N] [--replay FILE.json]\nLive services: install the package in CyberDesk or use Plugin "
                "Studio.\n";
@@ -755,7 +756,8 @@ int wmain(int argc, wchar_t** argv) {
                 throw std::runtime_error("Cannot open SDK preview stop event");
             }
         }
-        if (!preview.options.state.empty() && std::filesystem::exists(preview.options.state)) {
+        if (!preview.options.state.empty() && !preview.options.freshState &&
+            std::filesystem::exists(preview.options.state)) {
             preview.saved = cdsdk::readPreviewState(preview.options.state);
         }
         if (!preview.open()) {

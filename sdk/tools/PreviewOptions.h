@@ -21,7 +21,7 @@ struct PreviewOptions {
     std::filesystem::path screenshot, state, mock, diagnostics, replay;
     std::filesystem::path exportDirectory;
     std::wstring stopEvent;
-    bool overlay = false, languageOverride = false;
+    bool overlay = false, languageOverride = false, freshState = false;
 
     static uint64_t integer(const std::wstring& text, uint64_t maximum);
 

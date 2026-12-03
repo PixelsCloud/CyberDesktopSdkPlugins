@@ -103,6 +103,8 @@ corrected resource or F5 retry. Resource reload needs no C++ build. Changing plu
 atomic replacement. Limits: 5 MiB file, 2 MiB native state, 512 settings, 4096 bytes/string. Other plugin IDs are
 rejected; version migration belongs to `restore_state`. Removed setting IDs are skipped; incompatible values fail
 explicitly and retain the disk file. Inspect with `cd-sdk state FILE.pb`. Keep personal state out of source control.
+For a reproducible replay, add `--fresh-state` to `--state FILE.pb`. The preview starts with default settings and
+writes the new state through the normal save path.
 
 ## Incremental C++ builds
 
