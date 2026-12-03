@@ -19,6 +19,7 @@
 #include <mutex>
 #include <set>
 #include <thread>
+#include <tuple>
 #include <utility>
 
 #include "CyberLyrics/MediaTimelineClock.h"
@@ -164,7 +165,10 @@ struct MediaService::Impl {
         auto it = subscribers.find(token);
         if (it == subscribers.end())
             return;
-        const auto selected = selectMediaSessionIndex(snapshots, current, it->second.filter, it->second.match);
+        const auto& subscriber = it->second;
+        const auto selected = subscriber.filter.isEmpty() || subscriber.filter == "auto"
+                                  ? selectAutomaticMediaSession(snapshots, current, subscriber.generation)
+                                  : selectMediaSessionIndex(snapshots, current, subscriber.filter, subscriber.match);
         auto snapshot = selected ? snapshots[*selected] : MediaSnapshot{};
         if (it->second.selected != snapshot.source || it->second.generation != snapshot.sessionGeneration) {
             it->second.selected = snapshot.source;
@@ -410,14 +414,15 @@ struct MediaService::Impl {
                                 }
                             }
                             const auto playback = node->session.GetPlaybackInfo();
-                            snapshot.status =
+                            const auto nextStatus =
                                 playback.PlaybackStatus() ==
                                         GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing
                                     ? MediaPlaying
                                     : (playback.PlaybackStatus() ==
                                                GlobalSystemMediaTransportControlsSessionPlaybackStatus::Paused
                                            ? MediaPaused
-                                           : 0);
+                                           : MediaStopped);
+                            snapshot.updatePlaybackStatus(nextStatus, GetTickCount64());
                             snapshot.controls = capabilities(node->session);
                             snapshot.rate = playback.PlaybackRate() ? playback.PlaybackRate().Value() : 1;
                             if (!std::isfinite(snapshot.rate) || snapshot.rate < 0 || snapshot.rate > 16)
@@ -467,35 +472,43 @@ struct MediaService::Impl {
     }
 };
 
+void MediaSnapshot::updatePlaybackStatus(uint32_t next, uint64_t now) {
+    if (next == MediaPaused && status == MediaPlaying) {
+        lastPausedAt = now;
+    } else if (next != MediaPaused) {
+        lastPausedAt = 0;
+    }
+    status = next;
+}
+
+std::optional<size_t> selectAutomaticMediaSession(std::span<const MediaSnapshot> snapshots, const QString& current,
+                                                  uint64_t previousGeneration) {
+    std::optional<size_t> selected;
+    std::tuple<bool, bool, uint64_t, bool, bool, bool> best{};
+    for (size_t i = 0; i < snapshots.size(); ++i) {
+        const auto& item = snapshots[i];
+        if (item.source.isEmpty()) {
+            continue;
+        }
+        const bool playing = item.status == MediaPlaying;
+        const bool paused = item.status == MediaPaused;
+        const bool systemCurrent = item.source.compare(current, Qt::CaseInsensitive) == 0;
+        const bool retained = previousGeneration && item.sessionGeneration == previousGeneration;
+        const auto rank =
+            std::tuple{playing,  paused,       paused ? item.lastPausedAt : uint64_t{0}, playing && systemCurrent,
+                       retained, systemCurrent};
+        if (!selected || rank > best) {
+            selected = i;
+            best = rank;
+        }
+    }
+    return selected;
+}
+
 std::optional<size_t> selectMediaSessionIndex(std::span<const MediaSnapshot> snapshots, const QString& current,
                                               const QString& filter, SourceMatch match) {
     if (filter.isEmpty() || filter.compare("auto", Qt::CaseInsensitive) == 0) {
-        std::optional<size_t> currentIndex, playingIndex, firstIndex;
-        for (size_t index = 0; index < snapshots.size(); ++index) {
-            const auto& item = snapshots[index];
-            if (item.source.isEmpty()) {
-                continue;
-            }
-            if (!firstIndex) {
-                firstIndex = index;
-            }
-            const bool isCurrent = item.source.compare(current, Qt::CaseInsensitive) == 0;
-            if (isCurrent) {
-                currentIndex = index;
-            }
-            if (item.status == MediaPlaying) {
-                if (isCurrent) {
-                    return index;
-                }
-                if (!playingIndex) {
-                    playingIndex = index;
-                }
-            }
-        }
-        if (playingIndex) {
-            return playingIndex;
-        }
-        return currentIndex ? currentIndex : firstIndex;
+        return selectAutomaticMediaSession(snapshots, current, 0);
     }
     for (size_t index = 0; index < snapshots.size(); ++index) {
         if (snapshots[index].source.compare(filter, Qt::CaseInsensitive) == 0) {

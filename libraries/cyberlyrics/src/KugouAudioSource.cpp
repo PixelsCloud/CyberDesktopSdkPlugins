@@ -86,7 +86,7 @@ bool hasOutput(IAudioSessionManager2& manager, DWORD windowPid, const QString& d
         }
         ComPtr<IAudioMeterInformation> meter;
         float peak = 0;
-        if (FAILED(control.As(&meter)) || FAILED(meter->GetPeakValue(&peak)) || peak > 0) {
+        if (SUCCEEDED(control.As(&meter)) && SUCCEEDED(meter->GetPeakValue(&peak)) && peak > 0) {
             return true;
         }
     }
@@ -119,7 +119,7 @@ bool playing(DWORD windowPid, const QString& directory) {
 void KugouAudioSource::appendIfMissing(std::vector<MediaSnapshot>& snapshots, uint64_t& generation) {
     if (std::ranges::any_of(snapshots, [](const auto& s) {
             return s.source.contains(QStringLiteral("kugou"), Qt::CaseInsensitive) ||
-                   s.source.contains(QStringLiteral("閰风嫍"));
+                   s.source.contains(QStringLiteral("酷狗"));
         })) {
         sample_.reset();
         lastSignal_ = nextSample_ = 0;
@@ -149,7 +149,9 @@ void KugouAudioSource::appendIfMissing(std::vector<MediaSnapshot>& snapshots, ui
         if (playing(pid, path.left(path.lastIndexOf(u'\\') + 1))) {
             lastSignal_ = now;
         }
-        sample_->status = lastSignal_ && now - lastSignal_ < 3000 ? MediaPlaying : MediaPaused;
+        const auto status = !lastSignal_ ? MediaStopped : now - lastSignal_ < 3000 ? MediaPlaying : MediaPaused;
+        // The silence grace period delays detection, not the last observed playback.
+        sample_->updatePlaybackStatus(status, lastSignal_);
         const QString track = findTrack(trackWindow_, pid);
         const auto separator = track.indexOf(QStringLiteral(" - "));
         sample_->artist = separator > 0 ? track.left(separator).trimmed() : QString{};

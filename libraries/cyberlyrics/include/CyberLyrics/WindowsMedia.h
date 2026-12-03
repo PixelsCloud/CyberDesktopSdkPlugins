@@ -34,6 +34,8 @@ struct MediaSnapshot {
     double position = 0, duration = 0, rate = 1;
     bool positionValid = false;
     int32_t commandResult = MediaOk;
+    uint64_t lastPausedAt = 0;
+    void updatePlaybackStatus(uint32_t next, uint64_t now);
 };
 
 struct MediaSessionInfo {
@@ -44,8 +46,11 @@ struct MediaSessionInfo {
 
 enum class SourceMatch { Contains, Exact };
 
-// Empty/auto prefers playing sessions, with the system current session breaking ties. Exact selection never falls
-// through to a similarly named application when the chosen session disappears.
+// Playing wins. When idle, prefer the most recently observed pause and retain the selection across refreshes.
+std::optional<std::size_t> selectAutomaticMediaSession(std::span<const MediaSnapshot> snapshots, const QString& current,
+                                                       uint64_t previousGeneration);
+
+// Exact selection never falls through to a similarly named application when the chosen session disappears.
 std::optional<std::size_t> selectMediaSessionIndex(std::span<const MediaSnapshot> snapshots, const QString& current,
                                                    const QString& filter, SourceMatch match);
 
