@@ -36,6 +36,8 @@ public:
         dark_ = .2126 * (c >> 24) + .7152 * ((c >> 16) & 255) + .0722 * ((c >> 8) & 255) < 140;
         constexpr std::array<uint32_t, 6> light{0x287E4AFF, 0x996500FF, 0xAD551FFF, 0xBA354EFF, 0x7950A5FF, 0x8F3456FF};
         tone_ = valid_ ? (dark_ ? levelColor(level(data.aqi)) : light[size_t(level(data.aqi))]) : style_.secondary;
+        const bool translucentLight = !dark_ && !style_.background && (c & 255) < 255;
+        toneText_ = translucentLight ? cdsdk::mixColor(style_.foreground, tone_, .08) : tone_;
         tint_ = cdsdk::mixColor(style_.surface, tone_, dark_ ? .18 : .14);
     }
 
@@ -131,7 +133,7 @@ private:
         const double dot = 2.4;
         canvas_.oval(bounds.x + 8, bounds.y + bounds.height / 2, dot, dot, tone_);
         text(status(), english_ && bounds.width < 65 ? 8 : size,
-             {bounds.x + 14, bounds.y + 1, bounds.width - 20, bounds.height - 2}, tone_, true, true, true);
+             {bounds.x + 14, bounds.y + 1, bounds.width - 20, bounds.height - 2}, toneText_, true, true, true);
     }
 
     void header(double x, double y, double width, double edge = 22) {
@@ -169,7 +171,7 @@ private:
         for (size_t i = 0; i < names.size(); ++i) {
             const double x = area.x + (i % 3) * cw, y = area.y + (i / 3) * rh;
             const auto value = reading(data_.pollutants[i], valid_);
-            const auto color = valid_ && data_.dominant == keys[i] ? tone_ : style_.foreground;
+            const auto color = valid_ && data_.dominant == keys[i] ? toneText_ : style_.foreground;
             if (horizontal) {
                 canvas_.box(x, y, cw - gap, rh - 4, 5, cdsdk::mixColor(style_.surface, style_.foreground, .045));
                 text(names[i], 10, {x + 7, y, (cw - gap) * .55 - 7, rh - 4}, style_.secondary);
@@ -222,7 +224,7 @@ private:
     cdsdk::WidgetAppearance style_;
     const Snapshot& data_;
     bool english_, loading_, valid_, dark_ = false;
-    uint32_t tone_ = 0, tint_ = 0;
+    uint32_t tone_ = 0, toneText_ = 0, tint_ = 0;
 };
 }  // namespace
 

@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <span>
 
 namespace cdsdk {
@@ -12,7 +13,7 @@ namespace musicspectrum {
 class OrbitScore final {
 public:
     bool advance(std::span<const float> bands, double seconds, double gain);
-    void draw(cdsdk::Canvas& canvas, double width, double height) const;
+    void draw(cdsdk::Canvas& canvas, double width, double height, uint32_t foreground) const;
 
 private:
     struct Note {

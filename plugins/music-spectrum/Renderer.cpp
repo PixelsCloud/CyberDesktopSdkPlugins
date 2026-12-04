@@ -182,6 +182,7 @@ struct Renderer::Impl {
     D2D1_ROUNDED_RECT wallBounds{};
     std::unique_ptr<DotWave> wave;
     std::unique_ptr<OrbitScore> score;
+    bool lightOrbitScore = false;
     OrbitScore& orbitScore();
     DotWave& dotWave();
     std::unique_ptr<NeonEars> ears;
@@ -365,6 +366,10 @@ bool Renderer::advanceOrbitScore(std::span<const float> bands, double seconds, d
     return impl_->orbitScore().advance(bands, seconds, gain);
 }
 
+void Renderer::setOrbitScoreLight(bool light) {
+    impl_->lightOrbitScore = light;
+}
+
 bool Renderer::advanceDotWave(const View& view, double seconds) {
     return impl_->dotWave().advance(view, seconds);
 }
@@ -436,6 +441,11 @@ bool Renderer::render(Kind kind, const View& view, const CdFrame& frame, CdRect 
             hueOffset = p.hueDrift.offset(view.motionSeconds);
         }
         auto style = p.appearance;
+        if (kind == Kind::OrbitScore && p.lightOrbitScore) {
+            const auto light = cdsdk::widgetThemePalette(false);
+            style.surface = light.surface;
+            style.foreground = light.foreground;
+        }
         style.radius *= unit;
         cdsdk::widgetBackground(p.canvas, style, {0, 0, safe.width, safe.height});
         p.canvas.clipped(CdRect{0, 0, safe.width, safe.height}, [&] {
@@ -465,7 +475,7 @@ bool Renderer::render(Kind kind, const View& view, const CdFrame& frame, CdRect 
                                 }
                             });
                         } else if (kind == Kind::OrbitScore) {
-                            p.orbitScore().draw(p.canvas, safe.width, safe.height);
+                            p.orbitScore().draw(p.canvas, safe.width, safe.height, style.foreground);
                         } else {
                             drawRoseCubes(p.canvas, view, style, safe.width, safe.height, detailRows);
                         }

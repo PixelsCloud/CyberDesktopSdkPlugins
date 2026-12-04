@@ -24,7 +24,7 @@ struct Instance::Impl {
     CdRect safe{};
     uint64_t lastAudio = 0;
     uint32_t audioStatus = CD_DATA_LOADING;
-    bool hidden = false;
+    bool hidden = false, lightPanel = false;
 
     Impl(const CdCreateContext& context, cdsdk::Settings& values);
     bool frozen() const;
@@ -113,12 +113,14 @@ CdResult Instance::render(const CdFrame& frame) {
                                 settings.at("glow").number,
                                 settings.at("stars").integer != 0,
                                 settings.at("water").integer != 0,
-                                settings.at("background").integer != 0};
+                                settings.at("background").integer != 0,
+                                p.lightPanel};
     return p.renderer.render(p.model.state(), appearance, frame, p.safe) ? CD_OK : CD_ERROR_INTERNAL;
 }
 
 void Instance::layoutChanged(const CdLayout& layout) {
     impl_->safe = layout.safe_content;
+    impl_->lightPanel = impl_->environment.snapshot().theme == CD_ENV_THEME_LIGHT;
     invalidate();
 }
 

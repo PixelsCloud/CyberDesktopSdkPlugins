@@ -327,6 +327,9 @@ CdResult Instance::render(const CdFrame& frame) {
 }
 
 void Instance::layoutChanged(const CdLayout& layout) {
+    if (impl_->kind == Kind::OrbitScore) {
+        impl_->renderer.setOrbitScoreLight(impl_->environment.snapshot().theme == CD_ENV_THEME_LIGHT);
+    }
     if (impl_->kind == Kind::Flaps || impl_->kind == Kind::Trail || impl_->kind == Kind::Zigzag ||
         impl_->kind == Kind::Bilateral) {
         impl_->layoutRows = layout.cell_count == 4 ? 1 : (layout.cell_count == 8 ? 2 : 0);
