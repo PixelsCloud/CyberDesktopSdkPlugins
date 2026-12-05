@@ -28,7 +28,6 @@ public:
     void bind(const CdCreateContext& context);
     bool receiveCover(const CdMediaInfo& media);
     bool advanceOrbitScore(std::span<const float> bands, double seconds, double gain);
-    void setOrbitScoreLight(bool light);
     bool advanceDotWave(const View& view, double seconds);
     void configure(const cdsdk::WidgetAppearance& appearance, std::optional<uint32_t> gradientEnd = 0xFF74B6FFu,
                    bool randomPalette = true);

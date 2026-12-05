@@ -16,7 +16,6 @@ struct Appearance {
     unsigned triangles = 36;
     double glow = 1;
     bool stars = true, water = true, background = true;
-    bool lightPanel = false;
 };
 
 class Renderer final {

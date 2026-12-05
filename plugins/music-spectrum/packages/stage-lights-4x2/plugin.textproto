@@ -19,6 +19,29 @@ layouts {
     is_default: true
 }
 layouts {
+    id: "6x3"
+    name: "6×3（宽×高）"
+    cells {}
+    cells { a: 1 }
+    cells { a: 2 }
+    cells { a: 3 }
+    cells { a: 4 }
+    cells { a: 5 }
+    cells { b: 1 }
+    cells { a: 1 b: 1 }
+    cells { a: 2 b: 1 }
+    cells { a: 3 b: 1 }
+    cells { a: 4 b: 1 }
+    cells { a: 5 b: 1 }
+    cells { b: 2 }
+    cells { a: 1 b: 2 }
+    cells { a: 2 b: 2 }
+    cells { a: 3 b: 2 }
+    cells { a: 4 b: 2 }
+    cells { a: 5 b: 2 }
+    allowed_rotations: 0
+}
+layouts {
     id: "8x4"
     name: "8×4（宽×高）"
     cells {}

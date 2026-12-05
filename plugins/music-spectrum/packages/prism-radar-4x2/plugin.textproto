@@ -39,6 +39,22 @@ settings_page {
         step: 0.1
         number_default: 1.8
     }
+    fields {
+        id: "beat_scale"
+        label: "跟随节奏缩放"
+        type: TOGGLE
+        section: "音频"
+        bool_default: true
+        description: "主盘和两侧雷达随鼓点放大，再平滑回落。"
+        localized {
+            key: "en"
+            value {
+                label: "Scale to the beat"
+                section: "Audio"
+                description: "The center disc and side radars grow on each beat and ease back."
+            }
+        }
+    }
     fields { id: "reduced_motion" label: "减少动态" type: TOGGLE section: "显示" bool_default: false }
     fields {
         id: "show_background"

@@ -25,7 +25,8 @@
 namespace musicspectrum {
 namespace {
 constexpr double kFloor = 157;
-constexpr size_t kSmallPairs = 13, kLargePairs = 21;
+constexpr size_t kSmallPairs = 13, kPairsPerExtraRow = 4;
+constexpr size_t kLargePairs = kSmallPairs + 2 * kPairsPerExtraRow;
 constexpr double kPi = std::numbers::pi;
 
 enum class Formation {
@@ -352,7 +353,7 @@ struct Beam {
 }  // namespace
 
 void StageLights::draw(cdsdk::Canvas& canvas, const View& view, const RhythmFrame* rhythm,
-                       const cdsdk::WidgetAppearance& style, bool large) {
+                       const cdsdk::WidgetAppearance& style, int layoutRows) {
     std::array colors{style.accent, style.secondary, style.foreground};
     if (view.cycleStageColors) {
         const auto rgb = musicpalette::wheelColor(view.motionSeconds / 60.) & 0xFFFFFF00u;
@@ -388,7 +389,9 @@ void StageLights::draw(cdsdk::Canvas& canvas, const View& view, const RhythmFram
     const double bass = rhythm ? rhythm->pulse[0] : 0;
     const double snare = rhythm ? rhythm->pulse[1] : 0;
     const double treble = rhythm ? rhythm->pulse[2] : 0;
-    const size_t pairs = large ? kLargePairs : kSmallPairs;
+    const int extraRows = std::clamp(layoutRows, 2, 4) - 2;
+    const size_t pairs = kSmallPairs + size_t(extraRows) * kPairsPerExtraRow;
+    const double beamWidth = 1. - .12 * extraRows;
     std::array<Beam, kLargePairs * 2> storage;
     auto beams = std::span(storage).first(pairs * 2);
     for (size_t i = 0; i < pairs; ++i) {
@@ -423,7 +426,7 @@ void StageLights::draw(cdsdk::Canvas& canvas, const View& view, const RhythmFram
                                    (side ? -1 : 1) * dx,
                                    dy,
                                    length,
-                                   (9 + 11 * level + 6 * bass + 4 * chase) * (large ? .76 : 1.),
+                                   (9 + 11 * level + 6 * bass + 4 * chase) * beamWidth,
                                    brightness * alignment,
                                    side};
         }

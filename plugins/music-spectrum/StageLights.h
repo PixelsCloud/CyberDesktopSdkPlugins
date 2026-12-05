@@ -13,7 +13,7 @@ struct RhythmFrame;
 class StageLights {
 public:
     void draw(cdsdk::Canvas& canvas, const View& view, const RhythmFrame* rhythm, const cdsdk::WidgetAppearance& style,
-              bool large);
+              int layoutRows);
 
 private:
     cybercanvas::SpriteAtlas masks_;

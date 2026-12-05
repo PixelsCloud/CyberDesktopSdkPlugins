@@ -52,6 +52,7 @@ struct View {
     size_t count = 0;
     double motionSeconds = 0;
     bool cycleStageColors = false;
+    bool scalePrismToBeat = false;
 };
 
 View spectrumView(Kind kind, const widgetplugin::Spectrum& spectrum);

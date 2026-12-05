@@ -14,6 +14,7 @@
 #include <span>
 #include <utility>
 
+#include "plugins/common/FixedDarkBackdrop.h"
 #include "plugins/common/GradientPalette.h"
 #include "plugins/music-spectrum/AzureRing.h"
 #include "plugins/music-spectrum/CarnivalOrb.h"
@@ -158,6 +159,17 @@ cdsdk::WidgetAppearance spectrumPalette(Kind kind, const cdsdk::WidgetAppearance
         result.secondary = 0x70BCB6FF;
         result.foreground = 0xDFA57CFF;
     }
+    if (std::ranges::find(cdsdk::kFixedDarkBackdropPlugins, std::string_view(pluginId(kind))) !=
+        cdsdk::kFixedDarkBackdropPlugins.end()) {
+        const auto opaqueDark = [](uint32_t color) {
+            const auto brightness =
+                .2126 * (color >> 24) + .7152 * ((color >> 16) & 255) + .0722 * ((color >> 8) & 255);
+            return brightness <= 48 ? color | 255u : 0x080a0fffu;
+        };
+        result.background = true;
+        result.surface = opaqueDark(result.surface);
+        result.gradientEnd = opaqueDark(result.gradientEnd);
+    }
     result.track = cdsdk::mixColor(result.surface, result.accent, .11);
     return result;
 }
@@ -182,7 +194,6 @@ struct Renderer::Impl {
     D2D1_ROUNDED_RECT wallBounds{};
     std::unique_ptr<DotWave> wave;
     std::unique_ptr<OrbitScore> score;
-    bool lightOrbitScore = false;
     OrbitScore& orbitScore();
     DotWave& dotWave();
     std::unique_ptr<NeonEars> ears;
@@ -366,10 +377,6 @@ bool Renderer::advanceOrbitScore(std::span<const float> bands, double seconds, d
     return impl_->orbitScore().advance(bands, seconds, gain);
 }
 
-void Renderer::setOrbitScoreLight(bool light) {
-    impl_->lightOrbitScore = light;
-}
-
 bool Renderer::advanceDotWave(const View& view, double seconds) {
     return impl_->dotWave().advance(view, seconds);
 }
@@ -413,13 +420,12 @@ bool Renderer::render(Kind kind, const View& view, const CdFrame& frame, CdRect 
             }
         }
         const double canonicalWidth = logicalWidth(kind) * columns / 4;
-        // These three effects have proportional 4x2, 6x3 and 8x4 layouts.
+        // Proportional effects use the same proportions with more detail at larger grid sizes.
         // Use DPI-independent frame dimensions as a fallback for previews.
         const int detailRows = layoutCells ? (layoutCells == 32   ? 4
                                               : layoutCells == 18 ? 3
                                                                   : 2)
                                            : std::clamp(int(std::lround(std::min(width / 160., height / 100.))), 2, 4);
-        const bool largeStage = layoutCells == 32 || (!layoutCells && width >= 560 && height >= 320);
         unsigned rows = compact ? 1 : 2;
         if (kind == Kind::Topography) {
             rows = layoutRows >= 2 && layoutRows <= 4
@@ -441,11 +447,6 @@ bool Renderer::render(Kind kind, const View& view, const CdFrame& frame, CdRect 
             hueOffset = p.hueDrift.offset(view.motionSeconds);
         }
         auto style = p.appearance;
-        if (kind == Kind::OrbitScore && p.lightOrbitScore) {
-            const auto light = cdsdk::widgetThemePalette(false);
-            style.surface = light.surface;
-            style.foreground = light.foreground;
-        }
         style.radius *= unit;
         cdsdk::widgetBackground(p.canvas, style, {0, 0, safe.width, safe.height});
         p.canvas.clipped(CdRect{0, 0, safe.width, safe.height}, [&] {
@@ -475,7 +476,7 @@ bool Renderer::render(Kind kind, const View& view, const CdFrame& frame, CdRect 
                                 }
                             });
                         } else if (kind == Kind::OrbitScore) {
-                            p.orbitScore().draw(p.canvas, safe.width, safe.height, style.foreground);
+                            p.orbitScore().draw(p.canvas, safe.width, safe.height);
                         } else {
                             drawRoseCubes(p.canvas, view, style, safe.width, safe.height, detailRows);
                         }
@@ -511,7 +512,7 @@ bool Renderer::render(Kind kind, const View& view, const CdFrame& frame, CdRect 
                         if (!p.stage) {
                             p.stage = std::make_unique<StageLights>();
                         }
-                        p.stage->draw(p.canvas, view, rhythm, style, largeStage);
+                        p.stage->draw(p.canvas, view, rhythm, style, detailRows);
                     } else if (kind == Kind::Mirror) {
                         if (!p.mirror) {
                             p.mirror = std::make_unique<MirrorSpectrum>();

@@ -439,6 +439,18 @@ void lifecycle(std::optional<Kind> selectedKind = {}) {
                 check(instance.render(frame) == CD_OK, "native FFT callback sampleRate=0 drives both views");
             }
             check(pixels != silent, "first frequency produces a visible bar/segment change");
+            if (kind == Kind::Prism) {
+                const auto scaled = pixels;
+                const auto timers = host.timers.size();
+                CdSettingValue beatScale{sizeof(CdSettingValue), CD_SETTING_TOGGLE, "beat_scale", 0};
+                check(instance.applySettings(&beatScale, 1) == CD_OK && instance.render(frame) == CD_OK &&
+                          pixels != scaled && host.timers.size() == timers && host.audio.size() == 1,
+                      "switching off beat scaling restores fixed discs without changing the audio lifecycle");
+                beatScale.integer = 1;
+                check(instance.applySettings(&beatScale, 1) == CD_OK && instance.render(frame) == CD_OK &&
+                          pixels == scaled,
+                      "beat scaling can be switched on again without advancing playback");
+            }
             for (int i = 0; i < 180; ++i) {
                 host.step(0, -1, false);
                 instance.render(frame);
@@ -960,11 +972,9 @@ void wideLayouts(const std::filesystem::path& output, Kind kind) {
     }
     const auto watches = host.audio.size(), timers = host.timers.size();
     for (unsigned columns : {4u, 6u, 8u, 4u}) {
-        if (columns == 6 && kind == Kind::StageLights) {
-            continue;
-        }
-        const bool proportional = kind == Kind::PhotonString || kind == Kind::RoseCubes || kind == Kind::LightTunnel;
-        const unsigned rows = proportional || kind == Kind::StageLights ? columns / 2 : 2;
+        const bool proportional = kind == Kind::PhotonString || kind == Kind::RoseCubes || kind == Kind::LightTunnel ||
+                                  kind == Kind::StageLights;
+        const unsigned rows = proportional ? columns / 2 : 2;
         const unsigned width = columns * 80, height = rows * 100;
         CdLayout layout{};
         layout.struct_size = sizeof(layout);
@@ -1036,7 +1046,9 @@ void gpuRendering(const std::filesystem::path& output, std::optional<Kind> selec
             sizes.insert(sizes.end(), {{480, 200}, {640, 200}});
         } else if (kind == Kind::StageLights) {
             view.cycleStageColors = true;
-            sizes.emplace_back(640, 400);
+            sizes.insert(sizes.end(), {{480, 300}, {640, 400}});
+        } else if (kind == Kind::Prism) {
+            view.scalePrismToBeat = true;
         } else if (kind == Kind::LightTunnel || kind == Kind::PhotonString || kind == Kind::RoseCubes) {
             sizes.insert(sizes.end(), {{480, 300}, {640, 400}});
         } else if (kind == Kind::Topography) {
@@ -1236,6 +1248,50 @@ void prismTransients() {
     check(rhythm.frame().hits[0] == 2, "the second real kick produces a distinct onset");
 }
 
+void prismBeatScale(const std::filesystem::path& output) {
+    Renderer renderer;
+    auto style = appearance(Kind::Prism, "dark");
+    style.background = false;
+    renderer.configure(style);
+    auto view = preview(Kind::Prism);
+    view.levels.fill(0);
+    view.peaks.fill(0);
+    const PrismCaption caption{L"Test artist", L"Night Drive", L"1:05"};
+    for (const double dpi : {1., 1.5, 2.}) {
+        const auto width = uint32_t(320 * dpi), height = uint32_t(200 * dpi);
+        std::vector<uint8_t> pixels(size_t(width) * height * 4);
+        const CdFrame frame{sizeof(frame), width, height, width * 4, pixels.size(), pixels.data(), dpi};
+        const auto render = [&](const RhythmFrame& rhythm, bool scale) {
+            view.scalePrismToBeat = scale;
+            check(renderer.render(Kind::Prism, view, frame, {}, &rhythm, 2, &caption, 8), "render prism beat scaling");
+        };
+        RhythmFrame rhythm;
+        render(rhythm, false);
+        const auto idle = pixels;
+        render(rhythm, true);
+        check(pixels == idle, "beat scaling is at its resting size in silence");
+        rhythm.pulse = {1, .9f, .8f};
+        render(rhythm, false);
+        const auto fixed = pixels;
+        if (dpi == 1.) {
+            check(renderer.save((output / "beat-scale-fixed.png").wstring(), frame), "save fixed beat preview");
+        }
+        render(rhythm, true);
+        check(pixels != fixed, "beat scaling visibly changes the prisms at the same rhythm phase");
+        const auto inset = uint32_t(6 * dpi);
+        for (uint32_t y = 0; y < height; ++y) {
+            for (uint32_t x = 0; x < width; ++x) {
+                if (x < inset || x >= width - inset || y < inset || y >= height - inset) {
+                    check(pixels[(size_t(y) * width + x) * 4 + 3] == 0, "beat scaling respects the six-pixel margin");
+                }
+            }
+        }
+        if (dpi == 1.) {
+            check(renderer.save((output / "beat-scale-active.png").wstring(), frame), "save pulsing beat preview");
+        }
+    }
+}
+
 void circularSpectrumSeam() {
     widgetplugin::Spectrum spectrum;
     for (size_t i = 0; i < spectrum.count; ++i) {
@@ -1370,6 +1426,9 @@ int wmain(int argc, wchar_t** argv) {
             const auto kind = std::wstring(argv[2]) == L"--stage-only" ? Kind::StageLights : Kind::DotWave;
             lifecycle(kind);
             rendering(output, kind);
+            if (kind == Kind::StageLights) {
+                wideLayouts(output, kind);
+            }
             gpuRendering(output, kind);
             return 0;
         }
@@ -1416,6 +1475,7 @@ int wmain(int argc, wchar_t** argv) {
             }
             if (selected == Kind::Prism) {
                 prismTransients();
+                prismBeatScale(output);
             }
             if (selected == Kind::Prism || selected == Kind::AzureRing) {
                 circularSpectrumSeam();

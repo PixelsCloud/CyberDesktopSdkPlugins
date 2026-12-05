@@ -17,6 +17,7 @@ namespace {
 using cybercanvas::Point;
 constexpr double tau = 2 * std::numbers::pi;
 constexpr size_t bands = 63;
+constexpr double kDiscRadius = 54;
 using Matrix = D2D1::Matrix3x2F;
 
 uint32_t alpha(uint32_t c, double value) {
@@ -180,13 +181,11 @@ void satellite(cdsdk::Canvas& c, int side, double time, uint32_t tint, uint32_t 
     orbit(c, disc, turn, tilt, cdsdk::mixColor(tint, edge, .6), true);
 }
 
-void centerDisc(cdsdk::Canvas& c, const View& view, const cdsdk::WidgetAppearance& style, const PrismCaption* text,
-                const Disc& disc, const std::array<float, 3>& pulse) {
-    const auto cyan = style.accent, violet = style.secondary, lime = style.foreground;
+void centerSpectrum(cdsdk::Canvas& c, const View& view, uint32_t cyan, const Disc& disc,
+                    const std::array<float, 3>& pulse) {
     const auto ice = cdsdk::mixColor(cyan, 0xFFFFFFFF, .68);
-    constexpr double radius = 54;
     onPlane(c, disc, -15, [&] {
-        glow(c, {}, radius * 1.26, radius * 1.26, cyan, true);
+        glow(c, {}, kDiscRadius * 1.26, kDiscRadius * 1.26, cyan, true);
         c.oval(0, 0, 53, 53, alpha(cyan, .13));
         c.oval(0, 0, 57, 57, alpha(ice, .83), .82);
         const auto& p = spokes<kPrismSpectrumBars>();
@@ -234,6 +233,13 @@ void centerDisc(cdsdk::Canvas& c, const View& view, const cdsdk::WidgetAppearanc
             }
         }
     });
+}
+
+void centerDisc(cdsdk::Canvas& c, const View& view, const cdsdk::WidgetAppearance& style, bool hasCaption,
+                const Disc& disc, const std::array<float, 3>& pulse) {
+    const auto cyan = style.accent, violet = style.secondary, lime = style.foreground;
+    const auto ice = cdsdk::mixColor(cyan, 0xFFFFFFFF, .68);
+    constexpr double radius = kDiscRadius;
     glassWall(c, disc, 53, -15, 4, cyan, ice);
     onPlane(c, disc, 4, [&] {
         c.oval(0, 0, radius - 1, radius - 1, alpha(lime, .23 + .24 * pulse[0]), 4.6);
@@ -271,24 +277,28 @@ void centerDisc(cdsdk::Canvas& c, const View& view, const cdsdk::WidgetAppearanc
             c.line(previous.x, previous.y, point.x, point.y, highlight, .85);
             previous = point;
         }
-        if (text && (!text->title.empty() || !text->artist.empty() || !text->elapsed.empty())) {
-            cybercanvas::TextStyle font;
-            font.size = 6.6;
-            font.align = cybercanvas::TextAlign::Center;
-            font.ellipsis = true;
-            c.text(text->artist, font, {-33, -20, 66, 11}, 0xCCE4F4FF);
-            font.size = 9.4;
-            font.bold = true;
-            c.text(text->title, font, {-36, -10, 72, 17}, 0xF6FAFFFF);
-            font.size = 8;
-            font.bold = false;
-            c.text(text->elapsed, font, {-30, 11, 60, 12}, 0xDBF4FFFF);
-        } else {
+        if (!hasCaption) {
             reticle(c, 0, 0, alpha(ice, .78), 3.7);
             c.oval(0, 0, 8, 8, alpha(ice, .34), .55);
         }
         reticle(c, -24, 22, alpha(ice, .69), 1.8);
         reticle(c, 27, -23, alpha(ice, .69), 1.8);
+    });
+}
+
+void drawCaption(cdsdk::Canvas& c, const Disc& disc, const PrismCaption& caption) {
+    onPlane(c, disc, 14, [&] {
+        cybercanvas::TextStyle font;
+        font.size = 6.6;
+        font.align = cybercanvas::TextAlign::Center;
+        font.ellipsis = true;
+        c.text(caption.artist, font, {-33, -20, 66, 11}, 0xCCE4F4FF);
+        font.size = 9.4;
+        font.bold = true;
+        c.text(caption.title, font, {-36, -10, 72, 17}, 0xF6FAFFFF);
+        font.size = 8;
+        font.bold = false;
+        c.text(caption.elapsed, font, {-30, 11, 60, 12}, 0xDBF4FFFF);
     });
 }
 }  // namespace
@@ -343,14 +353,35 @@ void drawPrism(cdsdk::Canvas& c, const View& view, const cdsdk::WidgetAppearance
     std::sort(order.begin(), order.end(), [&](int a, int b) {
         return discs[a + 1].origin.z < discs[b + 1].origin.z;
     });
+    const bool hasCaption =
+        caption && (!caption->title.empty() || !caption->artist.empty() || !caption->elapsed.empty());
+    const double bass = std::max(double(pulse[0]), .64 * low);
     for (const int side : order) {
         const auto& disc = discs[side + 1];
         if (side) {
             const auto tint = side < 0 ? cdsdk::mixColor(style.accent, style.secondary, .53) : style.secondary;
             const double level = side < 0 ? std::max(low, double(pulse[0])) : std::max(pulse[1], pulse[2]);
-            satellite(c, side, t, tint, side < 0 ? style.accent : cdsdk::mixColor(tint, 0xFFFFFFFF, .52), level, disc);
+            c.saved([&] {
+                if (view.scalePrismToBeat) {
+                    const double zoom = 1. + .20 * (side < 0 ? bass : level);
+                    c.scale(zoom, zoom, project(disc.origin));
+                }
+                satellite(c, side, t, tint, side < 0 ? style.accent : cdsdk::mixColor(tint, 0xFFFFFFFF, .52), level,
+                          disc);
+            });
         } else {
-            centerDisc(c, view, style, caption, disc, pulse);
+            // Leave room for the tall outer FFT bars and keep the text steady inside the pulsing disc.
+            centerSpectrum(c, view, style.accent, disc, pulse);
+            c.saved([&] {
+                if (view.scalePrismToBeat) {
+                    const double zoom = 1. + .16 * bass;
+                    c.scale(zoom, zoom, project(disc.origin));
+                }
+                centerDisc(c, view, style, hasCaption, disc, pulse);
+            });
+            if (hasCaption) {
+                drawCaption(c, disc, *caption);
+            }
         }
     }
 }

@@ -12,6 +12,9 @@ namespace {
 constexpr double kLifetime = 4.4;
 constexpr std::array<int, 7> kGroups{0, 12, 21, 29, 37, 48, 63};
 
+uint32_t white(double opacity) {
+    return 0xffffff00u | uint32_t(255 * std::clamp(opacity, 0., 1.));
+}
 }  // namespace
 
 bool OrbitScore::advance(std::span<const float> bands, double seconds, double gain) {
@@ -61,10 +64,7 @@ bool OrbitScore::advance(std::span<const float> bands, double seconds, double ga
     return count_ != 0;
 }
 
-void OrbitScore::draw(cdsdk::Canvas& c, double w, double h, uint32_t foreground) const {
-    const auto ink = [foreground](double opacity) {
-        return (foreground & 0xFFFFFF00u) | uint32_t(255 * std::clamp(opacity, 0., 1.));
-    };
+void OrbitScore::draw(cdsdk::Canvas& c, double w, double h) const {
     const double cx = w * .5, rise = h * .66;
     const double outer = (cx * cx + rise * rise) / (2. * rise);
     const double cy = h - rise + outer;
@@ -75,7 +75,7 @@ void OrbitScore::draw(cdsdk::Canvas& c, double w, double h, uint32_t foreground)
             continue;
         }
         const double r = middle + line * spacing;
-        c.oval(cx, cy, r, r, ink(.42), .65 * unit);
+        c.oval(cx, cy, r, r, white(.42), .65 * unit);
     }
 
     cybercanvas::TextStyle symbol;
@@ -83,17 +83,12 @@ void OrbitScore::draw(cdsdk::Canvas& c, double w, double h, uint32_t foreground)
     symbol.align = cybercanvas::TextAlign::Center;
     symbol.size = 26 * unit;
     const double treble = cy - (middle + 3 * spacing), bass = cy - (middle - 3 * spacing);
-    c.text(L"\U0001D11E", symbol, {cx - 22 * unit, treble - 22 * unit, 44 * unit, 44 * unit}, ink(.84));
+    c.text(L"\U0001D11E", symbol, {cx - 22 * unit, treble - 22 * unit, 44 * unit, 44 * unit}, white(.84));
     symbol.size = 18 * unit;
-    c.text(L"\U0001D122", symbol, {cx - 18 * unit, bass - 16 * unit, 36 * unit, 32 * unit}, ink(.79));
+    c.text(L"\U0001D122", symbol, {cx - 18 * unit, bass - 16 * unit, 36 * unit, 32 * unit}, white(.79));
 
-    const auto red = float((foreground >> 24) & 255) / 255;
-    const auto green = float((foreground >> 16) & 255) / 255;
-    const auto blue = float((foreground >> 8) & 255) / 255;
-    const D2D1_GRADIENT_STOP stops[]{{0, {red, green, blue, .65f}},
-                                     {.23f, {red, green, blue, .26f}},
-                                     {.56f, {red, green, blue, .075f}},
-                                     {1, {red, green, blue, 0}}};
+    constexpr D2D1_GRADIENT_STOP stops[]{
+        {0, {1, 1, 1, .65f}}, {.23f, {1, 1, 1, .26f}}, {.56f, {1, 1, 1, .075f}}, {1, {1, 1, 1, 0}}};
     const auto halo = c.radialGradient({0, 0}, {1, 1}, stops);
     // Draw oldest first. Each event lights the crest exactly once; the faint
     // returning arc is its history, so the live hit never waits for future audio.
@@ -119,7 +114,7 @@ void OrbitScore::draw(cdsdk::Canvas& c, double w, double h, uint32_t foreground)
             halo->SetOpacity(float(heat));
             c.target->FillEllipse(D2D1::Ellipse(center, radius, radius), halo.Get());
         }
-        c.oval(x, y, size, size, ink((.29 + .22 * note.strength + .69 * heat) * fade));
+        c.oval(x, y, size, size, white((.29 + .22 * note.strength + .69 * heat) * fade));
     }
     if (halo) {
         halo->SetOpacity(1);

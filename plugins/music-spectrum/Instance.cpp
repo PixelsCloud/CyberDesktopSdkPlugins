@@ -108,6 +108,9 @@ Instance::Impl::Impl(const CdCreateContext& source, cdsdk::Settings& values)
     if (kind == Kind::Prism || kind == Kind::NeonEars) {
         track = std::make_unique<Track>();
     }
+    if (kind == Kind::Prism) {
+        settings.define({{"beat_scale", CD_SETTING_TOGGLE, 1}});
+    }
     if (kind == Kind::Mirror || kind == Kind::StageLights) {
         settings.define({{"cycle_colors", CD_SETTING_TOGGLE, 0}});
     }
@@ -318,6 +321,7 @@ CdResult Instance::render(const CdFrame& frame) {
     view.motionSeconds = p.motionSeconds;
     view.cycleStageColors = p.kind == Kind::StageLights && settings.at("cycle_colors").integer != 0;
     if (p.kind == Kind::Prism) {
+        view.scalePrismToBeat = !p.frozen() && settings.at("beat_scale").integer != 0;
         p.track->updateClock(p.environment.snapshot().monotonic_ms);
     }
     return p.renderer.render(p.kind, view, frame, p.safe, p.rhythm ? &p.rhythm->frame() : nullptr, p.layoutRows,
@@ -327,9 +331,6 @@ CdResult Instance::render(const CdFrame& frame) {
 }
 
 void Instance::layoutChanged(const CdLayout& layout) {
-    if (impl_->kind == Kind::OrbitScore) {
-        impl_->renderer.setOrbitScoreLight(impl_->environment.snapshot().theme == CD_ENV_THEME_LIGHT);
-    }
     if (impl_->kind == Kind::Flaps || impl_->kind == Kind::Trail || impl_->kind == Kind::Zigzag ||
         impl_->kind == Kind::Bilateral) {
         impl_->layoutRows = layout.cell_count == 4 ? 1 : (layout.cell_count == 8 ? 2 : 0);

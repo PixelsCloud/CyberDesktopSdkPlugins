@@ -194,9 +194,7 @@ bool Renderer::render(const State& state, const Appearance& appearance, const Cd
         auto scope = p.canvas.frame(frame, {left, top, panelWidth, panelHeight});
         const double unit = std::min(panelWidth / 320, panelHeight / 200);
         if (appearance.background) {
-            p.canvas.gradientBox({0, 0, panelWidth, panelHeight}, 9 * unit,
-                                 appearance.lightPanel ? 0xEFF4FCFF : 0x03040CFF,
-                                 appearance.lightPanel ? 0xCBD9EDFF : 0x070D21FF);
+            p.canvas.gradientBox({0, 0, panelWidth, panelHeight}, 9 * unit, 0x03040CFF, 0x070D21FF);
         }
         p.canvas.translate((panelWidth - 320 * unit) / 2, (panelHeight - 200 * unit) / 2);
         p.canvas.scale(unit, unit);
