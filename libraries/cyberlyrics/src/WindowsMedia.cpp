@@ -484,19 +484,16 @@ void MediaSnapshot::updatePlaybackStatus(uint32_t next, uint64_t now) {
 std::optional<size_t> selectAutomaticMediaSession(std::span<const MediaSnapshot> snapshots, const QString& current,
                                                   uint64_t previousGeneration) {
     std::optional<size_t> selected;
-    std::tuple<bool, bool, uint64_t, bool, bool, bool> best{};
+    std::tuple<bool, bool, bool> best{};
     for (size_t i = 0; i < snapshots.size(); ++i) {
         const auto& item = snapshots[i];
-        if (item.source.isEmpty()) {
+        const bool playing = item.status == MediaPlaying;
+        const bool retained = previousGeneration && item.sessionGeneration == previousGeneration;
+        if (item.source.isEmpty() || (!playing && !retained)) {
             continue;
         }
-        const bool playing = item.status == MediaPlaying;
-        const bool paused = item.status == MediaPaused;
-        const bool systemCurrent = item.source.compare(current, Qt::CaseInsensitive) == 0;
-        const bool retained = previousGeneration && item.sessionGeneration == previousGeneration;
-        const auto rank =
-            std::tuple{playing,  paused,       paused ? item.lastPausedAt : uint64_t{0}, playing && systemCurrent,
-                       retained, systemCurrent};
+        const bool playingSystemCurrent = playing && item.source.compare(current, Qt::CaseInsensitive) == 0;
+        const auto rank = std::tuple{playing, playingSystemCurrent, retained};
         if (!selected || rank > best) {
             selected = i;
             best = rank;

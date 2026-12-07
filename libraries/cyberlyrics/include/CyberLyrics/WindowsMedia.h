@@ -46,7 +46,7 @@ struct MediaSessionInfo {
 
 enum class SourceMatch { Contains, Exact };
 
-// Playing wins. When idle, prefer the most recently observed pause and retain the selection across refreshes.
+// Select a playing session, or retain the previous session while it is still present.
 std::optional<std::size_t> selectAutomaticMediaSession(std::span<const MediaSnapshot> snapshots, const QString& current,
                                                        uint64_t previousGeneration);
 

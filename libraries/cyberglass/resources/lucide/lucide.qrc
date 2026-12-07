@@ -105,6 +105,7 @@
     <file alias="bell.svg">bell.svg</file>
     <file alias="mic.svg">mic.svg</file>
     <file alias="mic-off.svg">mic-off.svg</file>
+    <file alias="audio-lines.svg">audio-lines.svg</file>
     <file alias="droplet.svg">droplet.svg</file>
     <file alias="zoom-in.svg">zoom-in.svg</file>
     <file alias="zoom-out.svg">zoom-out.svg</file>
