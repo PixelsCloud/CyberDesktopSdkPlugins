@@ -135,6 +135,7 @@ typedef struct CdHostApi {
 #define CD_MEDIA_CAN_PREVIOUS 2u
 #define CD_MEDIA_CAN_NEXT 4u
 #define CD_MEDIA_CAN_SEEK 8u
+#define CD_MEDIA_CAN_SEEK_BY_TIME 16u
 #define CD_MEDIA_TOGGLE 1u
 #define CD_MEDIA_PREVIOUS 2u
 #define CD_MEDIA_NEXT 3u

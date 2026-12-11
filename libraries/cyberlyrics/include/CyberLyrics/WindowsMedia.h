@@ -14,7 +14,7 @@
 namespace cyberlyrics::windowsmedia {
 enum MediaStatus : uint32_t { MediaStopped = 0, MediaPlaying = 1, MediaPaused = 2 };
 
-enum MediaControl : uint32_t { CanToggle = 1, CanPrevious = 2, CanNext = 4, CanSeek = 8 };
+enum MediaControl : uint32_t { CanToggle = 1, CanPrevious = 2, CanNext = 4, CanSeek = 8, CanSeekByTime = 16 };
 
 enum MediaCommand : uint32_t { Toggle = 1, Previous = 2, Next = 3, Seek = 4 };
 

@@ -15,6 +15,7 @@
 #include <cmath>
 #include <condition_variable>
 #include <deque>
+#include <future>
 #include <map>
 #include <mutex>
 #include <set>
@@ -24,6 +25,8 @@
 
 #include "CyberLyrics/MediaTimelineClock.h"
 #include "libraries/cyberlyrics/src/KugouAudioSource.h"
+#include "libraries/cyberlyrics/src/KugouLocalSeek.h"
+#include "libraries/cyberlyrics/src/KugouSeek.h"
 
 namespace cyberlyrics::windowsmedia {
 namespace {
@@ -32,8 +35,8 @@ using Session = GlobalSystemMediaTransportControlsSession;
 using Manager = GlobalSystemMediaTransportControlsSessionManager;
 
 template <class Operation>
-auto complete(Operation operation, std::stop_token stop) {
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(8);
+auto complete(Operation operation, std::stop_token stop, std::chrono::milliseconds timeout = std::chrono::seconds(8)) {
+    const auto deadline = std::chrono::steady_clock::now() + timeout;
     while (operation.Status() == winrt::Windows::Foundation::AsyncStatus::Started) {
         if (stop.stop_requested() || std::chrono::steady_clock::now() >= deadline) {
             operation.Cancel();
@@ -94,6 +97,79 @@ int32_t control(const Session& session, uint32_t command, double value, std::sto
     }
     return accepted ? MediaOk : MediaInternal;
 }
+
+bool confirmKugouSeek(const Session& session, double target, std::stop_token stop) {
+    using namespace std::chrono_literals;
+    const auto started = std::chrono::steady_clock::now();
+    do {
+        const auto timeline = session.GetTimelineProperties();
+        const double position = (timeline.Position() - timeline.StartTime()).count() / 10000000.0;
+        const auto elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+        if (timeline.LastUpdatedTime().time_since_epoch().count() > 0 && position >= target - 1.25 &&
+            position <= target + 1.25 + elapsed) {
+            return true;
+        }
+        if (stop.stop_requested()) {
+            break;
+        }
+        std::this_thread::sleep_for(50ms);
+    } while (std::chrono::steady_clock::now() - started < 450ms);
+    return false;
+}
+
+int32_t seekKugou(KugouSeek& fallback, const Session& session, const MediaSnapshot& snapshot, double seconds,
+                  std::stop_token stop) {
+    int32_t result = MediaUnsupported;
+    try {
+        if (snapshot.duration > 0 && (snapshot.controls & CanSeek)) {
+            const double target = std::clamp(seconds, 0.0, snapshot.duration);
+            const auto operation = session.TryChangePlaybackPositionAsync(int64_t(target * 10000000.0));
+            if (complete(operation, stop, std::chrono::milliseconds(600)) && confirmKugouSeek(session, target, stop)) {
+                return MediaOk;
+            }
+            result = MediaInternal;
+        }
+    } catch (const winrt::hresult_error&) {
+        result = MediaInternal;
+    } catch (const std::runtime_error&) {
+        result = MediaInternal;
+    }
+    const auto alternative = fallback.seek(snapshot.sessionGeneration, seconds, stop);
+    return alternative == MediaUnsupported ? result : alternative;
+}
+
+struct KugouTrack {
+    QString title, artist;
+    uint64_t generation = 0;
+
+    bool matches(const MediaSnapshot& snapshot) const {
+        return generation == snapshot.sessionGeneration && title == snapshot.title && artist == snapshot.artist;
+    }
+};
+
+struct KugouTimeline {
+    KugouTrack track;
+    KugouPosition position;
+    uint32_t status = MediaStopped;
+
+    void update(MediaSnapshot& snapshot) {
+        if (snapshot.status != status) {
+            const auto now = GetTickCount64();
+            if (status == MediaPlaying) {
+                position.seconds = std::min(position.duration, position.seconds + (now - position.sampledAt) / 1000.0);
+            }
+            position.sampledAt = now;
+            status = snapshot.status;
+        }
+        if (!snapshot.positionValid || snapshot.duration <= 0) {
+            snapshot.position = position.seconds;
+            snapshot.duration = position.duration;
+            snapshot.sampledAt = position.sampledAt;
+            snapshot.positionValid = true;
+        }
+        snapshot.controls |= CanSeek;
+    }
+};
 }  // namespace
 
 struct MediaService::Impl {
@@ -249,6 +325,13 @@ struct MediaService::Impl {
             initialized = true;
             Manager manager{nullptr};
             KugouAudioSource kugou;
+            KugouSeek kugouSeek;
+            KugouLocalSeek localSeek;
+            std::optional<KugouTimeline> localTimeline;
+            KugouTrack currentTrack, pendingTrack;
+            std::optional<Command> pendingSeek;
+            std::future<std::optional<KugouPosition>> localResult;
+            std::jthread localWorker;
             Manager::SessionsChanged_revoker sessionsEvent;
             Manager::CurrentSessionChanged_revoker currentEvent;
             std::map<QString, std::unique_ptr<Node>> nodes;
@@ -266,6 +349,15 @@ struct MediaService::Impl {
                     if (!shared->subscribers) {
                         lock.unlock();
                         nodes.clear();
+                        kugouSeek.clear();
+                        localTimeline.reset();
+                        currentTrack = {};
+                        if (localWorker.joinable()) {
+                            localWorker.request_stop();
+                            localWorker.join();
+                            pendingSeek.reset();
+                            localResult = {};
+                        }
                         lock.lock();
                         shared->condition.wait(lock, [&] {
                             return stop.stop_requested() || shared->subscribers;
@@ -346,12 +438,51 @@ struct MediaService::Impl {
                     });
                     for (const auto& command : commands) {
                         int32_t result = MediaUnsupported;
+                        if (pendingSeek && pendingSeek->generation == command.generation &&
+                            (command.command == Next || command.command == Previous)) {
+                            localWorker.request_stop();
+                        }
                         try {
                             const auto it = nodes.find(command.source);
-                            if (it != nodes.end() && it->second->snapshot.sessionGeneration == command.generation)
-                                result = control(it->second->session, command.command, command.value, stop);
+                            if (it != nodes.end() && it->second->snapshot.sessionGeneration == command.generation) {
+                                const auto& node = *it->second;
+                                result = command.command == Seek && isKugouSource(command.source)
+                                             ? seekKugou(kugouSeek, node.session, node.snapshot, command.value, stop)
+                                             : control(node.session, command.command, command.value, stop);
+                            } else if (it == nodes.end() && command.command == Seek && isKugouSource(command.source) &&
+                                       kugou.matches(command.generation)) {
+                                result = kugouSeek.seek(command.generation, command.value, stop);
+                            }
                         } catch (...) {
                             result = MediaInternal;
+                        }
+                        if (result == MediaOk && currentTrack.generation == command.generation &&
+                            (command.command == Next || command.command == Previous)) {
+                            localTimeline.reset();
+                        }
+                        if (command.command == Seek && isKugouSource(command.source) &&
+                            currentTrack.generation == command.generation && !stop.stop_requested()) {
+                            if (result == MediaOk) {
+                                localTimeline.reset();
+                            } else if (pendingSeek) {
+                                result = MediaInternal;
+                            } else {
+                                std::promise<std::optional<KugouPosition>> promise;
+                                localResult = promise.get_future();
+                                pendingTrack = currentTrack;
+                                pendingSeek = command;
+                                localWorker =
+                                    std::jthread([&localSeek, wake, seconds = command.value,
+                                                  completion = std::move(promise)](std::stop_token token) mutable {
+                                        try {
+                                            completion.set_value(localSeek.seek(seconds, token));
+                                        } catch (...) {
+                                            completion.set_value(std::nullopt);
+                                        }
+                                        wake();
+                                    });
+                                continue;
+                            }
                         }
                         commandDone(command, result);
                     }
@@ -462,6 +593,37 @@ struct MediaService::Impl {
                     manager = nullptr;
                 }
                 kugou.appendIfMissing(values, sessionGeneration);
+                const auto kugouSession = std::ranges::find_if(values, [](const MediaSnapshot& snapshot) {
+                    return isKugouSource(snapshot.source);
+                });
+                if (kugouSession == values.end()) {
+                    kugouSeek.clear();
+                    currentTrack = {};
+                } else {
+                    kugouSeek.enrich(*kugouSession);
+                    if (!kugouSession->title.isEmpty()) {
+                        kugouSession->controls |= CanSeekByTime;
+                    }
+                    currentTrack = {kugouSession->title, kugouSession->artist, kugouSession->sessionGeneration};
+                }
+                if (pendingSeek && localResult.wait_for(std::chrono::milliseconds(0)) == std::future_status::ready) {
+                    const auto position = localResult.get();
+                    localWorker.join();
+                    const bool applied =
+                        position && kugouSession != values.end() && pendingTrack.matches(*kugouSession);
+                    if (applied) {
+                        localTimeline = KugouTimeline{pendingTrack, *position, kugouSession->status};
+                    }
+                    commandDone(*pendingSeek, applied ? MediaOk : MediaInternal);
+                    pendingSeek.reset();
+                }
+                if (localTimeline) {
+                    if (kugouSession != values.end() && localTimeline->track.matches(*kugouSession)) {
+                        localTimeline->update(*kugouSession);
+                    } else {
+                        localTimeline.reset();
+                    }
+                }
                 publish(std::move(values), focused);
             }
         } catch (...) {
@@ -590,7 +752,7 @@ int32_t MediaService::command(uint64_t token, uint32_t command, double value, ui
     const auto flag = command == Toggle     ? CanToggle
                       : command == Previous ? CanPrevious
                       : command == Next     ? CanNext
-                                            : CanSeek;
+                                            : CanSeek | CanSeekByTime;
     if (!(it->second.controls & flag))
         return MediaUnsupported;
     {

@@ -116,6 +116,29 @@ bool playing(DWORD windowPid, const QString& directory) {
 }
 }  // namespace
 
+bool isKugouSource(const QString& source) {
+    return source.compare(QStringLiteral("KuGou.exe"), Qt::CaseInsensitive) == 0 ||
+           source.compare(QStringLiteral("KuGou"), Qt::CaseInsensitive) == 0 || source == QStringLiteral("酷狗音乐");
+}
+
+DWORD kugouWindowProcess(HWND window) {
+    DWORD pid = 0;
+    if (!window || !GetWindowThreadProcessId(window, &pid) ||
+        !processPath(pid).endsWith(QStringLiteral("\\KuGou.exe"), Qt::CaseInsensitive)) {
+        return 0;
+    }
+    return pid;
+}
+
+QString kugouProcessImage(DWORD pid) {
+    const auto path = processPath(pid);
+    return path.endsWith(QStringLiteral("\\KuGou.exe"), Qt::CaseInsensitive) ? path : QString{};
+}
+
+bool KugouAudioSource::matches(uint64_t generation) const {
+    return sample_ && sample_->sessionGeneration == generation;
+}
+
 void KugouAudioSource::appendIfMissing(std::vector<MediaSnapshot>& snapshots, uint64_t& generation) {
     if (std::ranges::any_of(snapshots, [](const auto& s) {
             return s.source.contains(QStringLiteral("kugou"), Qt::CaseInsensitive) ||
