@@ -4,8 +4,12 @@
 #include <memory>
 #include <stop_token>
 
+struct IUIAutomationElementArray;
+
 namespace cyberlyrics::windowsmedia {
 struct MediaSnapshot;
+
+int progressSliderCount(long searchResult, IUIAutomationElementArray* sliders);
 
 class KugouSeek final {
 public:

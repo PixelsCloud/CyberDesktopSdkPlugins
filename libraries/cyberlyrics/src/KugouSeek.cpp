@@ -18,6 +18,15 @@
 #include "libraries/cyberlyrics/src/KugouAudioSource.h"
 
 namespace cyberlyrics::windowsmedia {
+int progressSliderCount(HRESULT searchResult, IUIAutomationElementArray* sliders) {
+    // A successful UI Automation call can still return no element array.
+    int count = 0;
+    if (FAILED(searchResult) || !sliders || FAILED(sliders->get_Length(&count))) {
+        return 0;
+    }
+    return std::clamp(count, 0, 32);
+}
+
 namespace {
 using Microsoft::WRL::ComPtr;
 using namespace std::chrono_literals;
@@ -87,19 +96,19 @@ std::optional<ProgressSlider> findProgressSlider(IUIAutomation2& automation, HWN
     VARIANT type{};
     type.vt = VT_I4;
     type.lVal = UIA_SliderControlTypeId;
-    int count = 0;
-    if (FAILED(automation.ElementFromHandle(window, &root)) ||
-        FAILED(automation.CreatePropertyCondition(UIA_ControlTypePropertyId, type, &match)) ||
-        FAILED(root->FindAll(TreeScope_Descendants, match.Get(), &sliders)) || FAILED(sliders->get_Length(&count))) {
+    if (FAILED(automation.ElementFromHandle(window, &root)) || !root ||
+        FAILED(automation.CreatePropertyCondition(UIA_ControlTypePropertyId, type, &match)) || !match) {
         return std::nullopt;
     }
-    for (int i = 0; i < std::min(count, 32) && GetTickCount64() < deadline; ++i) {
+    const auto searchResult = root->FindAll(TreeScope_Descendants, match.Get(), &sliders);
+    const int count = progressSliderCount(searchResult, sliders.Get());
+    for (int i = 0; i < count && GetTickCount64() < deadline; ++i) {
         ComPtr<IUIAutomationElement> slider;
         BSTR raw = nullptr;
         const auto release = qScopeGuard([&] {
             SysFreeString(raw);
         });
-        if (FAILED(sliders->GetElement(i, &slider)) || FAILED(slider->get_CurrentName(&raw)) || !raw ||
+        if (FAILED(sliders->GetElement(i, &slider)) || !slider || FAILED(slider->get_CurrentName(&raw)) || !raw ||
             !isProgressName(QString::fromWCharArray(raw, SysStringLen(raw)).trimmed())) {
             continue;
         }
@@ -168,7 +177,8 @@ void KugouSeek::enrich(MediaSnapshot& snapshot) {
             ComPtr<IUIAutomation2> automation;
             if (FAILED(CoCreateInstance(__uuidof(CUIAutomation8), nullptr, CLSCTX_INPROC_SERVER,
                                         IID_PPV_ARGS(&automation))) ||
-                FAILED(automation->put_ConnectionTimeout(250)) || FAILED(automation->put_TransactionTimeout(250))) {
+                !automation || FAILED(automation->put_ConnectionTimeout(250)) ||
+                FAILED(automation->put_TransactionTimeout(250))) {
                 return;
             }
             impl_->automation = std::move(automation);
