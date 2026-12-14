@@ -94,7 +94,7 @@ struct Instance::Impl {
     Impl(const CdCreateContext& source, cdsdk::Settings& values);
     bool frozen() const;
     bool active(bool stale) const;
-    void configure();
+    void configure(cdsdk::WidgetAppearance appearance);
     void subscribe();
     void schedule();
     cdsdk::UpdateStep update(double seconds);
@@ -120,7 +120,13 @@ Instance::Impl::Impl(const CdCreateContext& source, cdsdk::Settings& values)
                          {"gradient_color", CD_SETTING_COLOR, 0xFF74B6FF}});
     }
     renderer.bind(source);
-    configure();
+    const auto appearance = spectrumPalette(kind, cdsdk::widgetAppearance(settings));
+    settings.define({{"background", CD_SETTING_COLOR, appearance.surface},
+                     {"background_gradient_end", CD_SETTING_COLOR, appearance.gradientEnd},
+                     {"foreground", CD_SETTING_COLOR, appearance.foreground},
+                     {"secondary", CD_SETTING_COLOR, appearance.secondary},
+                     {"accent", CD_SETTING_COLOR, appearance.accent}});
+    configure(appearance);
     environment.bind(source);
     redraw.bind(source);
     updates.bind(source);
@@ -153,13 +159,7 @@ bool Instance::Impl::active(bool stale) const {
            std::any_of(spectrum.peak.begin(), spectrum.peak.end(), present);
 }
 
-void Instance::Impl::configure() {
-    auto appearance = spectrumPalette(kind, cdsdk::widgetAppearance(settings));
-    settings.define({{"background", CD_SETTING_COLOR, appearance.surface},
-                     {"background_gradient_end", CD_SETTING_COLOR, appearance.gradientEnd},
-                     {"foreground", CD_SETTING_COLOR, appearance.foreground},
-                     {"secondary", CD_SETTING_COLOR, appearance.secondary},
-                     {"accent", CD_SETTING_COLOR, appearance.accent}});
+void Instance::Impl::configure(cdsdk::WidgetAppearance appearance) {
     appearance.shadow = kind != Kind::OrbitScore && settings.at("show_shadow").integer != 0;
     std::optional<uint32_t> gradientEnd;
     if ((kind == Kind::Topography || kind == Kind::AzureRing) && settings.at("flow_gradient").integer) {
@@ -379,7 +379,7 @@ CdResult Instance::applySettings(const CdSettingValue* values, uint32_t count) {
     }
     const bool motion = next.at("reduced_motion").integer != settings.at("reduced_motion").integer;
     settings = std::move(next);
-    impl_->configure();
+    impl_->configure(spectrumPalette(impl_->kind, cdsdk::widgetAppearance(settings)));
     if (motion) {
         setPaused(impl_->hidden);
     }

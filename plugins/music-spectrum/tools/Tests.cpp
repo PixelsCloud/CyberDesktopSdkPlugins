@@ -505,11 +505,10 @@ void lifecycle(std::optional<Kind> selectedKind = {}) {
                 const auto count = usesThirdColor(kind) ? 7u : 6u;
                 check(instance.applySettings(values.data(), count) == CD_OK && instance.render(frame) == CD_OK,
                       "real Desktop theme values apply through exposed settings fields");
-                const auto expected = appearance(kind, theme);
-                check(instance.settings.at("background").integer == expected.surface &&
-                          instance.settings.at("accent").integer == expected.accent &&
-                          instance.settings.at("secondary").integer == expected.secondary,
-                      "live stock theme colors agree with exported previews even when unused roles are absent");
+                check(instance.settings.at("background").integer == stock.surface &&
+                          instance.settings.at("accent").integer == stock.accent &&
+                          instance.settings.at("secondary").integer == stock.secondary,
+                      "rendering does not replace the original settings with the effective palette");
             }
             if (kind == Kind::AzureRing || kind == Kind::Topography) {
                 const auto randomColors = pixels;
