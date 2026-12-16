@@ -11,6 +11,7 @@
 #include <QMetaObject>
 #include <QPointer>
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
@@ -197,6 +198,7 @@ struct MediaService::Impl {
         std::deque<Command> commands;
         std::set<QString> dirty;
         size_t subscribers = 0;
+        std::atomic<uint64_t> activityEpoch{0};
         bool wake = true;
     };
 
@@ -214,17 +216,18 @@ struct MediaService::Impl {
 
     QPointer<MediaService> owner;
     std::shared_ptr<Shared> shared = std::make_shared<Shared>();
-    std::jthread worker;
     std::map<uint64_t, Subscriber> subscribers;
     std::map<uint64_t, std::function<void(const std::vector<MediaSessionInfo>&)>> sessionSubscribers;
     std::vector<MediaSessionInfo> sessionList;
     std::mutex pendingMutex;
     std::vector<MediaSnapshot> pendingSnapshots;
     QString pendingCurrent;
+    uint64_t pendingEpoch = 0;
     bool pendingDelivery = false;
     std::vector<MediaSnapshot> snapshots;
     QString current;
     uint64_t nextToken = 1, nextRequest = 1;
+    std::jthread worker;
 
     explicit Impl(MediaService* value)
         : owner(value), worker([this](std::stop_token stop) {
@@ -259,11 +262,12 @@ struct MediaService::Impl {
         callback(snapshot);
     }
 
-    void publish(std::vector<MediaSnapshot> values, QString focused) {
+    void publish(std::vector<MediaSnapshot> values, QString focused, uint64_t epoch) {
         {
             std::lock_guard lock(pendingMutex);
             pendingSnapshots = std::move(values);
             pendingCurrent = std::move(focused);
+            pendingEpoch = epoch;
             if (pendingDelivery)
                 return;
             pendingDelivery = true;
@@ -277,9 +281,14 @@ struct MediaService::Impl {
                 auto& self = *guard->m_impl;
                 {
                     std::lock_guard lock(self.pendingMutex);
+                    self.pendingDelivery = false;
+                    if (self.pendingEpoch != self.shared->activityEpoch.load()) {
+                        self.pendingSnapshots.clear();
+                        self.pendingCurrent.clear();
+                        return;
+                    }
                     self.snapshots = std::move(self.pendingSnapshots);
                     self.current = std::move(self.pendingCurrent);
-                    self.pendingDelivery = false;
                 }
                 std::vector<uint64_t> tokens;
                 for (const auto& [token, subscriber] : self.subscribers)
@@ -344,6 +353,7 @@ struct MediaService::Impl {
             while (!stop.stop_requested()) {
                 std::deque<Command> commands;
                 std::set<QString> dirty;
+                uint64_t epoch = 0;
                 {
                     std::unique_lock lock(shared->mutex);
                     if (!shared->subscribers) {
@@ -378,6 +388,10 @@ struct MediaService::Impl {
                     });
                     if (stop.stop_requested())
                         break;
+                    if (!shared->subscribers) {
+                        continue;
+                    }
+                    epoch = shared->activityEpoch.load();
                     shared->wake = false;
                     commands.swap(shared->commands);
                     dirty.swap(shared->dirty);
@@ -624,10 +638,10 @@ struct MediaService::Impl {
                         localTimeline.reset();
                     }
                 }
-                publish(std::move(values), focused);
+                publish(std::move(values), focused, epoch);
             }
         } catch (...) {
-            publish({}, {});
+            publish({}, {}, shared->activityEpoch.load());
         }
         if (initialized)
             winrt::uninit_apartment();
@@ -711,12 +725,27 @@ uint64_t MediaService::subscribe(QString filter, std::function<void(const MediaS
 void MediaService::unsubscribe(uint64_t token) {
     m_impl->subscribers.erase(token);
     m_impl->sessionSubscribers.erase(token);
-    std::lock_guard lock(m_impl->shared->mutex);
-    m_impl->shared->subscribers = m_impl->subscribers.size() + m_impl->sessionSubscribers.size();
-    std::erase_if(m_impl->shared->commands, [token](const auto& command) {
-        return command.token == token;
-    });
-    m_impl->shared->condition.notify_one();
+    bool becameIdle = false;
+    {
+        std::lock_guard lock(m_impl->shared->mutex);
+        const bool wasActive = m_impl->shared->subscribers != 0;
+        m_impl->shared->subscribers = m_impl->subscribers.size() + m_impl->sessionSubscribers.size();
+        becameIdle = wasActive && !m_impl->shared->subscribers;
+        if (becameIdle) {
+            ++m_impl->shared->activityEpoch;
+        }
+        std::erase_if(m_impl->shared->commands, [token](const auto& command) {
+            return command.token == token;
+        });
+        m_impl->shared->condition.notify_one();
+    }
+    if (becameIdle) {
+        // The worker releases session generations while idle. A new subscriber
+        // must wait for the next snapshot before it can send a command.
+        m_impl->snapshots.clear();
+        m_impl->current.clear();
+        m_impl->sessionList.clear();
+    }
 }
 
 uint64_t MediaService::subscribeSessions(std::function<void(const std::vector<MediaSessionInfo>&)> callback) {
