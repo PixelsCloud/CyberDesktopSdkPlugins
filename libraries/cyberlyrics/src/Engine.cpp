@@ -155,6 +155,7 @@ struct Engine::Impl {
         if (job->track.title.isEmpty() || job->track.artist.isEmpty()) {
             return result;
         }
+        bool confirmedMiss = false;
         for (size_t index = 0; index < providers.size(); ++index) {
             if (context.cancelled() || !networkEnabled.load() || std::chrono::steady_clock::now() >= context.deadline) {
                 break;
@@ -178,11 +179,19 @@ struct Engine::Impl {
                     result = std::move(candidate);
                     break;
                 }
+            } else if (candidate.state == LoadState::NotFound) {
+                confirmedMiss = true;
+                sourceRetry.erase(index);
             } else if (candidate.state == LoadState::Failed) {
                 sourceRetry[index] = std::chrono::steady_clock::now() + std::chrono::seconds(30);
                 result.error = candidate.error;
                 result.state = LoadState::Failed;
             }
+        }
+        // A responsive catalog found no match. Retain any other source's
+        // diagnostic and use its shorter retry window for this partial result.
+        if (confirmedMiss && result.state == LoadState::Failed) {
+            result.state = LoadState::NotFound;
         }
         if (store && storeHealthy && !context.cancelled() &&
             (result.state == LoadState::Ready || result.state == LoadState::Instrumental)) {
@@ -267,7 +276,9 @@ struct Engine::Impl {
                         self.cacheBytes -= self.cache.begin()->second.bytes;
                         self.cache.erase(self.cache.begin());
                     }
-                    const auto lifetime = snapshot->state == LoadState::Failed     ? 30000
+                    const auto lifetime = snapshot->state == LoadState::Failed ||
+                                                  (snapshot->state == LoadState::NotFound && !snapshot->error.isEmpty())
+                                              ? 30000
                                           : snapshot->state == LoadState::NotFound ? 300000
                                                                                    : 86400000;
                     if (bytes <= kDocumentBudget) {

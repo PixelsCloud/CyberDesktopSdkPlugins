@@ -245,7 +245,7 @@ void PreviewScene3D::tick() {
 }
 
 bool PreviewScene3D::render(const CdFrame& frame) {
-    if (!impl_->active || !frame.rgba || !frame.width || !frame.height || frame.width > 2048 || frame.height > 2048 ||
+    if (!impl_->active || !frame.rgba || !frame.width || !frame.height || frame.width > 4096 || frame.height > 4096 ||
         frame.stride < frame.width * 4 || frame.capacity < uint64_t(frame.stride) * frame.height) {
         return false;
     }
@@ -265,18 +265,24 @@ bool PreviewScene3D::render(const CdFrame& frame) {
         impl_->size = size;
     }
     bool changed = false;
-    auto* view = impl_->scene.texture(impl_->device.Get(), impl_->context.Get(), size, &changed);
+    // Keep the worker and staging texture within the scene budget even on wide high-DPI previews.
+    const QSize target = size.boundedTo(QSize(2048, 2048));
+    const QSize surface = target == size ? size : size.scaled(target, Qt::KeepAspectRatio).expandedTo(QSize(1, 1));
+    auto* view = impl_->scene.texture(impl_->device.Get(), impl_->context.Get(), surface, &changed);
     if (impl_->pending) {
         D3D11_MAPPED_SUBRESOURCE map{};
         const auto result =
             impl_->context->Map(impl_->staging.Get(), 0, D3D11_MAP_READ, D3D11_MAP_FLAG_DO_NOT_WAIT, &map);
         if (result == S_OK) {
-            QImage image(static_cast<const uchar*>(map.pData), frame.width, frame.height, map.RowPitch,
+            QImage image(static_cast<const uchar*>(map.pData), surface.width(), surface.height(), map.RowPitch,
                          QImage::Format_ARGB32_Premultiplied);
             impl_->retained = image.convertToFormat(QImage::Format_RGBA8888_Premultiplied);
             impl_->capturedEpoch = impl_->pendingEpoch;
             impl_->context->Unmap(impl_->staging.Get(), 0);
             impl_->pending = false;
+            if (surface != size) {
+                impl_->retained = impl_->retained.scaled(size, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+            }
         } else if (result != DXGI_ERROR_WAS_STILL_DRAWING) {
             impl_->pending = false;
             return false;
@@ -287,8 +293,8 @@ bool PreviewScene3D::render(const CdFrame& frame) {
         view->GetResource(&resource);
         if (!impl_->staging) {
             D3D11_TEXTURE2D_DESC description{};
-            description.Width = frame.width;
-            description.Height = frame.height;
+            description.Width = surface.width();
+            description.Height = surface.height();
             description.MipLevels = description.ArraySize = description.SampleDesc.Count = 1;
             description.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
             description.Usage = D3D11_USAGE_STAGING;

@@ -419,6 +419,33 @@ int main(int argc, char** argv) {
                   oversized.usage().cachedBytes < 4096,
               "oversized provider documents become bounded failures before caching or delivery");
     }
+    for (int missIndex : {-1, 0, 1}) {
+        auto first = std::make_shared<FunctionSource>();
+        auto second = std::make_shared<FunctionSource>();
+        const auto configure = [missIndex](FunctionSource& source, int index) {
+            source.implementation = [missIndex, index](const auto& value) {
+                if (index != missIndex) {
+                    throw std::runtime_error("unavailable catalog");
+                }
+                cyberlyrics::Document result;
+                result.track = value;
+                result.state = cyberlyrics::LoadState::NotFound;
+                return result;
+            };
+        };
+        configure(*first, 0);
+        configure(*second, 1);
+        bool delivered = false;
+        cyberlyrics::Engine mixed({first, second});
+        mixed.request(track, [&](auto result) {
+            const auto expected = missIndex < 0 ? cyberlyrics::LoadState::Failed : cyberlyrics::LoadState::NotFound;
+            delivered = result->state == expected && result->lines.isEmpty() && !result->error.isEmpty();
+        });
+        check(until([&] {
+                  return delivered;
+              }),
+              "catalog misses survive partial outages in either order; all failures remain errors");
+    }
     if (app.arguments().contains("--network")) {
         cyberlyrics::Engine live;
         bool complete = false;
