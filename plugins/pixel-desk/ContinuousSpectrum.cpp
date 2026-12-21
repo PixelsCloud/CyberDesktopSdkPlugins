@@ -1,6 +1,7 @@
 #include "plugins/pixel-desk/ContinuousSpectrum.h"
 
 #include <CyberCanvas/PanelLayout.h>
+#include <CyberCanvas/Path.h>
 
 #include <algorithm>
 #include <cmath>
@@ -223,31 +224,99 @@ struct ContinuousSpectrum::Impl {
         layer.saved([&] {
             layer.translate(view.origin.x, view.origin.y);
             layer.scale(view.scale, view.scale);
-            const unsigned count = radial() ? 60 : columns;
+            constexpr unsigned spokes = 60;
+            const unsigned count = radial() ? spokes : columns;
             const bool circular = radial();
             const auto sample = circular ? widgetplugin::mechanicalCircularBand : widgetplugin::mechanicalBand;
             const bool showPeaks = settings.at("peaks").integer;
-            for (unsigned i = 0; i < count; ++i) {
-                const double level = sample(spectrum, i, count, false);
-                const double held = sample(spectrum, i, count, true);
+            // Only batch disjoint sprites. At narrow pitches a neighbour's glow could leak through the mask.
+            const double half = barWidth / 2 + halo;
+            const bool batch = !circular && count && pitch > 2 * half && pitch > half + 4;
+            const auto drawRod = [&](double x) {
+                layer.target->DrawBitmap(rod.Get(),
+                                         D2D1::RectF(float(x - half), float(baseline - travel - halo), float(x + half),
+                                                     float(baseline + halo)),
+                                         1, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
+            };
+            if (batch) {
+                auto mask = layer.path();
+                bool any = false;
+                for (unsigned i = 0; i < count; ++i) {
+                    const double level = sample(spectrum, i, count, false);
+                    if (level <= 0) {
+                        continue;
+                    }
+                    const double x = float(firstCenter + i * pitch);
+                    const double top = baseline - travel * level;
+                    mask.moveTo({x - half, top})
+                        .lineTo({x + half, top})
+                        .lineTo({x + half, baseline})
+                        .lineTo({x - half, baseline})
+                        .close();
+                    any = true;
+                }
+                if (any) {
+                    layer.masked(mask, [&] {
+                        for (unsigned i = 0; i < count; ++i) {
+                            drawRod(float(firstCenter + i * pitch));
+                        }
+                    });
+                }
+            }
+            if (circular) {
                 layer.saved([&] {
-                    if (circular) {
-                        layer.translate(176.5, 179);
-                        layer.rotate(i * 360. / count);
-                        if (level > 0) {
+                    layer.translate(176.5, 179);
+                    // Four interleaved groups leave room for the inner glow at radius 48.
+                    constexpr unsigned stride = 4;
+                    std::array<bool, spokes> active{};
+                    for (unsigned group = 0; group < stride; ++group) {
+                        auto mask = layer.path();
+                        bool any = false;
+                        for (unsigned i = group; i < spokes; i += stride) {
+                            const double level = sample(spectrum, i, count, false);
+                            if (level <= 0) {
+                                continue;
+                            }
+                            active[i] = true;
+                            any = true;
                             const double height =
                                 std::ceil(std::clamp(level, 0., 1.) * kSpectrumGridRows) * kRadialPitch;
-                            const double side = std::sin(i * 2 * std::numbers::pi / count);
-                            const unsigned zone = side > .33 ? 2 : side < -.33 ? 0 : 1;
-                            layer.clipped(
-                                {-kRadialHalfSprite, -kRadialBase - height, 2 * kRadialHalfSprite, height}, [&] {
+                            widgetplugin::appendSpokeClip(mask, 360. * i / count, kRadialBase, kRadialBase + height,
+                                                          kRadialHalfSprite, kRadialHalfSprite + 1.);
+                        }
+                        if (!any) {
+                            continue;
+                        }
+                        layer.masked(mask, [&] {
+                            for (unsigned i = group; i < spokes; i += stride) {
+                                if (!active[i]) {
+                                    continue;
+                                }
+                                layer.saved([&] {
+                                    layer.rotate(i * 360. / count);
+                                    const double side = std::sin(i * 2 * std::numbers::pi / count);
+                                    const unsigned zone = side > .33 ? 2 : side < -.33 ? 0 : 1;
                                     layer.target->DrawBitmap(
                                         radialRods[zone].Get(),
                                         D2D1::RectF(-kRadialHalfSprite, -kRadialBase - kRadialTravel - kRadialBorder,
                                                     kRadialHalfSprite, -kRadialBase + kRadialBorder),
                                         1, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
                                 });
-                        }
+                            }
+                        });
+                    }
+                });
+            }
+            if (!showPeaks && (batch || circular)) {
+                return;
+            }
+            for (unsigned i = 0; i < count; ++i) {
+                const double level = (batch || circular) ? 0. : sample(spectrum, i, count, false);
+                const double held = sample(spectrum, i, count, true);
+                layer.saved([&] {
+                    if (circular) {
+                        layer.translate(176.5, 179);
+                        layer.rotate(i * 360. / count);
                         if (showPeaks && held > .01) {
                             const double height =
                                 std::ceil(std::clamp(held, 0., 1.) * kSpectrumGridRows) * kRadialPitch;
@@ -259,15 +328,10 @@ struct ContinuousSpectrum::Impl {
                         const float x = float(firstCenter + i * pitch);
                         if (level > 0) {
                             const double top = baseline - travel * level;
-                            layer.clipped(
-                                {x - (barWidth + 2 * halo) / 2, top, barWidth + 2 * halo, baseline - top}, [&] {
-                                    layer.target->DrawBitmap(
-                                        rod.Get(),
-                                        D2D1::RectF(float(x - (barWidth + 2 * halo) / 2),
-                                                    float(baseline - travel - halo),
-                                                    float(x + (barWidth + 2 * halo) / 2), float(baseline + halo)),
-                                        1, D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
-                                });
+                            layer.clipped({x - (barWidth + 2 * halo) / 2, top, barWidth + 2 * halo, baseline - top},
+                                          [&] {
+                                              drawRod(x);
+                                          });
                         }
                         if (showPeaks && held > .01) {
                             const float y = float(baseline - travel * held - 9);

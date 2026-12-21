@@ -52,7 +52,10 @@ struct Renderer::Impl {
     cybercanvas::SpriteList sprites;
     cdsdk::WidgetAppearance style = palette("dark");
     std::array<uint32_t, 6> colors{};
-    std::array<cybercanvas::ComPtr<ID2D1PathGeometry>, kFibers> curves;
+    // At most three routes per strand, shared across DPI and color changes.
+    using Path = cybercanvas::ComPtr<ID2D1PathGeometry>;
+    std::array<std::array<Path, 3>, kFibers> curves;
+    ID2D1PathGeometry* visibleRoute(const Fiber& fiber, size_t index, double density);
     std::array<cybercanvas::ComPtr<ID2D1LinearGradientBrush>, 6> reveals;
     cybercanvas::ComPtr<ID2D1RenderTarget> revealTarget;
     uint64_t revealRevision = 0;
@@ -61,7 +64,7 @@ struct Renderer::Impl {
     uint64_t revision = 0;
     double glow = 1;
     void prepare(unsigned cell);
-    void geometry(const Frame& frame);
+    void geometry();
     void revealBrushes();
 };
 
@@ -102,7 +105,7 @@ void Renderer::Impl::prepare(unsigned cell) {
     });
 }
 
-void Renderer::Impl::geometry(const Frame& frame) {
+void Renderer::Impl::geometry() {
     if (curveFactory.Get() == canvas.factory.Get()) {
         return;
     }
@@ -114,17 +117,33 @@ void Renderer::Impl::geometry(const Frame& frame) {
     properties.miterLimit = 10;
     properties.transformType = D2D1_STROKE_TRANSFORM_TYPE_FIXED;
     cdsdk::require(factory->CreateStrokeStyle(properties, nullptr, 0, &stroke));
-    for (size_t i = 0; i < kFibers; ++i) {
-        const auto& p = frame.fibers[i].curve;
+    curves = {};
+    curveFactory = canvas.factory;
+}
+
+ID2D1PathGeometry* Renderer::Impl::visibleRoute(const Fiber& fiber, size_t index, double density) {
+    // Every cubic control point advances monotonically upward. Above the
+    // gradient tip the brush is transparent. Keep the complete last visible
+    // cubic, its round cap and a two-device-pixel antialiasing margin.
+    constexpr std::array<size_t, 3> ends{3, 6, kCurveSections};
+    static_assert(kCurveSections == 8);
+    const auto& p = fiber.curve;
+    const double limit = fiber.tip.y - (fiber.width + 1.6) * .5 - 2. / density;
+    size_t slot = 0;
+    while (slot + 1 < ends.size() && p[3 * ends[slot]].y > limit) {
+        ++slot;
+    }
+    auto& cached = curves[index][slot];
+    if (!cached) {
         cybercanvas::Path path(canvas.factory.Get());
         path.moveTo(p[0], false);
-        for (size_t j = 1; j + 2 < p.size(); j += 3) {
+        for (size_t j = 1; j < ends[slot] * 3; j += 3) {
             path.cubicTo(p[j], p[j + 1], p[j + 2]);
         }
         path.finish();
-        curves[i] = path.geometry(canvas.factory.Get());
+        cached = path.geometry(canvas.factory.Get());
     }
-    curveFactory = canvas.factory;
+    return cached.Get();
 }
 
 Renderer::Renderer() : impl_(std::make_unique<Impl>()) {
@@ -176,7 +195,7 @@ bool Renderer::render(const Frame& fibers, const CdFrame& frame, CdRect safe) {
             cdsdk::widgetBackground(p.canvas, p.style, {0, 0, safe.width, safe.height});
             const unsigned cell = std::clamp(unsigned(std::ceil(32 * unit * frame.device_pixel_ratio)), 16u, 256u);
             p.prepare(cell);
-            p.geometry(fibers);
+            p.geometry();
             p.revealBrushes();
             p.sprites.begin(p.canvas);
             D2D1::Matrix3x2F original;
@@ -188,6 +207,7 @@ bool Renderer::render(const Frame& fibers, const CdFrame& frame, CdRect safe) {
                     const auto& fiber = fibers.fibers[i];
                     const unsigned tint = fiber.tint % p.colors.size();
                     const auto tip = fiber.tip;
+                    const auto route = p.visibleRoute(fiber, i, unit * frame.device_pixel_ratio);
                     // A clamped brush reveals the retained route upward. Reuse
                     // six brushes instead of pushing 252 separate clip layers.
                     auto& brush = p.reveals[tint];
@@ -197,11 +217,10 @@ bool Renderer::render(const Frame& fibers, const CdFrame& frame, CdRect safe) {
                         (.78 + .16 * fiber.energy + .10 * fiber.light) * (.76 + .24 * fiber.depth) * fiber.visibility,
                         0., 1.);
                     brush->SetOpacity(float(alpha * .18 * p.glow));
-                    p.canvas.target->DrawGeometry(p.curves[i].Get(), brush.Get(), float((fiber.width + 1.6) * unit),
+                    p.canvas.target->DrawGeometry(route, brush.Get(), float((fiber.width + 1.6) * unit),
                                                   p.stroke.Get());
                     brush->SetOpacity(float(alpha));
-                    p.canvas.target->DrawGeometry(p.curves[i].Get(), brush.Get(), float(fiber.width * unit),
-                                                  p.stroke.Get());
+                    p.canvas.target->DrawGeometry(route, brush.Get(), float(fiber.width * unit), p.stroke.Get());
                     const double size = 16 * fiber.tipScale * unit;
                     const double light =
                         (.60 + .30 * fiber.energy + .50 * fiber.light) * (.65 + .35 * fiber.depth) * fiber.visibility;

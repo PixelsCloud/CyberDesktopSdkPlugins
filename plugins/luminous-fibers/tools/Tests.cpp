@@ -475,6 +475,29 @@ GpuHost::GpuHost() {
     };
 }
 
+void captureFrame(const std::filesystem::path& path, ID3D11Device& device, ID3D11DeviceContext& context,
+                  ID3D11ShaderResourceView& view) {
+    cybercanvas::ComPtr<ID3D11Resource> resource;
+    view.GetResource(&resource);
+    cybercanvas::ComPtr<ID3D11Texture2D> source, staging;
+    check(SUCCEEDED(resource.As(&source)), "read fiber texture");
+    D3D11_TEXTURE2D_DESC desc{};
+    source->GetDesc(&desc);
+    desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+    desc.BindFlags = desc.MiscFlags = 0;
+    desc.Usage = D3D11_USAGE_STAGING;
+    check(SUCCEEDED(device.CreateTexture2D(&desc, nullptr, &staging)), "allocate staging");
+    context.CopyResource(staging.Get(), source.Get());
+    std::ofstream stream(path, std::ios::binary);
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    check(SUCCEEDED(context.Map(staging.Get(), 0, D3D11_MAP_READ, 0, &mapped)), "map staged pixels");
+    for (unsigned y = 0; y < desc.Height; ++y) {
+        stream.write(static_cast<const char*>(mapped.pData) + y * mapped.RowPitch, 4 * desc.Width);
+    }
+    context.Unmap(staging.Get(), 0);
+    check(stream.good(), "write staged pixels");
+}
+
 void gpuRendering(const std::filesystem::path& output) {
     cybercanvas::ComPtr<ID3D11Device> device;
     cybercanvas::ComPtr<ID3D11DeviceContext> context;
@@ -512,6 +535,8 @@ void gpuRendering(const std::filesystem::path& output) {
         check(host.copies == 0, "no CPU main-frame texture upload");
         check(host.batches == 60, "all luminous tips form exactly one sprite batch per frame");
         check(host.instances == 60 * kFibers, "bounded cached curves and tip sprite budget");
+        captureFrame(output / (std::to_string(int(dpi * 100)) + ".bgra"), *device.Get(), *context.Get(),
+                     *surface.view());
         report << dpi << ',' << ms << ',' << host.copies << ',' << host.batches << ',' << host.instances << '\n';
     }
 }

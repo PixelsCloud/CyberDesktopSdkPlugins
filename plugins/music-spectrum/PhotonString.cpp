@@ -44,12 +44,17 @@ Point onCircle(double angle) {
     return {std::cos(angle), std::sin(angle)};
 }
 
+struct Pin {
+    Point circle;
+    Point harmonic;
+};
+
 template <size_t Count>
-std::span<const Point> pinPositions() {
+std::span<const Pin> pinPositions() {
     static const auto positions = [] {
-        std::array<Point, Count> points{};
+        std::array<Pin, Count> points{};
         for (size_t i = 0; i < points.size(); ++i) {
-            points[i] = onCircle(kTau * i / Count);
+            points[i] = {onCircle(kTau * i / Count), onCircle(kTau * 3 * i / Count)};
         }
         return points;
     }();
@@ -101,6 +106,7 @@ void drawPhotonString(cdsdk::Canvas& c, const View& view, const cdsdk::WidgetApp
                       : layoutRows == 3 ? pinPositions<kMediumPins>()
                                         : pinPositions<kSmallPins>();
     const auto count = pins.size();
+    const auto phase = onCircle(wavePhase * 1.7);
     std::array<SparkSite, kLargePins + 12> upperStorage, lowerStorage;
     auto upper = std::span(upperStorage).first(count + 12);
     auto lower = std::span(lowerStorage).first(count + 12);
@@ -119,12 +125,13 @@ void drawPhotonString(cdsdk::Canvas& c, const View& view, const cdsdk::WidgetApp
     for (const bool front : {false, true}) {
         // Paint the two semicircles separately so foreground pins cross the far rail and light.
         const size_t first = front ? 0 : count / 2;
+        auto next = orbit.project(pins[first].circle);
         for (size_t j = 0; j < count / 2; ++j) {
             const size_t i = first + j;
-            const auto circle = pins[i];
+            const auto circle = pins[i].circle;
             const double proximity = (1. + circle.y) * .5;
-            const auto center = orbit.project(circle);
-            const auto next = orbit.project(pins[(i + 1) % count]);
+            const auto center = next;
+            next = orbit.project(pins[(i + 1) % count].circle);
             c.line(center.x, center.y, next.x, next.y, opacity(style.accent, .17 + .39 * proximity),
                    .45 + .32 * proximity);
             // A circular interpolation keeps adjacent pins continuous at the frequency wrap.
@@ -135,7 +142,7 @@ void drawPhotonString(cdsdk::Canvas& c, const View& view, const cdsdk::WidgetApp
                 level = std::clamp(std::lerp(double(view.levels[lo]), double(view.levels[hi]), band - lo), 0., 1.);
                 peak = std::lerp(double(view.peaks[lo]), double(view.peaks[hi]), band - lo);
             }
-            const double ripple = std::sin(kTau * 3 * i / count - wavePhase * 1.7);
+            const double ripple = pins[i].harmonic.y * phase.x - pins[i].harmonic.x * phase.y;
             const double height = .25 + 38. * level * (.49 + .51 * level) + level * (4.5 + 4.5 * ripple);
             const auto top = orbit.project(circle, height), bottom = orbit.project(circle, -height);
             upper[i] = {top, level};

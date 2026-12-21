@@ -192,17 +192,19 @@ bool MatrixRenderer::render(const cdsdk::Settings& settings, const widgetplugin:
                 }
                 return;
             }
+            // All 48 spokes use identical geometry in their local coordinates.
+            auto shaft = c.path();
+            shaft.moveTo({-1.05, -inner})
+                .lineTo({-1.9, -radius + 3.6})
+                .lineTo({1.9, -radius + 3.6})
+                .lineTo({1.05, -inner})
+                .close();
             for (unsigned i = 0; i < count; ++i) {
                 const double value = std::clamp(spectrum.circularSample(i, count), 0., 1.);
                 c.saved([&] {
                     c.translate(cx, cy);
                     c.rotate(i * 360. / count);
-                    auto shaft = c.path();
-                    shaft.moveTo({-1.05, -inner})
-                        .lineTo({-1.9, -radius + 3.6})
-                        .lineTo({1.9, -radius + 3.6})
-                        .lineTo({1.05, -inner})
-                        .close();
+
                     c.fill(shaft, 0x24394cff);
                     c.stroke(shaft, 0x526b79ff, {.width = .5});
                     c.box(-1.9, -radius, 3.8, 3.6, .6, 0xe9eeebff);

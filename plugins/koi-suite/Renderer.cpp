@@ -9,7 +9,9 @@
 #include <wrl/client.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <span>
 #include <stdexcept>
 
 #include "plugins/koi-suite/FishArtwork.h"
@@ -118,7 +120,7 @@ struct Renderer::Impl {
 
     // Processing curveVertex uses a Catmull-Rom spline. Convert the same points
     // to cubic Beziers rather than replacing the upstream fish with rigid sprites.
-    ComPtr<ID2D1PathGeometry> curve(const std::vector<Vec>& points, bool closed = true) {
+    ComPtr<ID2D1PathGeometry> curve(std::span<const Vec> points, bool closed = true) {
         if (points.size() < (closed ? 3u : 2u)) {
             throw std::invalid_argument("A pond curve needs enough points");
         }
@@ -164,13 +166,13 @@ struct Renderer::Impl {
             gradient({w * .05, h * .15}, {w * .8, h}, blend(0xE5F3D71B, 0xA4D2E417, night), color(0xDBF5DA00));
         for (int i = 0; i < 3; ++i) {
             const double x = w * (.01 + .30 * i + .07 * std::sin(time * .45 + i));
-            const auto path = curve({{x, -30},
-                                     {x + w * .11, h * .25},
-                                     {x + w * .23, h * .67},
-                                     {x + w * .40, h + 30},
-                                     {x + w * .32, h + 30},
-                                     {x + w * .17, h * .67},
-                                     {x + w * .04, h * .25}});
+            const auto path = curve(std::array<Vec, 7>{{{x, -30},
+                                                        {x + w * .11, h * .25},
+                                                        {x + w * .23, h * .67},
+                                                        {x + w * .40, h + 30},
+                                                        {x + w * .32, h + 30},
+                                                        {x + w * .17, h * .67},
+                                                        {x + w * .04, h * .25}}});
             target->FillGeometry(path.Get(), beam.Get());
         }
     }
@@ -276,34 +278,36 @@ struct Renderer::Impl {
     void reflections(const Scene& scene, const Appearance& appearance, float w, float h) {
         const double t = motionTime(scene, appearance);
         const float strength = float(appearance.shimmer);
-        for (int row = 0; row < 11; ++row) {
-            std::vector<Vec> points;
-            const double start = w * (.08 + .045 * std::sin(row * 17.0));
-            const double end = w * (.62 + .24 * std::sin(row * 7.1));
-            const double y = h * (row + .5) / 11 + std::sin(t * .65 + row * 1.7) * 3.3;
-            for (int i = 0; i < 14; ++i) {
-                const double x = std::lerp(start, end, i / 13.0);
-                const double offset =
-                    std::sin(x * .052 + t * 1.1 + row * .8) * 2.1 + waterNoise.animated({x, row * 29.}, t, .45) * 4.5;
-                points.push_back({x, y + offset});
+        if (strength > 0) {
+            for (int row = 0; row < 11; ++row) {
+                std::array<Vec, 14> points;
+                const double start = w * (.08 + .045 * std::sin(row * 17.0));
+                const double end = w * (.62 + .24 * std::sin(row * 7.1));
+                const double y = h * (row + .5) / 11 + std::sin(t * .65 + row * 1.7) * 3.3;
+                for (int i = 0; i < 14; ++i) {
+                    const double x = std::lerp(start, end, i / 13.0);
+                    const double offset = std::sin(x * .052 + t * 1.1 + row * .8) * 2.1 +
+                                          waterNoise.animated({x, row * 29.}, t, .45) * 4.5;
+                    points[i] = {x, y + offset};
+                }
+                const auto path = curve(points, false);
+                const double shimmer = .5 + .5 * waterNoise.animated({row * 43., 193}, t, .6);
+                const float opacity = strength * float(.05 + .17 * shimmer * shimmer);
+                ink(blend(0xE5F7CAFF, 0x95C9E2FF, appearance.night, opacity));
+                target->DrawGeometry(path.Get(), brush.Get(), .65f);
             }
-            const auto path = curve(points, false);
-            const double shimmer = .5 + .5 * waterNoise.animated({row * 43., 193}, t, .6);
-            const float opacity = strength * float(.05 + .17 * shimmer * shimmer);
-            ink(blend(0xE5F7CAFF, 0x95C9E2FF, appearance.night, opacity));
-            target->DrawGeometry(path.Get(), brush.Get(), .65f);
-        }
-        // Fine sun/moon glints drift along the water independently of the fish.
-        for (int i = 0; i < 24; ++i) {
-            const double phase = i * 8.173;
-            const Vec center{w * (.5 + .42 * std::sin(phase)) + std::sin(t * .85 + phase) * 7,
-                             h * (.5 + .42 * std::cos(phase * 1.73)) + std::cos(t * .72 + phase) * 3};
-            const float shine = float(std::pow(.5 + .5 * std::sin(t * 1.4 + phase), 4)) * strength;
-            if (shine < .02f) {
-                continue;
+            // Fine sun/moon glints drift along the water independently of the fish.
+            for (int i = 0; i < 24; ++i) {
+                const double phase = i * 8.173;
+                const Vec center{w * (.5 + .42 * std::sin(phase)) + std::sin(t * .85 + phase) * 7,
+                                 h * (.5 + .42 * std::cos(phase * 1.73)) + std::cos(t * .72 + phase) * 3};
+                const float shine = float(std::pow(.5 + .5 * std::sin(t * 1.4 + phase), 4)) * strength;
+                if (shine < .02f) {
+                    continue;
+                }
+                ellipse(center, 1.4 + shine * 4.5, .4 + shine * .35,
+                        blend(0xFFFFDCC0, 0xC2E8FFD0, appearance.night, shine));
             }
-            ellipse(center, 1.4 + shine * 4.5, .4 + shine * .35,
-                    blend(0xFFFFDCC0, 0xC2E8FFD0, appearance.night, shine));
         }
         for (const auto& ripple : scene.ripples()) {
             for (int i = 0; i < 3; ++i) {
@@ -401,8 +405,8 @@ struct Renderer::Impl {
                 target->SetTransform(D2D1::Matrix3x2F::Rotation(float(angle * 180 / kPi)) *
                                      D2D1::Matrix3x2F::Translation(float(center.x), float(center.y)) * original);
                 // Narrow pointed petals, layered from blush-pink tips to an ivory heart.
-                const auto petal =
-                    curve({{0, 2}, {-length * .30, -length * .34}, {0, -length}, {length * .30, -length * .34}});
+                const auto petal = curve(std::array<Vec, 4>{
+                    {{0, 2}, {-length * .30, -length * .34}, {0, -length}, {length * .30, -length * .34}}});
                 const auto fill = gradient({0, -length}, {0, 0}, blend(0xD87C95FF, 0xAC799AFF, night),
                                            blend(0xFFF1DFFF, 0xD6DCE6FF, night));
                 target->FillGeometry(petal.Get(), fill.Get());

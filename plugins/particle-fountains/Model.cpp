@@ -197,6 +197,7 @@ struct Model::Impl {
     bool suspended = false;
     bool particleStateDirty = true, accentStateDirty = true;
     Drive input{};
+    bool rawValidForDrops = false;
     std::array<double, 63> bands{};
     double sinceInput = 1, energy = 0, pulse = 0;
     std::array<double, kMaximumNozzles> emission{}, durations{};
@@ -279,6 +280,7 @@ void Model::Impl::arrange() {
 }
 
 void Model::Impl::mapFrequencies(uint32_t sampleRate) {
+    rawValidForDrops = false;
     const double ceiling = std::min(16000., (sampleRate >= 1000 ? sampleRate : 48000) * .48);
     for (size_t i = 0; i < configuration.count; ++i) {
         auto& drop = drops[i];
@@ -817,6 +819,8 @@ void Model::drive(const Drive& drive) {
     if (p.input.sampleRate != drive.sampleRate) {
         p.mapFrequencies(drive.sampleRate);
     }
+    const auto& previousRaw = p.input.rawValid ? p.input.rawBands : p.input.bands;
+    const bool sameRaw = p.rawValidForDrops && previousRaw == (drive.rawValid ? drive.rawBands : drive.bands);
     p.input = drive;
     p.input.energy = level(drive.energy);
     p.input.strength = level(drive.strength);
@@ -828,6 +832,12 @@ void Model::drive(const Drive& drive) {
     }
     p.sinceInput = 0;
     const bool beat = drive.beat && drive.beat != p.lastBeat && p.input.energy > .008f;
+    // Repeated FFT packets have no rising bands. A new beat can still excite bass.
+    if (sameRaw && !beat) {
+        p.lastBeat = drive.beat;
+        return;
+    }
+    p.rawValidForDrops = true;
     const auto& raw = p.input.rawValid ? p.input.rawBands : p.input.bands;
     for (size_t i = 0; i < p.configuration.count; ++i) {
         auto& drop = p.drops[i];

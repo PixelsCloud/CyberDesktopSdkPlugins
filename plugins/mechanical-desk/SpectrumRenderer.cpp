@@ -1,3 +1,5 @@
+#include <CyberCanvas/Path.h>
+
 #include <algorithm>
 
 #include "plugins/mechanical-desk/Skin.h"
@@ -61,17 +63,30 @@ bool Canvas::render(Spec, const cdsdk::Settings& settings, const Spectrum& spect
             cybercanvas::Rect ballBounds{0, 0, ballWidth, diameter};
             const auto rod = skin_->preparePart(canvas, "rod", rodBounds);
             const auto ball = showPeaks ? skin_->preparePart(canvas, "ball", ballBounds) : nullptr;
+            if (rod) {
+                // The original fractional clips are disjoint columns. A single antialiased
+                // mask preserves the rod texture coordinates and the fractional top edge.
+                auto mask = canvas.path();
+                for (unsigned i = 0; i < count; ++i) {
+                    const auto level = std::clamp(double(spectrum.sample(i * bandStep)), 0., 1.);
+                    const auto top = bottom - std::max(2., travel * level);
+                    const auto left = area.x + i * pitch;
+                    mask.moveTo({left, top})
+                        .lineTo({left + pitch, top})
+                        .lineTo({left + pitch, bottom})
+                        .lineTo({left, bottom})
+                        .close();
+                }
+                canvas.masked(mask, [&] {
+                    for (unsigned i = 0; i < count; ++i) {
+                        rodBounds.x = area.x + (i + .5) * pitch - rodBounds.width / 2;
+                        canvas.image(*rod, rodBounds, {.fit = cybercanvas::ImageFit::Stretch, .clip = false});
+                    }
+                });
+            }
             for (unsigned i = 0; i < count; ++i) {
                 const double p = i * bandStep;
-                const double level = std::clamp(double(spectrum.sample(p)), 0., 1.);
                 const double x = area.x + (i + .5) * pitch;
-                if (rod) {
-                    const double h = std::max(2., travel * level);
-                    rodBounds.x = x - rodBounds.width / 2;
-                    canvas.clipped({x - pitch / 2, bottom - h, pitch, h}, [&] {
-                        canvas.image(*rod, rodBounds, {.fit = cybercanvas::ImageFit::Stretch, .clip = false});
-                    });
-                }
                 canvas.box(x - pitch * .26, bottom - 3, pitch * .52, 6, 1, mechanicaldesk::kBrass);
                 if (ball) {
                     const double peak = std::clamp(double(spectrum.sample(p, true)), 0., 1.);

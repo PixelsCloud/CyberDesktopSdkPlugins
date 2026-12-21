@@ -1,10 +1,55 @@
 #include "plugins/widget-suite/MechanicalSpectrum.h"
 
+#include <CyberCanvas/Path.h>
+
 #include <algorithm>
+#include <array>
+#include <cmath>
+#include <numbers>
 
 #include "plugins/common/CircularSpectrum.h"
 
 namespace widgetplugin {
+void appendSpokeClip(cybercanvas::Path& mask, double degrees, double inner, double outer, double halfWidth,
+                     double strip) {
+    // PushAxisAlignedClip bounds a rotated guide in screen axes. Intersect that box
+    // with the spoke's strip to keep another sprite out of its mask.
+    using cybercanvas::Point;
+    const double angle = degrees * std::numbers::pi / 180.;
+    const double s = std::sin(angle), c = std::cos(angle);
+    const double middle = (inner + outer) * .5, radius = (outer - inner) * .5;
+    const double x = middle * s, y = -middle * c;
+    const double dx = std::abs(c) * halfWidth + std::abs(s) * radius;
+    const double dy = std::abs(s) * halfWidth + std::abs(c) * radius;
+    std::array<Point, 6> points{{{x - dx, y - dy}, {x + dx, y - dy}, {x + dx, y + dy}, {x - dx, y + dy}}};
+    size_t count = 4;
+    for (const double sign : {-1., 1.}) {
+        const auto input = points;
+        const auto size = count;
+        count = 0;
+        auto a = input[size - 1];
+        double da = sign * (a.x * c + a.y * s) - strip;
+        for (size_t i = 0; i < size; ++i) {
+            const auto b = input[i];
+            const double db = sign * (b.x * c + b.y * s) - strip;
+            if ((da > 0) != (db > 0)) {
+                const double t = da / (da - db);
+                points[count++] = {std::lerp(a.x, b.x, t), std::lerp(a.y, b.y, t)};
+            }
+            if (db <= 0) {
+                points[count++] = b;
+            }
+            a = b;
+            da = db;
+        }
+    }
+    mask.moveTo(points[0]);
+    for (size_t i = 1; i < count; ++i) {
+        mask.lineTo(points[i]);
+    }
+    mask.close();
+}
+
 void spectrumRod(cybercanvas::Canvas& canvas, const cybercanvas::ImageData* image, double x, double top, double width,
                  double length) {
     if (image) {
@@ -61,42 +106,74 @@ void drawMechanicalSpectrum(cybercanvas::Canvas& canvas, mechanicalart::Artwork&
                 }
                 constexpr unsigned bands = 40;
                 constexpr double inner = 197, travel = 250, rodWidth = 20;
-                for (unsigned i = 0; i < bands; ++i) {
-                    const double level = mechanicalCircularBand(spectrum, i, bands);
-                    const double peak = mechanicalCircularBand(spectrum, i, bands, true);
-                    canvas.saved([&] {
-                        canvas.translate(625, 650);
-                        canvas.rotate(360. * i / bands);
+                canvas.saved([&] {
+                    canvas.translate(625, 650);
+                    const auto spokes = [&](unsigned start, unsigned step, auto paint) {
+                        for (unsigned i = start; i < bands; i += step) {
+                            canvas.saved([&] {
+                                canvas.rotate(360. * i / bands);
+                                paint(i);
+                            });
+                        }
+                    };
+                    spokes(0, 1, [&](unsigned) {
                         canvas.box(-rodWidth * .64, -462, rodWidth * 1.28, 272, 7, 0x101417ff);
                         canvas.line(-rodWidth * .64, -454, -rodWidth * .64, -201, 0x6c747454, 1.6);
-                        canvas.clipped({-rodWidth * .7, -452, rodWidth * 1.4, 255}, [&] {
-                            if (level > 0) {
-                                spectrumRod(canvas, rod.get(), -rodWidth * .5, -inner - travel * level, rodWidth,
-                                            travel + 8);
+                    });
+                    for (unsigned group = 0; group < 2; ++group) {
+                        auto mask = canvas.path();
+                        for (unsigned i = group; i < bands; i += 2) {
+                            appendSpokeClip(mask, 360. * i / bands, inner, 452, rodWidth * .7, 22);
+                        }
+                        canvas.masked(mask, [&] {
+                            spokes(group, 2, [&](unsigned i) {
+                                const double level = mechanicalCircularBand(spectrum, i, bands);
+                                if (level > 0) {
+                                    spectrumRod(canvas, rod.get(), -rodWidth * .5, -inner - travel * level, rodWidth,
+                                                travel + 8);
+                                }
+                            });
+                        });
+                    }
+                    if (peaks) {
+                        spokes(0, 1, [&](unsigned i) {
+                            const double peak = mechanicalCircularBand(spectrum, i, bands, true);
+                            if (peak > .01) {
+                                spectrumPeak(canvas, -rodWidth * .32, -inner - travel * peak - 9, rodWidth * .64);
                             }
                         });
-                        if (peaks && peak > .01) {
-                            spectrumPeak(canvas, -rodWidth * .32, -inner - travel * peak - 9, rodWidth * .64);
-                        }
-                    });
-                }
+                    }
+                });
             } else {
                 const unsigned bands = unsigned(std::max(4, spec.columns)) * 8;
                 constexpr double left = 176, railEnd = 1844, bottom = 438, travel = 354, rodWidth = 24;
                 const double right = railEnd + extraWidth;
                 const double pitch = (right - left) / bands;
+                const auto position = [&](unsigned i) {
+                    return left + i * pitch + (pitch - rodWidth) * .5;
+                };
+                auto mask = canvas.path();
                 for (unsigned i = 0; i < bands; ++i) {
-                    const double x = left + i * pitch + (pitch - rodWidth) * .5;
-                    const double level = mechanicalBand(spectrum, i, bands);
-                    const double peak = mechanicalBand(spectrum, i, bands, true);
-                    // Empty travel stays transparent above the hardware, as in the concept.
+                    const double x = position(i);
                     canvas.box(x - 2, bottom - 25, rodWidth + 4, 42, 6, 0x11171bff);
-                    canvas.clipped({x - 2, bottom - travel, rodWidth + 4, travel}, [&] {
+                    mask.moveTo({x - 2, bottom - travel})
+                        .lineTo({x + rodWidth + 2, bottom - travel})
+                        .lineTo({x + rodWidth + 2, bottom})
+                        .lineTo({x - 2, bottom})
+                        .close();
+                }
+                canvas.masked(mask, [&] {
+                    for (unsigned i = 0; i < bands; ++i) {
+                        const double level = mechanicalBand(spectrum, i, bands);
                         if (level > 0) {
-                            spectrumRod(canvas, rod.get(), x, bottom - travel * level, rodWidth, travel + 8);
+                            spectrumRod(canvas, rod.get(), position(i), bottom - travel * level, rodWidth, travel + 8);
                         }
-                    });
-                    if (peaks && peak > .01) {
+                    }
+                });
+                for (unsigned i = 0; peaks && i < bands; ++i) {
+                    const double x = position(i);
+                    const double peak = mechanicalBand(spectrum, i, bands, true);
+                    if (peak > .01) {
                         constexpr double diameter = 32;
                         const cybercanvas::Rect bounds{x + (rodWidth - diameter) * .5,
                                                        bottom - travel * peak - diameter - 6, diameter, diameter};

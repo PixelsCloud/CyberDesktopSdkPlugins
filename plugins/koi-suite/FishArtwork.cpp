@@ -1,8 +1,9 @@
 #include "plugins/koi-suite/FishArtwork.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
-#include <vector>
+#include <span>
 
 namespace koiplugin {
 using Microsoft::WRL::ComPtr;
@@ -65,7 +66,7 @@ struct FishPainter {
 
     // Processing curveVertex uses a Catmull-Rom spline. Convert the same points
     // to cubic Beziers rather than replacing the upstream fish with rigid sprites.
-    ComPtr<ID2D1PathGeometry> curve(const std::vector<Vec>& points, bool closed = true) {
+    ComPtr<ID2D1PathGeometry> curve(std::span<const Vec> points, bool closed = true) {
         if (points.size() < (closed ? 3u : 2u)) {
             throw std::invalid_argument("A pond curve needs enough points");
         }
@@ -99,13 +100,12 @@ struct FishPainter {
 
     void marking(const Fish& fish, double center, double length, double width, double side, double variation,
                  ID2D1Brush* fill) {
-        std::vector<Vec> points;
-        points.reserve(14);
+        std::array<Vec, 14> points;
         for (int i = 0; i < 14; ++i) {
             const double angle = 2 * kPi * i / 14;
             const double radius = 1 + .12 * std::sin(angle * 3 + variation) + .07 * std::cos(angle * 5 - variation);
-            points.push_back(
-                skinPoint(fish, center + std::cos(angle) * length * radius, side + std::sin(angle) * width * radius));
+            points[i] =
+                skinPoint(fish, center + std::cos(angle) * length * radius, side + std::sin(angle) * width * radius);
         }
         const auto patch = curve(points);
         target->FillGeometry(patch.Get(), fill);
@@ -136,7 +136,7 @@ struct FishPainter {
         target->SetTransform(original);
 
         const auto tail = tailOutline(fish);
-        const auto caudal = curve(std::vector<Vec>(tail.begin(), tail.end()));
+        const auto caudal = curve(tail);
         ink(blend(white ? 0xF7FAFCF2 : 0xFFF9ECF2, 0xD6EEF2E6, night, visible));
         target->FillGeometry(caudal.Get(), brush.Get());
         ink(outline);
@@ -195,12 +195,12 @@ struct FishPainter {
                     marking(fish, 8.35, .32, .53, -.40, variation + 7, sumi.Get());
                 }
             }
-            std::vector<Vec> sheen;
+            std::array<Vec, 16> sheen;
             for (int i = 1; i < 9; ++i) {
-                sheen.push_back(skinPoint(fish, i, -.28 - .11 * std::sin(kPi * i / 9)));
+                sheen[i - 1] = skinPoint(fish, i, -.28 - .11 * std::sin(kPi * i / 9));
             }
             for (int i = 8; i > 0; --i) {
-                sheen.push_back(skinPoint(fish, i, -.28 + .11 * std::sin(kPi * i / 9)));
+                sheen[16 - i] = skinPoint(fish, i, -.28 + .11 * std::sin(kPi * i / 9));
             }
             const auto highlight = curve(sheen);
             ink(blend(gold ? 0xFFF8CE58 : 0xFFFFFF24, gold ? 0xE6E3CA35 : 0xEAF9FF19, night));

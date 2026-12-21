@@ -81,8 +81,16 @@ void choreography(const std::filesystem::path& output) {
                 maxSpeed = std::max(maxSpeed, speed);
                 previous = pose;
             }
-            check(maxX - minX > 25 && maxAngle - minAngle > 1 && maxSpeed - minSpeed > 10,
-                  "every nozzle changes range, actual launch angle and force across its phrase");
+            if (nozzle >= nozzleCount(kind) - mainNozzleCount(kind)) {
+                // Wide compositions have a central vertical crown. Its pressure
+                // breathes while its axis must stay locked to the midpoint.
+                check(minX == sceneWidth(kind) / 2 && maxX == minX && minAngle == 0 && maxAngle == 0 &&
+                          maxSpeed - minSpeed > 2,
+                      "main fountain stays vertical and changes its launch pressure");
+            } else {
+                check(maxX - minX > 25 && maxAngle - minAngle > 1 && maxSpeed - minSpeed > 10,
+                      "sweeping nozzle changes range, actual launch angle and force across its phrase");
+            }
             report << int(kind) << ',' << nozzle << ',' << maxX - minX << ',' << maxAngle - minAngle << ','
                    << maxSpeed - minSpeed << '\n';
         }
@@ -317,6 +325,47 @@ auto frameValues(const Frame& f) {
 auto particleValues(const Particle& p) {
     return std::tie(p.x, p.y, p.radius, p.opacity, p.landingAge, p.frequencyHz, p.spectrum, p.accent, p.deltaX256,
                     p.deltaY256);
+}
+
+void repeatedAudio(const std::filesystem::path& output) {
+    Model repeated(Kind::Cluster), reference(Kind::Cluster);
+    Drive packet;
+    packet.rawValid = 1;
+    packet.energy = packet.strength = .65f;
+    packet.rawBands.fill(.55f);
+    packet.rawBands.back() = 0;
+    double heldUs = 0, referenceUs = 0;
+    const auto send = [](Model& model, const Drive& input) {
+        const auto start = std::chrono::steady_clock::now();
+        model.drive(input);
+        return std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - start).count();
+    };
+    for (unsigned tick = 0; tick < 180; ++tick) {
+        // Identical raw bins can accompany changing smoothed levels and new beats.
+        packet.bands.fill(float(tick % 15) / 16);
+        packet.beat = tick / 20 + 1;
+        packet.sampleRate = tick < 60 ? 48000 : 22050;
+        if (tick == 90) {
+            repeated.suspend();
+            reference.suspend();
+        }
+        auto normalized = packet;
+        // A negative final bin clamps to zero but forces fresh onset evaluation.
+        normalized.rawBands.back() = -.01f;
+        heldUs += send(repeated, packet);
+        referenceUs += send(reference, normalized);
+        repeated.advance(1. / 50);
+        reference.advance(1. / 50);
+        const auto& a = repeated.frame();
+        const auto& b = reference.frame();
+        check(a.beats == b.beats && a.onsets == b.onsets && a.count == b.count, "repeated FFT retains beat events");
+        for (size_t i = 0; i < a.count; ++i) {
+            check(particleValues(a.particles[i]) == particleValues(b.particles[i]),
+                  "repeated FFT retains all particle values");
+        }
+    }
+    std::ofstream results(output / "repeated-audio.csv");
+    results << "frames,full_drive_us,held_drive_us\n180," << referenceUs / 180 << ',' << heldUs / 180 << '\n';
 }
 
 // Compare runs from the same toolchain. Particle contains no padding. Timing
@@ -1643,6 +1692,19 @@ void gpuParticlePipeline(const std::filesystem::path& output) {
     draw(optimized, optimizedSurface, Kind::Cluster, particles, 1, particles.sampleMonotonicNs);
     check(optimized.gpuParticleStats().residentBytes + 900000 < large,
           "GPU buffers did not shrink to actual particle count");
+    const auto initial = optimized.gpuParticleStats();
+    const auto started = std::chrono::steady_clock::now();
+    for (int i = 0; i < 32; ++i) {
+        draw(optimized, optimizedSurface, Kind::Cluster, particles, i % 2 ? 1. : 2., particles.sampleMonotonicNs);
+    }
+    const auto finalStats = optimized.gpuParticleStats();
+    std::cout << "32 DPI transitions: " << finalStats.uploads - initial.uploads << " uploads, "
+              << finalStats.uploadBytes - initial.uploadBytes << " bytes, "
+              << std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count()
+              << " ms\n";
+    check(finalStats.uploads == initial.uploads && finalStats.draws == initial.draws + 32 &&
+              finalStats.residentBytes == initial.residentBytes && finalStats.failures == 0,
+          "DPI cycling reuploaded an unchanged snapshot or retained the larger atlas");
     host.failPass = true;
     optimized.releaseGpuParticles();
     draw(optimized, optimizedSurface, Kind::Cluster, particles, 1, particles.sampleMonotonicNs);
@@ -2364,6 +2426,10 @@ int wmain(int argc, wchar_t** argv) {
         check(argc >= 2 && argc <= 4, "pass the fixed Testing/particle-fountains directory");
         const std::filesystem::path output(argv[1]);
         std::filesystem::create_directories(output);
+        if (argc == 3 && std::wstring(argv[2]) == L"--choreography") {
+            choreography(output);
+            return 0;
+        }
         if (argc == 3 && std::wstring(argv[2]) == L"--expanded-limits") {
             expandedLimits(output);
             std::cout << "PASS: doubled settings, real particle counts, bounded transport and CPU timing.\n";
@@ -2479,6 +2545,7 @@ int wmain(int argc, wchar_t** argv) {
             return 0;
         }
         if (argc == 3 && std::wstring(argv[2]) == L"--audio-pacing") {
+            repeatedAudio(output);
             musicReaction(output);
             rhythmicAccents(output);
             lifecycle();

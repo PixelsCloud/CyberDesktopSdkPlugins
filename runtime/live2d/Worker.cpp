@@ -10,6 +10,7 @@
 #include <QJsonArray>
 #include <QLocalSocket>
 #include <QTimer>
+#include <algorithm>
 #include <array>
 #include <memory>
 
@@ -307,7 +308,8 @@ private:
             }
 #endif
             double gpuMs = -1;
-            if (slot.measured) {
+            const bool profile = sequence_ < timingFrames_;
+            if (profile && slot.measured) {
                 D3D11_QUERY_DATA_TIMESTAMP_DISJOINT timing{};
                 UINT64 begin = 0, end = 0;
                 if (context_->GetData(slot.disjoint.Get(), &timing, sizeof(timing), D3D11_ASYNC_GETDATA_DONOTFLUSH) ==
@@ -318,7 +320,7 @@ private:
                     context_->GetData(slot.end.Get(), &end, sizeof(end), D3D11_ASYNC_GETDATA_DONOTFLUSH) == S_OK) {
                     gpuMs = double(end - begin) * 1000. / double(timing.Frequency);
                 }
-            } else {
+            } else if (profile) {
                 D3D11_QUERY_DESC query{D3D11_QUERY_TIMESTAMP, 0};
                 if (FAILED(device_->CreateQuery(&query, &slot.begin)) ||
                     FAILED(device_->CreateQuery(&query, &slot.end))) {
@@ -329,19 +331,24 @@ private:
                     throw Failure("GPU timing allocation failed");
                 }
             }
-            context_->Begin(slot.disjoint.Get());
-            context_->End(slot.begin.Get());
             QElapsedTimer work;
-            work.start();
+            if (profile) {
+                context_->Begin(slot.disjoint.Get());
+                context_->End(slot.begin.Get());
+                work.start();
+            }
             model_->draw(context_.Get(), antialiasedTarget_ ? antialiasedTarget_.Get() : producer_->target(i), delta);
             if (antialiased_) {
                 context_->ResolveSubresource(producer_->texture(i), 0, antialiased_.Get(), 0,
                                              DXGI_FORMAT_R8G8B8A8_UNORM);
             }
-            const double cpuMs = work.nsecsElapsed() / 1e6;
-            context_->End(slot.end.Get());
-            context_->End(slot.disjoint.Get());
-            slot.measured = true;
+            double cpuMs = -1;
+            if (profile) {
+                cpuMs = work.nsecsElapsed() / 1e6;
+                context_->End(slot.end.Get());
+                context_->End(slot.disjoint.Get());
+                slot.measured = true;
+            }
             if (!producer_->publish(context_.Get(), i, ++sequence_)) {
                 throw Failure(QString::fromStdString(producer_->error()));
             }
@@ -372,6 +379,9 @@ private:
     std::array<Slot, 3> slots_;
     std::unique_ptr<cd::renderbridge::ProducerPool> producer_;
     std::unique_ptr<Model> model_;
+    // Keep timestamp queries out of normal playback. Benchmarks opt into a
+    // bounded window in the worker's own environment, including after resize.
+    const quint64 timingFrames_ = std::clamp(qEnvironmentVariableIntValue("CD_LIVE2D_TIMING_FRAMES"), 0, 36000);
     quint64 sequence_ = 0;
     QString inputSequence_;
     bool paused_ = false;

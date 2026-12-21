@@ -4,7 +4,14 @@
 #include "plugins/mechanical-instruments/PhysicsMaterials.h"
 #include "plugins/widget-suite/Widget.h"
 
+namespace cybercanvas {
+class Path;
+}
+
 namespace widgetplugin {
+void appendSpokeClip(cybercanvas::Path& mask, double degrees, double inner, double outer, double halfWidth,
+                     double strip);
+
 void spectrumRod(cybercanvas::Canvas& canvas, const cybercanvas::ImageData* image, double x, double top, double width,
                  double length);
 

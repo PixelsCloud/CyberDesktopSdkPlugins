@@ -79,18 +79,13 @@ struct GpuParticles::Impl {
         counters.residentBytes = 0;
     }
 
-    void initialize(ID3D11Device& value, uint32_t count, uint32_t bucket) {
+    void initialize(ID3D11Device& value, uint32_t count) {
         reset();
         if (value.GetFeatureLevel() < D3D_FEATURE_LEVEL_11_0) {
             throw std::runtime_error("GPU particles require feature level 11");
         }
         device = &value;
-        for (uint32_t size = 8; size <= bucket; size *= 2) {
-            atlasWidth += size + 2;
-        }
-        atlasHeight = bucket + 2;
-        const uint64_t bytes = uint64_t(count) * sizeof(Particle) + 32768 + sizeof(GpuParticleParameters) +
-                               uint64_t(atlasWidth) * atlasHeight * 4;
+        const uint64_t bytes = uint64_t(count) * sizeof(Particle) + 32768 + sizeof(GpuParticleParameters);
         lease = account.acquire(bytes);
         checked(value.CreateVertexShader(kGpuParticlesVS, sizeof(kGpuParticlesVS), nullptr, &vertex), "particle VS");
         checked(value.CreatePixelShader(kGpuParticlesPS, sizeof(kGpuParticlesPS), nullptr, &pixel), "particle PS");
@@ -139,16 +134,24 @@ struct GpuParticles::Impl {
         sampling.AddressU = sampling.AddressV = sampling.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
         sampling.MaxLOD = D3D11_FLOAT32_MAX;
         checked(value.CreateSamplerState(&sampling, &sampler), "particle sampler");
-        retain(particles.Get());
-        retain(constants.Get());
-        retain(palette.Get());
-        createAtlas(value, bucket);
+        retain(particles.Get(), lease.Get());
+        retain(constants.Get(), lease.Get());
+        retain(palette.Get(), lease.Get());
         capacity = count;
-        atlasBucket = bucket;
         counters.residentBytes = bytes;
     }
 
     void createAtlas(ID3D11Device& value, uint32_t bucket) {
+        // A DPI change affects only the circle mask. Keep the uploaded snapshot,
+        // shader state and palette, and charge the texture for its own lifetime.
+        circles.Reset();
+        atlasWidth = 0;
+        for (uint32_t size = 8; size <= bucket; size *= 2) {
+            atlasWidth += size + 2;
+        }
+        atlasHeight = bucket + 2;
+        const auto bytes = uint64_t(atlasWidth) * atlasHeight * 4;
+        const auto textureLease = account.acquire(bytes);
         // A tiny, one-time software atlas avoids touching the immediate D3D
         // context while the host is still recording Direct2D backgrounds.
         std::vector<uint8_t> pixels(size_t(atlasWidth) * atlasHeight * 4);
@@ -171,16 +174,18 @@ struct GpuParticles::Impl {
         const D3D11_SUBRESOURCE_DATA data{pixels.data(), atlasWidth * 4, 0};
         ComPtr<ID3D11Texture2D> image;
         checked(value.CreateTexture2D(&texture, &data, &image), "particle circle atlas");
-        retain(image.Get());
+        retain(image.Get(), textureLease.Get());
         checked(value.CreateShaderResourceView(image.Get(), nullptr, &circles), "particle circle atlas view");
+        atlasBucket = bucket;
+        counters.residentBytes = uint64_t(capacity) * sizeof(Particle) + 32768 + sizeof(GpuParticleParameters) + bytes;
     }
 
-    void retain(ID3D11DeviceChild* resource) {
-        if (!lease) {
+    static void retain(ID3D11DeviceChild* resource, IUnknown* token) {
+        if (!token) {
             return;
         }
         static constexpr GUID key{0x0d25fe32, 0x26ea, 0x401b, {0xab, 0xfa, 0x56, 0x11, 0x94, 0x2d, 0xa5, 0x09}};
-        checked(resource->SetPrivateDataInterface(key, lease.Get()), "particle resource lease");
+        checked(resource->SetPrivateDataInterface(key, token), "particle resource lease");
     }
 
     void render(const CdGpuPassContext& pass, const FrameView& frame, GpuParticleParameters parameters,
@@ -190,8 +195,11 @@ struct GpuParticles::Impl {
         while (bucket < 6 * 1.88 * parameters.unit * parameters.dpi && bucket < 512) {
             bucket *= 2;
         }
-        if (device.Get() != pass.device || capacity != frame.count || bucket != atlasBucket) {
-            initialize(*static_cast<ID3D11Device*>(pass.device), frame.count, bucket);
+        if (device.Get() != pass.device || capacity != frame.count) {
+            initialize(*static_cast<ID3D11Device*>(pass.device), frame.count);
+        }
+        if (bucket != atlasBucket) {
+            createAtlas(*device.Get(), bucket);
         }
         const auto uploading = timings ? Clock::now() : Clock::time_point{};
         D3D11_MAPPED_SUBRESOURCE mapped{};
