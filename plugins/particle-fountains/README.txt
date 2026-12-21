@@ -96,7 +96,10 @@ Its ordered radial fan breathes and sways without becoming a distributed array.
 Default 7,200 particles; the same optional colored lights and independent FFT
 response, continuous emission and one-second bouncy landing apply.
 
-Independent drops are partitioned into Box2D worlds of about 900 bodies.
+Independent drops use up to 32 Box2D worlds, targeting 450 bodies per world.
+When the shared world budget is tight, fewer worlds carry the same drops.
+Each world reads back the current active bodies immediately after its step.
+Only births and parking invalidate the ordered active-slot cache.
 All partitions run serially on the same owning background lane, with identical
 static floor/wall shapes and material parameters. Both collision masks forbid
 particle-to-particle contacts. Small worlds reduce Box2D 3.1's rejected dynamic
@@ -156,6 +159,13 @@ Between physics steps, unchanged particle poses are reused while immediate
 music accents are updated. The --publication mode compares every frame field
 and every particle field against full publication, including zero/small time
 increments, audio onsets, source-rate changes, suspension and configuration.
+
+The --timings test separates snapshot publication from total model time.
+publication_mean_ms is included in other_model_mean_ms. The --replay test
+writes one row per frame in replay.csv for all 18 kinds. Compare reports made
+with the same compiler and standard library. The particle signature covers
+the packed positions, motion, color inputs, opacity and landing state.
+The replay also exercises pause, resumption and audio sample rate changes.
 
 Particle spectrum / 粒子柱状频谱 4×1:
 63 stationary vertical lanes map directly to the host's 63 stable FFT bands,

@@ -29,6 +29,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <vector>
 
@@ -269,13 +270,15 @@ void fixedRate(const std::filesystem::path& output) {
 
 void timingBreakdown(const std::filesystem::path& output, uint32_t partitionBodies = Configuration{}.partitionBodies) {
     std::ofstream report(output / "timing-breakdown.csv");
-    report << "kind,particles,model_mean_ms,physics_mean_ms,other_model_mean_ms,model_max_ms,private_bytes,"
+    report << "kind,particles,model_mean_ms,physics_mean_ms,other_model_mean_ms,publication_mean_ms,model_max_ms,"
+              "private_bytes,"
               "box2d_reported_bytes\n";
     for (const auto kind : kKinds) {
         Model model(kind, {.count = defaultParticleCount(kind), .partitionBodies = partitionBodies}, true);
         for (int tick = 0; tick < 120; ++tick) {
             model.advance(1. / 60);
         }
+        const auto publicationStart = model.publicationNanoseconds();
         const auto physicsStart = model.frame().physicsNs;
         double total = 0, maximum = 0;
         for (int tick = 0; tick < 300; ++tick) {
@@ -300,8 +303,8 @@ void timingBreakdown(const std::filesystem::path& output, uint32_t partitionBodi
             throw std::runtime_error("Cannot sample partition private memory");
         }
         report << int(kind) << ',' << defaultParticleCount(kind) << ',' << total / 300 << ',' << native << ','
-               << total / 300 - native << ',' << maximum << ',' << memory.PrivateUsage << ','
-               << cybercanvas::physics::allocatedBytes() << '\n';
+               << total / 300 - native << ',' << double(model.publicationNanoseconds() - publicationStart) / 300e6
+               << ',' << maximum << ',' << memory.PrivateUsage << ',' << cybercanvas::physics::allocatedBytes() << '\n';
     }
 }
 
@@ -314,6 +317,40 @@ auto frameValues(const Frame& f) {
 auto particleValues(const Particle& p) {
     return std::tie(p.x, p.y, p.radius, p.opacity, p.landingAge, p.frequencyHz, p.spectrum, p.accent, p.deltaX256,
                     p.deltaY256);
+}
+
+// Compare runs from the same toolchain. Particle contains no padding. Timing
+// fields are excluded because they intentionally vary between measurements.
+void replaySignatures(const std::filesystem::path& output) {
+    static_assert(sizeof(Particle) == 8 * sizeof(float) + 2 * sizeof(int16_t));
+    std::ofstream report(output / "replay.csv");
+    report << "kind,tick,count,visible,recycled,beats,onsets,particles\n";
+    for (unsigned id = 0; id <= unsigned(Kind::Spectrum); ++id) {
+        const auto kind = Kind(id);
+        Configuration config{.count = defaultParticleCount(kind)};
+        Model model(kind, config);
+        for (unsigned tick = 0; tick < 150; ++tick) {
+            if (tick == 70) {
+                model.suspend();
+            }
+            Drive drive;
+            drive.sampleRate = tick < 80 ? 48000 : 22050;
+            drive.energy = drive.strength = tick % 50 < 35 ? .65f : 0.f;
+            drive.beat = 1 + tick / 15;
+            for (size_t band = 0; band < drive.bands.size(); ++band) {
+                drive.bands[band] = drive.energy * float((band + tick) % 11) / 10;
+            }
+            model.drive(drive);
+            model.advance(tick % 2 ? 1. / 60 : 1. / 30);
+            const auto& frame = model.frame();
+            const std::string_view bytes(reinterpret_cast<const char*>(frame.particles.data()),
+                                         frame.count * sizeof(Particle));
+            report << id << ',' << tick << ',' << frame.count << ',' << frame.visible << ',' << frame.recycled << ','
+                   << frame.beats << ',' << frame.onsets << ',' << std::hash<std::string_view>{}(bytes) << '\n';
+        }
+    }
+    report.flush();
+    check(report.good(), "Cannot write replay signatures");
 }
 
 void batchedAdvanceBenchmark(const std::filesystem::path& output) {
@@ -722,6 +759,8 @@ void sharedWorldBudget() {
             occupied.push_back(std::make_unique<cybercanvas::physics::World>(cybercanvas::physics::WorldOptions{
                 .maximumBodies = 1, .maximumDynamicBodies = 1, .maximumShapes = 1, .maximumJoints = 1}));
         }
+        check(cybercanvas::physics::World::availableSlots() == size_t(128 - reserved),
+              "Incorrect available world count");
         Model candidate(Kind::Cluster, {.count = count});
         for (int tick = 0; tick < 120; ++tick) {
             candidate.advance(1. / 60);
@@ -2346,6 +2385,10 @@ int wmain(int argc, wchar_t** argv) {
             filledTallCurtain();
             coloredLights();
             rendering(output);
+            return 0;
+        }
+        if (argc == 3 && std::wstring(argv[2]) == L"--replay") {
+            replaySignatures(output);
             return 0;
         }
         if (argc == 3 && std::wstring(argv[2]) == L"--timings") {

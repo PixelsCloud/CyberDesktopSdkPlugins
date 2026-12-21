@@ -128,6 +128,7 @@ public:
     void advance(double seconds);
     void suspend();
     const Frame& frame() const;
+    uint64_t publicationNanoseconds() const;
 
 private:
     struct Impl;

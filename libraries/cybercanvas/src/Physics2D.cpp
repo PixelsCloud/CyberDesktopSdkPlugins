@@ -23,6 +23,7 @@ namespace cybercanvas::physics {
 namespace {
 std::atomic<uint64_t> nextHandle{1};
 std::mutex worldsMutex;
+constexpr unsigned kWorldLimit = 128;
 unsigned worldCount = 0;
 
 struct BodyAccess {
@@ -158,7 +159,7 @@ struct World::Impl {
             previousStates.reserve(value.maximumBodies + 1);
         }
         std::lock_guard lock(worldsMutex);
-        if (worldCount >= 128) {
+        if (worldCount >= kWorldLimit) {
             throw std::length_error("Box2D world limit reached");
         }
         world = b2CreateWorld(&definition);
@@ -344,6 +345,11 @@ struct World::Impl {
         }
     }
 };
+
+size_t World::availableSlots() {
+    std::lock_guard lock(worldsMutex);
+    return kWorldLimit - worldCount;
+}
 
 World::World(WorldOptions options) : impl_(std::make_unique<Impl>(options)) {}
 

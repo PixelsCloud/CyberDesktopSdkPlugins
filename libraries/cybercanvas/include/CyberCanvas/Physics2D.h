@@ -164,6 +164,8 @@ private:
 // timer. Handles are local to this linked module and validated by each World.
 class World {
 public:
+    // Advisory snapshot only. Concurrent creation can still exhaust this module's slots.
+    static size_t availableSlots();
     explicit World(WorldOptions options = {});
     ~World();
     World(const World&) = delete;
