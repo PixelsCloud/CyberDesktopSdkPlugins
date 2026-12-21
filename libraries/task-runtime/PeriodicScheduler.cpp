@@ -245,6 +245,9 @@ void PeriodicScheduler::dispatchDue() {
                 const auto finished = impl_->clock();
                 const auto interval = impl_->effective(*entry);
                 const auto missed = finished >= deadline.due ? (finished - deadline.due) / interval + 1 : 1;
+                // A callback can trigger heap compaction and reinsert its own
+                // previous deadline. Retire that generation before rescheduling.
+                ++entry->generation;
                 entry->due = deadline.due + missed * interval;
                 impl_->deadlines.push({entry->due, entry->token, entry->generation});
             }
