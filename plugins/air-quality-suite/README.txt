@@ -27,7 +27,9 @@ The supplied map-tile API is an overlay for a map, not the station-report JSON A
 no map tiles or external map imagery are packaged.
 IP location: https://ipwhois.io/documentation
 
-Free imagery: Lucide static icons, pinned npm package provenance, ISC / MIT (Feather-derived).
+Default air artwork uses original CyberDesk illustrations in assets/svg/air-*.svg.
+Export each SVG at 256 × 256 with resvg to assets/icons using the same basename.
+Other imagery: Lucide static icons, pinned npm package provenance, ISC / MIT (Feather-derived).
 Original SVGs and colored PNG derivatives are included with licenses, without runtime CDN requests.
 Native card depth, state scale and metric layout are drawn by the plugin renderer.
 JSON: nlohmann/json 3.12.0. Every dependency license is included in licenses/.

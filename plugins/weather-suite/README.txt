@@ -26,8 +26,8 @@ requested. Requests begin after saved settings are restored, not in the plugin c
 The host owns provider configuration and cache storage. The plugin consumes typed SDK callbacks.
 Offline cached data and missing values are distinguished by the host service status.
 
-Icons: Meteocons @meteocons/svg-static 0.1.0, flat style, by Bas Milius (MIT).
-18 original SVGs retained with pinned package integrity and transparent PNG derivatives in assets/.
+Icons: CyberDesk Weather, soft gradients, shared with the desktop shell.
+18 SVG sources and transparent PNG derivatives in assets/.
 https://github.com/basmilius/meteocons
 HTTP client: CPR 1.14.2 (MIT) + libcurl 8.20.0 (curl license), statically linked from vcpkg.
 Compression: zlib 1.3.2 (zlib license). TLS verification stays enabled; connect/total timeouts,
@@ -47,7 +47,7 @@ Build standalone with CyberDesktopSDK_DIR and vcpkg static-release CMAKE_PREFIX_
 Targets cd_weather_1x2_package, cd_weather_1x4_package, cd_weather_2x4_package produce single-file .cdpkg.
 Optional tools: cd_weather_tests <source-root> <output> checks presentation and image lifecycle.
 Provider/network tests belong to the private host repository.
-cd_weather_design <assets-folder> <output-folder> exports real renderer previews.
+cd_weather_design <assets-folder> <output-folder> exports real renderer previews. Append catalog for 2x light, dark and color cards.
 cd_weather_rasterize <assets/svg> <assets/icons> rebuilds PNGs (build-time QtSvg only).
 
 绘制底层已迁移至公共 CyberCanvas：复用 COM/Direct2D 目标、实际 DPI 帧、透明抗锯齿、预乘读回与 PNG 导出；专用字体和布局保持原有实现。

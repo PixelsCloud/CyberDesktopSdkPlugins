@@ -1,10 +1,15 @@
 #include <Windows.h>
+#include <sdk/Appearance.h>
 
+#include <array>
 #include <cmath>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "plugins/weather-suite/Weather.h"
 using namespace weatherplugin;
@@ -14,7 +19,8 @@ int wmain(int argc, wchar_t** argv) {
         if (argc < 3 || argc > 4)
             return 2;
         const bool preview = argc == 4 && std::wstring_view(argv[3]) == L"preview";
-        const bool mechanical = argc == 4 && !preview;
+        const bool catalog = argc == 4 && std::wstring_view(argv[3]) == L"catalog";
+        const bool mechanical = argc == 4 && !preview && !catalog;
         const std::filesystem::path assets(argv[1]), output(argv[2]);
         std::filesystem::create_directories(output);
         Renderer renderer(assets);
@@ -27,6 +33,7 @@ int wmain(int argc, wchar_t** argv) {
         sample.feels = 17.2;
         sample.humidity = 46;
         sample.wind = 2.3;
+        sample.day = true;
         sample.code = 2;
         sample.days = {{"2026-10-13", 2, 22, 14, 10},
                        {"2026-10-14", 0, 24, 15, 0},
@@ -34,16 +41,46 @@ int wmain(int argc, wchar_t** argv) {
                        {"2026-10-16", 61, 19, 12, 75},
                        {"2026-10-17", 2, 22, 14, 15}};
         for (auto spec : std::array<Spec, 3>{{{"1x2", 1, 2}, {"1x4", 1, 4}, {"2x4", 2, 4}}})
-            for (const auto palette : {"dark", "light"}) {
+            for (const auto palette : {"dark", "light", "color"}) {
+                const bool color = std::string_view(palette) == "color";
+                if (color && !catalog) {
+                    continue;
+                }
                 auto settings = defaults(mechanical);
                 spec.mechanical = mechanical;
                 CdSettingValue change{sizeof(CdSettingValue), CD_SETTING_CHOICE, "palette", 0, 0, palette};
-                settings.apply(&change, 1);
+                if (!color && settings.apply(&change, 1) != CD_OK) {
+                    return 8;
+                }
+                if (catalog) {
+                    const auto theme = cdsdk::widgetThemePalette(std::string_view(palette) == "dark");
+                    const CdSettingValue colors[]{
+                        {sizeof(CdSettingValue), CD_SETTING_COLOR, "background", color ? 0x185499FFu : theme.surface},
+                        {sizeof(CdSettingValue), CD_SETTING_COLOR, "foreground",
+                         color ? 0xFFFFFFFFu : theme.foreground},
+                        {sizeof(CdSettingValue), CD_SETTING_COLOR, "secondary", color ? 0xFFFFFFFFu : theme.secondary},
+                        {sizeof(CdSettingValue), CD_SETTING_COLOR, "background_gradient_end",
+                         color ? 0x2D70AAFFu : theme.surface},
+                        {sizeof(CdSettingValue), CD_SETTING_CHOICE, "background_fill", 0, 0,
+                         color ? "linear" : "solid"}};
+                    if (settings.apply(colors, 5) != CD_OK) {
+                        return 8;
+                    }
+                }
                 const uint32_t w = uint32_t(spec.columns * 77), h = uint32_t(spec.rows * 99);
                 const uint32_t scale = preview ? 1 : 2;
                 const double dpr = scale;
                 std::vector<uint8_t> pixels(size_t(w) * h * 4 * scale * scale);
                 CdFrame frame{sizeof(CdFrame), w * scale, h * scale, w * scale * 4, pixels.size(), pixels.data(), dpr};
+                if (catalog) {
+                    const CdRect safe{6, 6, double(w - 12), double(h - 12)};
+                    if (!renderer.renderReference(spec, settings, sample, false, frame, safe) ||
+                        !renderer.savePng(output / (L"weather-" + wide(spec.id) + L"-" + wide(palette) + L".png"),
+                                          frame)) {
+                        return 9;
+                    }
+                    continue;
+                }
                 if (!renderer.renderReference(spec, settings, sample, false, frame, {}) ||
                     !renderer.savePng(output / (L"weather-" + wide(spec.id) + L"-" + wide(palette) + L".png"), frame))
                     return 3;

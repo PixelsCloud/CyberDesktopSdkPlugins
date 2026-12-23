@@ -14,7 +14,7 @@ layouts {
 }
 footprint_rules { min_cells: 2 max_cells: 2 max_columns: 2 max_rows: 1 }
 capabilities: WEATHER
-description: "Open-Meteo 天气，Meteocons 图标；适配长方形格子，后台联网，局部刷新。"
+description: "Open-Meteo 天气，CyberDesk 天气图标；适配长方形格子，后台联网，局部刷新。"
 icon: "assets/icons/partly-cloudy-day.png"
 settings_page {
     title: "天气 2×1设置"

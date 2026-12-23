@@ -1,104 +1,98 @@
 {
-  "project": "Meteocons",
-  "author": "Bas Milius",
-  "license": "MIT",
-  "source": "https://github.com/basmilius/meteocons",
-  "package": "@meteocons/svg-static",
-  "version": "0.1.0",
-  "tarball": "https://registry.npmjs.org/@meteocons/svg-static/-/svg-static-0.1.0.tgz",
-  "integrity": "sha512-dnuXOkt1W5q+XZbyj54dzjuBcKmsC0eLv51IVaW9kzzvzwnhwv9KgNXHKgpvmdN6cX2stMo+k95iMFbcyM4x5Q==",
-  "style": "flat",
-  "processing": "Static Flat SVG sources; transparent margins cropped for packaged PNG derivatives. No icon animation or runtime CDN requests.",
+  "project": "CyberDesk Weather",
+  "source": "assets/svg",
+  "style": "Soft gradients",
+  "processing": "Original vector illustrations based on the approved AI-assisted concept. Static transparent PNGs rasterized by cd_weather_rasterize.",
   "icons": [
     {
       "name": "clear-day",
-      "svgSha256": "11b8b9a6fa5c2b4b44601de6227061b55fdf96910a886938bdd626bcf8b16cb9",
-      "pngSha256": "07b4d23c7507008a2bc53a5f0748e475c50c0d9fa5fc8555d3c769c3351c4886"
+      "svgSha256": "63aa276f868332c79fe75e5137ec5bae3635d1aa2e7f26b134a4ef3cf7dd621e",
+      "pngSha256": "0c1b6427c61867466f85bd050dfa8e086e5283cd6b2313205d5d76cf90b0df1b"
     },
     {
       "name": "clear-night",
-      "svgSha256": "27d58c382bc8d24ce0e413650921eb3a3a2c3c574f675a95e948221072bb4fa3",
-      "pngSha256": "5a6b177674f10ac29ab7071147f261c260c4c1cc6b83646212f9eaefc965225d"
+      "svgSha256": "6006e3bd30fb66a26911ed4b8a1edc48ef70c31534b5f26b9aa1f7e18c8ce855",
+      "pngSha256": "3bad72018f774b85a4b1e3bc29aa98eb48c78ff4f1aacf0b873a6881e3403aae"
     },
     {
       "name": "mostly-clear-day",
-      "svgSha256": "1c45fa2a361c54a56e81392466f3b565a0aaf9409b6e20ad5227cf67bee9e3e6",
-      "pngSha256": "c1d6e2eb2c24e7cda2d9dbbe7a2433dd9ed6126a727d1c924e622f3af8502808"
+      "svgSha256": "d31704ca6c8df370673baef4ffaa42e4ec7648820cee563c1249fa5ad1270447",
+      "pngSha256": "cb09c6643b2a73925a6a27df84096e6c57d65f0b15aaafd88fdc25c14ede0e86"
     },
     {
       "name": "mostly-clear-night",
-      "svgSha256": "354f4ad80a69099f27cac98f1b6f47aabbea093eb20e5b7fc94181b14c18d164",
-      "pngSha256": "c1d6e2eb2c24e7cda2d9dbbe7a2433dd9ed6126a727d1c924e622f3af8502808"
+      "svgSha256": "7a9fa3eb4e18ee3128c44460bc0d3f20f14ad14a8a64fcf4fc9757814508e251",
+      "pngSha256": "d4ceed4df448a1e45abb64b79d2856b26494c7e36a4ed6e386a123f60a58424c"
     },
     {
       "name": "partly-cloudy-day",
-      "svgSha256": "d2019b4ff5e5aca2ff494679603b3af7c8b2995fa6b016972e8fed410f675e6c",
-      "pngSha256": "c012bd1c25232da17f260023c0fa607fe574ce8ae22423f843c5ade6c0ad394c"
+      "svgSha256": "4e76f92da5da4d2e3824ed9d13ee338754dd5c91b67d0a60cbf1b6ead101106e",
+      "pngSha256": "bfac6a9602441e7bb17a4dc17309bdf98f96ae1a2f6004d355ae5f0c8fe48b75"
     },
     {
       "name": "partly-cloudy-night",
-      "svgSha256": "c50bd6842f85e7ddea3352b3de1cdb1005bc31fceeab9ebac5c1fb437c15d2c8",
-      "pngSha256": "c012bd1c25232da17f260023c0fa607fe574ce8ae22423f843c5ade6c0ad394c"
+      "svgSha256": "c1ca33fc93b4177ce252293ef9df33bb7b6fe36d342e9b69f6e28154434e7542",
+      "pngSha256": "2a2ad06489b3b356cba08623fa537db2692d35d77f745df43caf15f5537d91fe"
     },
     {
       "name": "overcast",
-      "svgSha256": "35508a47876492c35581d7607e4a41f8cf7ad41239e55778e5042b609346520f",
-      "pngSha256": "c012bd1c25232da17f260023c0fa607fe574ce8ae22423f843c5ade6c0ad394c"
+      "svgSha256": "dacedd5ffb837fef0301f4e9122b08ef94867e939f35447f63cac212c9875167",
+      "pngSha256": "1bebdfd20b64d4158febb9969c389460d39b2ee78ace43e7ebc5b090856bb095"
     },
     {
       "name": "fog",
-      "svgSha256": "8ecba5dd64c1dc04337ca3b66cf3f4586c3e024174d7b2cd7a91373c3e347e86",
-      "pngSha256": "c796d8d968c4cc74aae3ab94ec75dcd2aa2c98e2cb3389129e8cc8d6d4c99005"
+      "svgSha256": "99961905fc879cee14c2bb6fce756ad19a3aa00e523329ea3ce6467f71903c8c",
+      "pngSha256": "317d4fa7967eccce828a350ba4f5e2c98e7ec6d10a679719a18f0e53a6023d40"
     },
     {
       "name": "drizzle",
-      "svgSha256": "caad9af5dd6669de1670fcbcf39a28ac0ec9a89caa2a2834bf1e8168b846fdf3",
-      "pngSha256": "e32cac18c075e440f363cb480cb52a220f224bef9578587dadb0576c426d2438"
+      "svgSha256": "367ac99d0b2c5d2afc7bc28ccfe1a7a205bb6350de5ee979a80ed6db7dc3e568",
+      "pngSha256": "c5934afc4e96450e393109f5c24b517e8d0c4b21fe7124c3ec4b5b7f6bb34e0b"
     },
     {
       "name": "rain",
-      "svgSha256": "a4a2f1ab292661105dc8888de02a2c6bcdeca5f74f01fa458784ae3e576b3569",
-      "pngSha256": "7e14095c7bba741884b6cc52be0d4b99c19e7c712b4890b66098dc28d2a87869"
+      "svgSha256": "a879a25284ea1a67571b04454c75769513b7629d3f94a303db15aadd54402b91",
+      "pngSha256": "6a4ff603fb1283eb0fe1a7a46f1559f22d0e03b8b737d7283697221ea2781ebb"
     },
     {
       "name": "sleet",
-      "svgSha256": "9f0ffb2fe4b1cd6f4c29d47ecf6b5724acb6a7ea73ec86837e7c8d7545eb5eb2",
-      "pngSha256": "bddbc66915404850231bd1ba175ca34e1a27f5f480c243dcdca1291a458991e0"
+      "svgSha256": "1d00ec7bb3f92e67124c37269cb8f9e30d046ba5ce44b838ea763a46469191c2",
+      "pngSha256": "9f147a829908b068f9ce550eaecca3b4372369bad0e6faaab04a662ec3e25ae4"
     },
     {
       "name": "snow",
-      "svgSha256": "fe6e52bc2517a7c61a44b54edf84a2a11a971be4881f9ca3c3bf384d2b9a6617",
-      "pngSha256": "1c39956003dd532fda1fcf2ecf2147f19d9a5d2a011d6b30b5f21425ba1a97e8"
+      "svgSha256": "a0987538213a8391ad5ce4570529d6b7a58fa402df13668280d34475f38a0567",
+      "pngSha256": "713ff835431c8bee489634449ec5d1347e752f657ab4acce67d52c7e2421b942"
     },
     {
       "name": "snowflake",
-      "svgSha256": "609288b39599a05df4406d7c7d1dcc164b49a5d6c74b389f50f1ab6824390fba",
-      "pngSha256": "919fac5d2f0bd7e6bc98fcff9da5c2cce931e2d62d7c2296d50afadc677eb128"
+      "svgSha256": "a2b51d60c1e07bfbe77b0045df24a7454046c278808c208782f12224d1892914",
+      "pngSha256": "adf5664133d9cd19c9e048afb246a0bdeb9efd64fac06d1fefdc56ea555e8bd9"
     },
     {
       "name": "thunderstorms-day",
-      "svgSha256": "58400826ab21ceaedcdaee28af597d3ce1a7741b3924d6c87b4c5f6428564b05",
-      "pngSha256": "cd0016dd97b3fa57c23f2f34d49e360805ecc8ac7829edc6cb36ae75e1704b15"
+      "svgSha256": "7d681e08f6c5997b90575c51d70ee3e04ed1501fe584d8d626a9f7c43d4932b5",
+      "pngSha256": "6c44cb3e6cbdca54315c709406dd0e3f669aa4470bf563d1ec9d9418eb3b7ba9"
     },
     {
       "name": "thunderstorms-night",
-      "svgSha256": "ccedb16992cd291aa08783a4d6059fcf4fbef890714fbea06af1fbe481d7c53e",
-      "pngSha256": "cd0016dd97b3fa57c23f2f34d49e360805ecc8ac7829edc6cb36ae75e1704b15"
+      "svgSha256": "bea96a7c6c12a5fa2b968d8767b4cb73b0de23a278a87b68bddfc1e201acb032",
+      "pngSha256": "1072072de2eb713ac1be819499e075c143020c21c81279d321797c0faeb02fed"
     },
     {
       "name": "thunderstorms-day-rain",
-      "svgSha256": "67daa369dfcba989262b0edddcda0b56b3391061dbe9a552083772f4e2e61c1c",
-      "pngSha256": "23c7feadff87c6e7d214db3380e72356e1843b3d178842a2907efa8df4ea49a1"
+      "svgSha256": "45f6db7c759e1c322ba2940d07f921ee90922e5436ac2c76a6b78e04683e6a0d",
+      "pngSha256": "8b6940a826fbf0243926247333e8d1a6fd96c7969bbc7fc89b9c8456f20b51ee"
     },
     {
       "name": "thunderstorms-night-rain",
-      "svgSha256": "733511a747a3185d67a53a7b7a07008dd5e552af6cc41bcc1528bf38f88876a6",
-      "pngSha256": "23c7feadff87c6e7d214db3380e72356e1843b3d178842a2907efa8df4ea49a1"
+      "svgSha256": "ce518888cded44ca277362ed1491ef13d68861664d69d489c0e5e09aac209af7",
+      "pngSha256": "6bcdd50ed6738d672983e79e44bc4e1b2e71f24ee5096a6eb01654457d12969b"
     },
     {
       "name": "not-available",
-      "svgSha256": "8f38cdc708765117522667bf68d89eda446ec318901f7e32a621b5afd8618cfe",
-      "pngSha256": "de04f7a7e6f34de068d5447394769a93acd40d593ce41e81b243ec7d9d015a18"
+      "svgSha256": "7960152373bad61a57b4d2b0a8025c9eb416d442aa56716b6e93d2ca1e049e05",
+      "pngSha256": "4f2e494353bb4f0fe1c5d56ba5b6a825547116c55adc24e23189bdbf251b2e78"
     }
   ]
 }

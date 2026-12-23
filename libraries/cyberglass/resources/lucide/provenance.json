@@ -610,6 +610,102 @@
     {
       "name": "droplets",
       "sha256": "85230f49bcd989cce4b88b5fdcc911d374c62a902450e5bb0c85c30f206b0d5f"
+    },
+    {
+      "name": "arrow-down-wide-narrow",
+      "sha256": "0b7478add29a732975987a182f16bf3d05a32047d4e9c4a0754645dbbc5832b9"
+    },
+    {
+      "name": "bookmark",
+      "sha256": "9d53e8cd7545be1cde5ba64c3fe5a655d0d5c7a1deef53393a8cf5df8837ed73"
+    },
+    {
+      "name": "calendar-clock",
+      "sha256": "b8098ecdfec2eac593bc7cace05a59e31125b77554a0abc3bc3fca7ebe855036"
+    },
+    {
+      "name": "chart-bar",
+      "sha256": "739de8e9a1e52dd9e000f61f09efeff8af6e67f89e735d4af00025e02702c1d6"
+    },
+    {
+      "name": "contrast",
+      "sha256": "1b23a4f5eac67cf70ff488ea0b036e2c48620708fbfe5fdf5deb5e5e335bbc76"
+    },
+    {
+      "name": "file-archive",
+      "sha256": "4837d2f61c9be9052c5e2492e4f03d65995e74c7d986a41c86934bc81bbbb92c"
+    },
+    {
+      "name": "file-type",
+      "sha256": "790fded81149c0f96883ab8a77aa8704fa55dff6d0a8c36b9bb327eb3722bbcd"
+    },
+    {
+      "name": "folder-check",
+      "sha256": "2b3b6b7ff6c3354bb7f5a1b4c109d382124e9e24c67fd3089a7985d3ec3db7f4"
+    },
+    {
+      "name": "folder-output",
+      "sha256": "16a34582b7127b0e1ce0952b6f7cd33c0e65de7e70c42bcbd9cc7b86d4124208"
+    },
+    {
+      "name": "folder-symlink",
+      "sha256": "fb99ccd22e0ff4e8490319cef65cabcba3880ba7ab297d2fb4a88b81a9b5e278"
+    },
+    {
+      "name": "funnel",
+      "sha256": "a99b43fa0edaa2df13159da586cf0972d59b8e4b87fd52c639b2b0f5582568a5"
+    },
+    {
+      "name": "git-compare-arrows",
+      "sha256": "ae17bc4ccf1c65052adb2201d19f00b37d9bd23bcd55e032d31ddd563f574737"
+    },
+    {
+      "name": "history",
+      "sha256": "b45d03620b1e0af1c34004979915a37d2a00566680adbaa7d0645d8dcb8d71d6"
+    },
+    {
+      "name": "link-2",
+      "sha256": "6b543fe92493839b54bb585af38371a602a7fff88cd6089754b1dcbcf4613fe5"
+    },
+    {
+      "name": "list-chevrons-down-up",
+      "sha256": "e1ff94340397503fecb207effc45ae959f576bc60433dddb0cfa485dd60d559a"
+    },
+    {
+      "name": "panel-right",
+      "sha256": "e4e0829c7b2aadbfa69da7248c192825f6b817cda8b8fe127266bb315f1cd81d"
+    },
+    {
+      "name": "recycle",
+      "sha256": "b2f67832d249cd62dc4f1a5f3abd7f20f3f5b9a7a986cbe92b25d683607eded8"
+    },
+    {
+      "name": "replace-all",
+      "sha256": "09d80d29b0a6abc3305f44d8892f3fe45afc0462e38f50307c315267756475c8"
+    },
+    {
+      "name": "rows-3",
+      "sha256": "83c8ad41baa0b93778ece9e77e867969d36a720815bc67b05f81fb574ec09b81"
+    },
+    {
+      "name": "search-code",
+      "sha256": "aa4f37cc34d60483ba98e1b1cd6212ac66a502627d16b66f0bcfbe0750ccfe4f"
+    },
+    {
+      "name": "square-asterisk",
+      "sha256": "6052f860711fde4c36a1d99139dd892cf8cb8b9b7df690a31b43c2761dea46af"
+    },
+    {
+      "name": "square-dashed",
+      "sha256": "b48efd63e8e6e056da277e3cf811b8c64a03d2807397305399e9de6bb9df1454"
+    },
+    {
+      "name": "square-m",
+      "sha256": "5963be8d080702d98c271b661ac38216a53a81f7557897cdbd4759a21f266d2b"
+    },
+    {
+      "name": "square-terminal",
+      "sha256": "d1c4dfd722fcf55c8b1e802c409be08349f7f3655a10ebcd742f31c7c67d3bf3"
     }
   ]
 }

@@ -172,7 +172,7 @@ void checkIconScheduling(const std::filesystem::path& assets, Snapshot sample) {
         const Spec spec{"async-images", 1, 2};
         auto settings = defaults();
         require(renderer.renderReference(spec, settings, sample, false, frame, {}), "shared image resources settle");
-        require(host.rasters > 0 && host.noImagePolling(), "Lucide icon uses the public service without image polling");
+        require(host.rasters == 0 && host.noImagePolling(), "air artwork settles without Lucide calls or idle polling");
         const auto retained = host.redraws, rastered = host.rasters;
         for (int index = 0; index < 5; ++index) {
             require(renderer.render(spec, settings, sample, false, frame, {}), "retained image frame");
@@ -312,6 +312,10 @@ int wmain(int argc, wchar_t** argv) {
             checkPackagedLifecycle(argv[index]);
             report["packagedLifecycle"].push_back(std::filesystem::path(argv[index]).filename().string());
         }
+        for (const auto* name : {"leaf", "wind", "pm25", "pm10", "o3", "no2", "so2", "co"}) {
+            require(std::filesystem::exists(root / "assets/icons" / (std::string("air-") + name + ".png")),
+                    "missing air artwork");
+        }
         checkIconScheduling(root / L"assets", parsed);
         checkModernLayouts(root / L"assets", parsed);
         Renderer renderer(root / L"assets");
@@ -336,7 +340,7 @@ int wmain(int argc, wchar_t** argv) {
         report["renders"] = renders;
         report["passed"] = true;
         std::ofstream(output / "air-tests.json") << report.dump(2);
-        std::cout << "Display model, Lucide cache and layout tests: PASS\n";
+        std::cout << "Display model, air artwork cache and layout tests: PASS\n";
         return 0;
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

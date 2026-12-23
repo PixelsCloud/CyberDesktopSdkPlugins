@@ -36,6 +36,6 @@ int main(int argc, char** argv) {
             return 5;
         ++count;
     }
-    std::printf("%d static Meteocons icons rasterized\n", count);
+    std::printf("%d static CyberDesk weather icons rasterized\n", count);
     return count == 18 ? 0 : 6;
 }

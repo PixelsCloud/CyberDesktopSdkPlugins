@@ -2,7 +2,7 @@
 
 #include <CyberCanvas/Canvas.h>
 #include <sdk/Appearance.h>
-#include <sdk/Icons.h>
+#include <sdk/Images.h>
 #include <sdk/Settings.h>
 #include <sdk/Typography.h>
 #include <sdk/WindowsFonts.h>
@@ -11,6 +11,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
 #include <string>
 
 #include "plugins/air-quality-suite/AirQuality.h"
@@ -22,11 +23,14 @@ using cybercanvas::Rect;
 // Short-lived view borrows the renderer-owned canvas, fonts and bounded icon cache.
 class View {
 public:
-    View(cybercanvas::Canvas& canvas, const cdsdk::WindowsFonts& fonts, cdsdk::Icons& icons,
-         const cdsdk::Settings& settings, const Snapshot& data, bool loading)
+    View(cybercanvas::Canvas& canvas, const cdsdk::WindowsFonts& fonts, cdsdk::Images& images,
+         const std::filesystem::path& assets, double scale, const cdsdk::Settings& settings, const Snapshot& data,
+         bool loading)
         : canvas_(canvas),
           fonts_(fonts),
-          icons_(icons),
+          images_(images),
+          assets_(assets),
+          scale_(scale),
           style_(cdsdk::widgetAppearance(settings)),
           data_(data),
           english_(settings.at("language").text == "en"),
@@ -97,11 +101,12 @@ private:
                                        canvas_.brush.Get());
     }
 
-    void wind(Rect area) {
-        canvas_.oval(area.x + area.width / 2, area.y + area.height / 2, area.width / 2, area.height / 2, tint_);
-        const double inset = area.width * .19;
-        icons_.paint(canvas_, {area.x + inset, area.y + inset, area.width - inset * 2, area.height - inset * 2}, "wind",
-                     tone_);
+    void artwork(const std::string& name, Rect area) {
+        const auto edge = uint32_t(std::clamp(std::ceil(area.width * scale_ * canvas_.devicePixelRatio()), 8., 256.));
+        images_.set(name, assets_ / L"icons" / (name + ".png"), 0, edge);
+        if (const auto image = images_.get(name).image) {
+            canvas_.image(*image, area, {cybercanvas::ImageFit::Stretch});
+        }
     }
 
     std::wstring status() const {
@@ -137,13 +142,13 @@ private:
     }
 
     void header(double x, double y, double width, double edge = 22) {
-        wind({x, y, edge, edge});
+        artwork("air-wind", {x, y, edge, edge});
         text(english_ ? L"Air quality" : L"空气质量", 12, {x + edge + 6, y, width - edge - 6, edge}, style_.foreground,
              false, true);
     }
 
-    std::wstring unit() const {
-        return data_.cached ? (english_ ? L"US AQI · Cached" : L"US AQI · 缓存") : L"US AQI";
+    std::wstring cacheLabel() const {
+        return english_ ? L"Cached" : L"缓存";
     }
 
     void rail(double x, double y, double width) {
@@ -172,12 +177,21 @@ private:
             const double x = area.x + (i % 3) * cw, y = area.y + (i / 3) * rh;
             const auto value = reading(data_.pollutants[i], valid_);
             const auto color = valid_ && data_.dominant == keys[i] ? toneText_ : style_.foreground;
+            const double edge = std::clamp(cw * .17, 12., 17.);
+            const bool showIcon = cw - gap >= (horizontal ? 80. : 50.) && rh >= 23.;
+            const double offset = showIcon ? edge + 3 : 0;
             if (horizontal) {
                 canvas_.box(x, y, cw - gap, rh - 4, 5, cdsdk::mixColor(style_.surface, style_.foreground, .045));
-                text(names[i], 10, {x + 7, y, (cw - gap) * .55 - 7, rh - 4}, style_.secondary);
-                text(value, 19, {x + (cw - gap) * .55, y, (cw - gap) * .45 - 5, rh - 4}, color, true, true);
+                if (showIcon) {
+                    artwork(std::string("air-") + keys[i], {x + 4, y + (rh - 4 - edge) / 2, edge, edge});
+                }
+                text(names[i], 10, {x + 4 + offset, y, (cw - gap) * .58 - 4 - offset, rh - 4}, style_.secondary);
+                text(value, 19, {x + (cw - gap) * .58, y, (cw - gap) * .42 - 2, rh - 4}, color, true, true);
             } else {
-                text(names[i], 9.5, {x, y, cw - gap, rh * .40}, style_.secondary);
+                if (showIcon) {
+                    artwork(std::string("air-") + keys[i], {x, y + (rh * .4 - edge) / 2, edge, edge});
+                }
+                text(names[i], 9.5, {x + offset, y, cw - gap - offset, rh * .40}, style_.secondary);
                 text(value, 21, {x, y + rh * .40, cw - gap, rh * .58}, color, false, true);
             }
         }
@@ -188,7 +202,9 @@ private:
         header(p, 6, w - p * 2, 20);
         number({p, 30, w * .49 - p, hero}, 52);
         badge({w * .54, 30 + (hero - 24) / 2, w * .46 - p, 24}, 9);
-        text(unit(), 8.5, {p, h - 24, w - p * 2, 10}, style_.secondary);
+        if (data_.cached) {
+            text(cacheLabel(), 8.5, {p, h - 24, w - p * 2, 10}, style_.secondary);
+        }
         rail(p, h - 8, w - p * 2);
     }
 
@@ -197,7 +213,9 @@ private:
         header(p, 6, split - p - 5, 20);
         number({p, 30, split * .47 - p, std::max(24., h - 56)}, 48);
         badge({split * .50, 30 + (std::max(24., h - 56) - 24) / 2, split * .50 - 8, 24}, 8.5);
-        text(unit(), 8.5, {p, h - 24, split - p - 6, 10}, style_.secondary);
+        if (data_.cached) {
+            text(cacheLabel(), 8.5, {p, h - 24, split - p - 6, 10}, style_.secondary);
+        }
         rail(p, h - 8, split - p - 8);
         canvas_.line(split + 2, 12, split + 2, h - 12, style_.track, .7);
         pollutants({split + 14, 10, w - split - 22, h - 18}, false);
@@ -206,11 +224,13 @@ private:
     void dashboard(double w, double h) {
         const double p = 12, railY = h * .47, heroTop = 37, heroHeight = std::max(28., railY - heroTop - 10);
         header(p, 10, w * .60, 24);
-        text(unit(), 9, {w * .68, 10, w * .32 - p, 24}, style_.secondary, true);
+        if (data_.cached) {
+            text(cacheLabel(), 9, {w * .68, 10, w * .32 - p, 24}, style_.secondary, true);
+        }
         number({p, heroTop, w * .32, heroHeight}, 76);
         badge({w * .37, heroTop + (heroHeight - 26) / 2, w * .29, 26}, 11);
         const double edge = std::min(54., heroHeight + 3);
-        wind({w - p - edge, heroTop + (heroHeight - edge) / 2, edge, edge});
+        artwork("air-leaf", {w - p - edge, heroTop + (heroHeight - edge) / 2, edge, edge});
         rail(p, railY, w - p * 2);
         canvas_.line(p, railY + 13, w - p, railY + 13, style_.track, .7);
         text(english_ ? L"Pollutant sub-indices" : L"污染物分项指数", 10, {p, railY + 18, w - p * 2, 15},
@@ -220,7 +240,9 @@ private:
 
     cybercanvas::Canvas& canvas_;
     const cdsdk::WindowsFonts& fonts_;
-    cdsdk::Icons& icons_;
+    cdsdk::Images& images_;
+    const std::filesystem::path& assets_;
+    double scale_;
     cdsdk::WidgetAppearance style_;
     const Snapshot& data_;
     bool english_, loading_, valid_, dark_ = false;
@@ -228,8 +250,9 @@ private:
 };
 }  // namespace
 
-void drawModernAir(cybercanvas::Canvas& canvas, const cdsdk::WindowsFonts& fonts, cdsdk::Icons& icons, Spec spec,
-                   const cdsdk::Settings& settings, const Snapshot& data, bool loading, double width, double height) {
+void drawModernAir(cybercanvas::Canvas& canvas, const cdsdk::WindowsFonts& fonts, cdsdk::Images& images,
+                   const std::filesystem::path& assets, Spec spec, const cdsdk::Settings& settings,
+                   const Snapshot& data, bool loading, double width, double height) {
     // The host has already removed the descriptor's 6px padding on every side.
     // Fill that supplied content rectangle, exactly like the weather widgets.
     if (width <= 24 || height <= 24) {
@@ -238,7 +261,7 @@ void drawModernAir(cybercanvas::Canvas& canvas, const cdsdk::WindowsFonts& fonts
     canvas.saved([&] {
         const double scale = std::min(1., height / (spec.rows > 1 ? 188. : 88.));
         canvas.scale(scale, scale);
-        View view(canvas, fonts, icons, settings, data, loading);
+        View view(canvas, fonts, images, assets, scale, settings, data, loading);
         view.draw(spec, width / scale, height / scale);
     });
 }

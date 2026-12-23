@@ -3,7 +3,6 @@
 #include <dwrite.h>
 #include <sdk/Appearance.h>
 #include <sdk/Canvas.h>
-#include <sdk/Icons.h>
 #include <sdk/Images.h>
 #include <sdk/Language.h>
 #include <sdk/Typography.h>
@@ -57,7 +56,6 @@ struct Renderer::Impl {
 
     uint32_t ink = 0xE7F3F8FF, muted = 0xADC5D3FF, accent = 0x69D8E5FF;
     cdsdk::Images images;
-    cdsdk::Icons icons;
     mechanicalart::Artwork mechanical;
 
     explicit Impl(std::filesystem::path root) : assets(std::move(root)) {}
@@ -203,7 +201,6 @@ struct Renderer::Impl {
 
     void compact(const Snapshot& data, bool loading, float w, float h, const std::wstring& city) {
         label(city, 11, D2D1::RectF(10, 5, w * .67f, 23), ink);
-        label(L"US AQI", 8, D2D1::RectF(w * .67f, 5, w - 10, 23), muted, true);
         const float bottom = h - 31;
         label(data.valid ? rounded(data.aqi) : L"--", 35, D2D1::RectF(10, 22, w * .59f, bottom),
               data.valid ? levelColor(level(data.aqi)) : ink, false, true);
@@ -218,7 +215,6 @@ struct Renderer::Impl {
     void strip(const Snapshot& data, bool loading, float w, float h, const std::wstring& city) {
         const float split = w * .48f;
         label(city, 11, D2D1::RectF(11, 5, split - 44, 22), ink);
-        label(L"US AQI", 8, D2D1::RectF(split - 42, 5, split - 7, 22), muted, true);
         label(data.valid ? rounded(data.aqi) : L"--", 35, D2D1::RectF(11, 23, split * .63f, h - 30),
               data.valid ? levelColor(level(data.aqi)) : ink, false, true);
         symbol(data.valid ? level(data.aqi) : -1, split * .79f, 37, std::clamp((h - 45) * .22f, 8.f, 15.f));
@@ -236,7 +232,6 @@ struct Renderer::Impl {
     void dashboard(const Snapshot& data, bool loading, float w, float h, const std::wstring& city) {
         const float middle = h * .39f;
         label(city, 14, D2D1::RectF(13, 7, w * .66f, 28), ink);
-        label(L"US AQI", 9, D2D1::RectF(w * .74f, 7, w - 12, 28), muted, true);
         label(data.valid ? rounded(data.aqi) : L"--", 46, D2D1::RectF(13, 28, w * .40f, middle - 4),
               data.valid ? levelColor(level(data.aqi)) : ink, false, true);
         label(status(data, loading), 12, D2D1::RectF(w * .40f, 31, w * .74f, middle - 5),
@@ -262,7 +257,6 @@ Renderer::~Renderer() = default;
 
 void Renderer::bind(const CdCreateContext& context) {
     impl->images.bind(context);
-    impl->icons.bind(context);
     impl->canvas.bindGpu(context);
     impl->mechanical.bind(context);
 }
@@ -319,7 +313,7 @@ bool Renderer::render(Spec spec, const cdsdk::Settings& settings, const Snapshot
         if (safe.width > 48 && safe.height > 40) {
             const float width = float(safe.width), height = float(safe.height);
             if (!spec.mechanical && cdsdk::modernAppearance(settings)) {
-                drawModernAir(p.canvas, *p.fonts, p.icons, spec, settings, data, loading, width, height);
+                drawModernAir(p.canvas, *p.fonts, p.images, p.assets, spec, settings, data, loading, width, height);
                 drawing.finish();
                 return true;
             }

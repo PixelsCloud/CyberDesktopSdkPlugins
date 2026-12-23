@@ -26,7 +26,18 @@ void require(bool ok, const char* message) {
 struct ImageHost {
     uint64_t next = 1;
     int redraws = 0;
-    std::map<uint64_t, std::pair<CdTimerCallback, void*>> timers;
+
+    struct Timer {
+        uint32_t interval;
+        CdTimerCallback callback;
+        void* user;
+    };
+
+    std::map<uint64_t, Timer> timers;
+
+    bool noImagePolling() const {
+        return timers.empty() || (timers.size() == 1 && timers.begin()->second.interval == 3000);
+    }
 
     static void CD_CALL redraw(void* pointer) {
         ++static_cast<ImageHost*>(pointer)->redraws;
@@ -36,10 +47,11 @@ struct ImageHost {
         static_cast<ImageHost*>(pointer)->timers.erase(token);
     }
 
-    static CdResult CD_CALL subscribe(void* pointer, uint32_t, CdTimerCallback callback, void* user, uint64_t* token) {
+    static CdResult CD_CALL subscribe(void* pointer, uint32_t interval, CdTimerCallback callback, void* user,
+                                      uint64_t* token) {
         auto& host = *static_cast<ImageHost*>(pointer);
         *token = host.next++;
-        host.timers.emplace(*token, std::make_pair(callback, user));
+        host.timers.emplace(*token, Timer{interval, callback, user});
         return CD_OK;
     }
 
@@ -61,19 +73,27 @@ void checkImageScheduling(const std::filesystem::path& assets, Snapshot sample) 
         const Spec spec{"async-images", 1, 2};
         auto settings = defaults(true);
         require(renderer.renderReference(spec, settings, sample, false, frame, {}), "shared image resources settle");
-        require(host.redraws > 0 && host.timers.empty(), "image completion redraws locally and stops polling");
+        require(host.redraws > 0, "image completion redraws locally");
+        require(host.noImagePolling(), "image completion stops polling");
         const auto retained = host.redraws;
         for (int index = 0; index < 5; ++index) {
             require(renderer.render(spec, settings, sample, false, frame, {}), "retained image frame");
         }
-        require(host.redraws == retained && host.timers.empty(), "unchanged images schedule no redraw or timer");
+        require(host.redraws == retained && host.noImagePolling(), "unchanged images schedule no redraw or polling");
         renderer.pause(true);
         sample.code = 61;
         require(renderer.render(spec, settings, sample, false, frame, {}), "paused image request retains content");
-        require(host.redraws == retained && host.timers.empty(), "hidden image updates cannot request a frame");
+        require(host.redraws == retained && host.noImagePolling(), "hidden image updates cannot request a frame");
         renderer.pause(false);
         require(host.redraws > retained, "resume delivers the deferred resource update");
         require(renderer.renderReference(spec, settings, sample, false, frame, {}), "resumed resources settle");
+        require(host.noImagePolling(), "resumed image completion stops polling");
+        // The canvas also schedules a one-shot idle cache trim.
+        const auto idle = host.timers;
+        for (const auto& [id, timer] : idle) {
+            timer.callback(timer.user, GetTickCount64() + 4000);
+        }
+        require(host.timers.empty(), "canvas retirement releases its timer");
         auto invalid = frame;
         invalid.capacity = 1;
         require(!renderer.render(spec, settings, sample, false, invalid, {}), "shared canvas rejects invalid output");

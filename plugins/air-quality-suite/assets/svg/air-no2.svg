@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+<defs>
+<linearGradient id="sky" x1="0%" y1="0%" x2="18%" y2="100%"><stop offset="0" stop-color="#d7ecff"/><stop offset="1" stop-color="#78bbfc"/></linearGradient>
+<linearGradient id="gold" x1="0%" y1="0%" x2="18%" y2="100%"><stop offset="0" stop-color="#ffdf58"/><stop offset="1" stop-color="#ff9024"/></linearGradient>
+</defs>
+<circle cx="87" cy="37" r="27" fill="url(#gold)"/>
+<g transform="translate(2 3) scale(.88 .76)">
+<path d="M30 100a24 24 0 0 1-2-48C39 11 93 13 99 54a23 23 0 0 1 0 46Z" fill="url(#sky)"/>
+</g>
+<path d="M13 78H80M49 102H114" fill="none" stroke="#eb8652" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M99 78H113M18 102H28" fill="none" stroke="#ffb340" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
